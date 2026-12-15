@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Découvrir · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Découvrir</h1>
+</div>
+
+<form class="search-bar" method="get" action="{% url 'search' %}">
+  <input type="search" name="q" value="{{ query }}" placeholder="Personnes, publications, groupes…">
+  <button class="btn btn-small" type="submit">Rechercher</button>
+</form>
+
+<div class="chips">
+  <a class="chip" href="{% url 'page_list' %}">Pages</a>
+  <a class="chip" href="{% url 'event_list' %}">Événements</a>
+  <a class="chip" href="{% url 'listing_list' %}">Marketplace</a>
+  <a class="chip" href="{% url 'people' %}">Personnes</a>
+</div>
+
+{% for post in posts %}
+  {% include "feed/_post.html" %}
+{% empty %}
+  <div class="card empty">
+    <h2>Aucune publication publique</h2>
+    <p>Les publications publiques de votre réseau apparaîtront ici.</p>
+  </div>
+{% endfor %}
+
+{% include "feed/_pagination.html" %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Spectateurs · LineUp{% endblock %}
+{% block content %}
+<div class="section-head"><h1>Spectateurs</h1></div>
+<div class="list">
+  {% for view in viewers %}
+    <a class="row" href="{% url 'profile' view.viewer.username %}">
+      <span class="avatar">{% if view.viewer.profile.avatar %}<img src="{{ view.viewer.profile.avatar.url }}" alt="">{% else %}{{ view.viewer.profile.initials }}{% endif %}</span>
+      <span class="row-main"><span class="name">{{ view.viewer.profile.name }}</span><span class="meta">il y a {{ view.created_at|timesince }}</span></span>
+    </a>
+  {% empty %}
+    <div class="card empty"><p>Personne n'a encore vu ce statut.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

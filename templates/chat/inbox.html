@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Discussions · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Discussions</h1>
+  <div class="head-actions">
+    <a class="btn btn-ghost btn-small" href="{% url 'people' %}">Personnes</a>
+    <a class="btn btn-small" href="{% url 'create_group' %}">Nouveau groupe</a>
+  </div>
+</div>
+
+{% if items %}
+  <div class="list">
+    {% for item in items %}
+      <a class="row chat-row" href="{% url 'conversation' item.conversation.pk %}">
+        <span class="avatar">
+          {% if item.avatar %}<img src="{{ item.avatar.url }}" alt="">{% else %}{{ item.title|slice:":2"|upper }}{% endif %}
+        </span>
+        <div class="row-main">
+          <div class="row-top">
+            <span class="name">{{ item.title }}</span>
+            {% if item.last %}<span class="meta">{{ item.last.created_at|date:"H:i" }}</span>{% endif %}
+          </div>
+          <div class="row-bottom">
+            <span class="preview">
+              {% if item.last %}{% if item.last.author == user %}Vous : {% endif %}{{ item.last.body|default:"Pièce jointe"|truncatechars:48 }}{% else %}Aucun message{% endif %}
+            </span>
+            {% if item.unread %}<span class="badge green">{{ item.unread }}</span>{% endif %}
+          </div>
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty">
+    <h2>Aucune discussion</h2>
+    <p>Commencez par retrouver des personnes ou créer un groupe.</p>
+    <a class="btn" href="{% url 'people' %}">Découvrir des personnes</a>
+  </div>
+{% endif %}
+{% endblock %}

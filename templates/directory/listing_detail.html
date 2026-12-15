@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ listing.title }} · LineUp{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'listing_list' %}">← Marketplace</a>
+<section class="card">
+  {% if listing.image %}<img class="post-image" src="{{ listing.image.url }}" alt="">{% endif %}
+  <h1>{{ listing.title }}</h1>
+  <p class="price big">{{ listing.price|floatformat:0 }} {{ listing.currency }}</p>
+  <p class="meta">{{ listing.category }}{% if listing.location %} · {{ listing.location }}{% endif %} · {{ listing.get_status_display }}</p>
+  {% if listing.description %}<p>{{ listing.description|linebreaksbr }}</p>{% endif %}
+
+  <div class="profile-actions">
+    <a class="btn" href="{% url 'start_private' listing.seller.username %}">Contacter le vendeur</a>
+    {% if listing.seller == user %}
+      <form method="post" action="{% url 'listing_mark_sold' listing.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-ghost" type="submit">
+          {% if listing.status == "active" %}Marquer comme vendu{% else %}Remettre en vente{% endif %}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  <p class="meta">Vendeur : <a href="{% url 'profile' listing.seller.username %}">{{ listing.seller.profile.name }}</a></p>
+</section>
+{% endblock %}

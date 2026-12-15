@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Statut de {{ story.author.profile.name }} · LineUp{% endblock %}
+{% block main_class %}story-main{% endblock %}
+{% block content %}
+<div class="story-view" style="background: {{ story.background }};">
+  <div class="story-top">
+    <a class="avatar avatar-sm" href="{% url 'profile' story.author.username %}">
+      {% if story.author.profile.avatar %}<img src="{{ story.author.profile.avatar.url }}" alt="">{% else %}{{ story.author.profile.initials }}{% endif %}
+    </a>
+    <div>
+      <strong>{{ story.author.profile.name }}</strong>
+      <div class="meta">il y a {{ story.created_at|timesince }}</div>
+    </div>
+    <a class="story-close" href="{% url 'story_list' %}">✕</a>
+  </div>
+
+  <div class="story-content">
+    {% if story.media %}
+      {% if story.kind == "video" %}
+        <video src="{{ story.media.url }}" controls autoplay playsinline></video>
+      {% else %}
+        <img src="{{ story.media.url }}" alt="">
+      {% endif %}
+    {% endif %}
+    {% if story.text %}<p class="story-text">{{ story.text|linebreaksbr }}</p>{% endif %}
+  </div>
+
+  <div class="story-bottom">
+    {% if story.author == user %}
+      <a class="btn btn-ghost btn-small" href="{% url 'story_viewers' story.pk %}">👁 {{ story.views_count }} vue{{ story.views_count|pluralize }}</a>
+    {% else %}
+      <a class="btn btn-ghost btn-small" href="{% url 'start_private' story.author.username %}">Répondre en privé</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

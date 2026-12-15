@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Recherche · LineUp{% endblock %}
+{% block content %}
+<h1>Recherche</h1>
+<form class="search-bar" method="get" action="{% url 'search' %}">
+  <input type="search" name="q" value="{{ query }}" placeholder="Rechercher…" autofocus>
+  <button class="btn btn-small" type="submit">Chercher</button>
+</form>
+
+{% if query %}
+  {% if people %}
+    <h2 class="subhead">Personnes</h2>
+    <div class="list">
+      {% for person in people %}
+        <a class="row" href="{% url 'profile' person.username %}">
+          <span class="avatar">{% if person.profile.avatar %}<img src="{{ person.profile.avatar.url }}" alt="">{% else %}{{ person.profile.initials }}{% endif %}</span>
+          <span class="row-main"><span class="name">{{ person.profile.name }}</span><span class="meta">@{{ person.username }}</span></span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if groups %}
+    <h2 class="subhead">Groupes</h2>
+    <div class="list">
+      {% for group in groups %}
+        <a class="row" href="{% url 'conversation' group.pk %}">
+          <span class="avatar">{{ group.title|slice:":2"|upper }}</span>
+          <span class="row-main"><span class="name">{{ group.title }}</span></span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if pages %}
+    <h2 class="subhead">Pages</h2>
+    <div class="list">
+      {% for page in pages %}
+        <a class="row" href="{{ page.get_absolute_url }}">
+          <span class="avatar">{{ page.initials }}</span>
+          <span class="row-main"><span class="name">{{ page.name }}</span><span class="meta">{{ page.get_category_display }}</span></span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if events %}
+    <h2 class="subhead">Événements</h2>
+    <div class="list">
+      {% for event in events %}
+        <a class="row" href="{{ event.get_absolute_url }}">
+          <span class="avatar">📅</span>
+          <span class="row-main"><span class="name">{{ event.title }}</span><span class="meta">{{ event.starts_at|date:"d M Y" }} · {{ event.place }}</span></span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if posts %}
+    <h2 class="subhead">Publications</h2>
+    {% for post in posts %}
+      {% include "feed/_post.html" %}
+    {% endfor %}
+  {% endif %}
+
+  {% if not posts and not people and not groups and not pages and not events %}
+    <div class="card empty"><p>Aucun résultat pour « {{ query }} ».</p></div>
+  {% endif %}
+{% endif %}
+{% endblock %}

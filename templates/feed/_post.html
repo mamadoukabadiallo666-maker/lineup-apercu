@@ -1,0 +1,56 @@
+{% load humanize %}
+<article class="card post" id="post-{{ post.pk }}">
+  <header class="post-head">
+    <a class="avatar" href="{% url 'profile' post.author.username %}">
+      {% if post.author.profile.avatar %}<img src="{{ post.author.profile.avatar.url }}" alt="">{% else %}{{ post.author.profile.initials }}{% endif %}
+    </a>
+    <div class="post-id">
+      <a class="name" href="{% url 'profile' post.author.username %}">{{ post.author.profile.name }}</a>
+      <div class="meta">
+        {{ post.created_at|naturaltime }}
+        {% if post.audience == "friends" %} · Amis{% elif post.audience == "private" %} · Privé{% else %} · Public{% endif %}
+        {% if post.page %} · <a href="{{ post.page.get_absolute_url }}">{{ post.page.name }}</a>{% endif %}
+      </div>
+    </div>
+    {% if post.author == user %}
+      <form method="post" action="{% url 'delete_post' post.pk %}" onsubmit="return confirm('Supprimer cette publication ?');">
+        {% csrf_token %}
+        <button class="linklike" type="submit" title="Supprimer">✕</button>
+      </form>
+    {% endif %}
+  </header>
+
+  {% if post.body %}<p class="post-body">{{ post.body|linebreaksbr }}</p>{% endif %}
+  {% if post.image %}<img class="post-image" src="{{ post.image.url }}" alt="Image de la publication">{% endif %}
+
+  {% if post.shared_from %}
+    <a class="shared" href="{{ post.shared_from.get_absolute_url }}">
+      <span class="meta">Publication partagée de {{ post.shared_from.author.profile.name }}</span>
+      <div>{{ post.shared_from.body|truncatechars:140 }}</div>
+    </a>
+  {% endif %}
+
+  <div class="reactions-line">
+    <span>👍 {{ post.reactions_count }}</span>
+    <span>💬 {{ post.comments_count }}</span>
+  </div>
+
+  <div class="post-actions">
+    <form method="post" action="{% url 'react' post.pk %}" class="react-form">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button class="react" name="kind" value="like" title="J'aime">👍</button>
+      <button class="react" name="kind" value="love" title="J'adore">❤️</button>
+      <button class="react" name="kind" value="haha" title="Haha">😄</button>
+      <button class="react" name="kind" value="wow" title="Wouah">😮</button>
+      <button class="react" name="kind" value="sad" title="Triste">😢</button>
+      <button class="react" name="kind" value="angry" title="Grr">😠</button>
+    </form>
+    <a class="action" href="{{ post.get_absolute_url }}">💬 Commenter</a>
+    <form method="post" action="{% url 'toggle_save' post.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button class="action" type="submit">🔖</button>
+    </form>
+  </div>
+</article>

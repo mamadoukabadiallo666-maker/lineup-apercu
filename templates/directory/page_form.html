@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Créer une page · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Créer une page</h1>
+  <form class="card form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{% url 'page_list' %}">Annuler</a>
+      <button class="btn" type="submit">Créer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

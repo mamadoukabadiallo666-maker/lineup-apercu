@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ account.profile.name }} · LineUp{% endblock %}
+{% block content %}
+<section class="profile-card">
+  <div class="cover" {% if account_profile.cover %}style="background-image:url('{{ account_profile.cover.url }}')"{% endif %}></div>
+  <div class="profile-body">
+    <div class="avatar avatar-xl">
+      {% if account_profile.avatar %}<img src="{{ account_profile.avatar.url }}" alt="">{% else %}{{ account_profile.initials }}{% endif %}
+    </div>
+    <h1>{{ account_profile.name }}</h1>
+    <p class="muted">@{{ account.username }}{% if account_profile.city %} · {{ account_profile.city }}{% endif %}</p>
+    {% if account_profile.bio %}<p class="bio">{{ account_profile.bio|linebreaksbr }}</p>{% endif %}
+    {% if account_profile.website %}<p><a href="{{ account_profile.website }}" rel="noopener" target="_blank">{{ account_profile.website }}</a></p>{% endif %}
+    <p class="muted small">Membre depuis {{ account.date_joined|date:"F Y" }} · {{ friend_count }} ami{{ friend_count|pluralize }}</p>
+
+    <div class="stats">
+      <span><strong>{{ posts_count }}</strong> publications</span>
+      <span><strong>{{ followers_count }}</strong> abonnés</span>
+      <span><strong>{{ following_count }}</strong> abonnements</span>
+    </div>
+
+    <div class="profile-actions">
+      {% if is_me %}
+        <a class="btn btn-ghost" href="{% url 'edit_profile' %}">Modifier le profil</a>
+        <a class="btn btn-ghost" href="{% url 'saved_posts' %}">Enregistrements</a>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button class="btn btn-ghost" type="submit">Déconnexion</button>
+        </form>
+      {% elif user.is_authenticated %}
+        <a class="btn" href="{% url 'start_private' account.username %}">Message</a>
+        <form method="post" action="{% url 'toggle_follow' account.username %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button class="btn {% if am_i_following %}btn-ghost{% endif %}" type="submit">
+            {% if am_i_following %}Se désabonner{% elif is_followed_by %}Accepter et suivre{% else %}Suivre{% endif %}
+          </button>
+        </form>
+      {% else %}
+        <a class="btn" href="{% url 'login' %}">Se connecter</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="feed">
+  {% for post in posts %}
+    {% include "feed/_post.html" %}
+  {% empty %}
+    <div class="card empty">
+      <h2>Aucune publication</h2>
+      <p>{% if is_me %}Publiez votre premier message.{% else %}Rien à afficher pour le moment.{% endif %}</p>
+      {% if is_me %}<a class="btn" href="{% url 'post_create' %}">Écrire</a>{% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endblock %}

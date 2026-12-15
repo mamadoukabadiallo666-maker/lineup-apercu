@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Fil · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Fil d'actualité</h1>
+  <a class="btn btn-small" href="{% url 'post_create' %}">Publier</a>
+</div>
+
+<form class="card composer" method="post" action="{% url 'post_create' %}" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ form.body }}
+  <div class="composer-actions">
+    <label class="audience-select">
+      {{ form.audience }}
+    </label>
+    <label class="file-btn">📷 <input type="file" name="image" accept="image/*"></label>
+    <button class="btn" type="submit">Publier</button>
+  </div>
+</form>
+
+{% for post in posts %}
+  {% include "feed/_post.html" %}
+{% empty %}
+  <div class="card empty">
+    <h2>Votre fil est vide</h2>
+    <p>Suivez des personnes pour voir leurs publications, ou explorez les publications publiques.</p>
+    <a class="btn" href="{% url 'explore' %}">Explorer</a>
+  </div>
+{% endfor %}
+
+{% include "feed/_pagination.html" %}
+{% endblock %}

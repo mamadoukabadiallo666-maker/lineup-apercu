@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Événements · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Événements</h1>
+  <a class="btn btn-small" href="{% url 'event_create' %}">Créer un événement</a>
+</div>
+<div class="list">
+  {% for event in events %}
+    <a class="row" href="{{ event.get_absolute_url }}">
+      <span class="date-badge">
+        <strong>{{ event.starts_at|date:"d" }}</strong>
+        <span>{{ event.starts_at|date:"M"|upper }}</span>
+      </span>
+      <span class="row-main">
+        <span class="name">{{ event.title }}</span>
+        <span class="meta">{{ event.place }} · {{ event.starts_at|date:"H:i" }} · {{ event.nb }} participant{{ event.nb|pluralize }}</span>
+      </span>
+    </a>
+  {% empty %}
+    <div class="card empty"><p>Aucun événement à venir.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

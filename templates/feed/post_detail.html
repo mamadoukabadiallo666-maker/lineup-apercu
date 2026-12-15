@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Publication de {{ post.author.profile.name }} · LineUp{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'home' %}">← Retour au fil</a>
+
+<article class="card post">
+  <header class="post-head">
+    <a class="avatar" href="{% url 'profile' post.author.username %}">
+      {% if post.author.profile.avatar %}<img src="{{ post.author.profile.avatar.url }}" alt="">{% else %}{{ post.author.profile.initials }}{% endif %}
+    </a>
+    <div class="post-id">
+      <a class="name" href="{% url 'profile' post.author.username %}">{{ post.author.profile.name }}</a>
+      <div class="meta">{{ post.created_at|naturaltime }}</div>
+    </div>
+  </header>
+
+  {% if post.body %}<p class="post-body">{{ post.body|linebreaksbr }}</p>{% endif %}
+  {% if post.image %}<img class="post-image" src="{{ post.image.url }}" alt="">{% endif %}
+
+  <div class="reactions-line">
+    <span>👍 {{ post.reactions_count }} réaction{{ post.reactions_count|pluralize }}</span>
+    <span>💬 {{ post.comments_count }} commentaire{{ post.comments_count|pluralize }}</span>
+  </div>
+
+  <div class="post-actions">
+    <form method="post" action="{% url 'react' post.pk %}" class="react-form">
+      {% csrf_token %}
+      <button class="react" name="kind" value="like">👍</button>
+      <button class="react" name="kind" value="love">❤️</button>
+      <button class="react" name="kind" value="haha">😄</button>
+      <button class="react" name="kind" value="wow">😮</button>
+      <button class="react" name="kind" value="sad">😢</button>
+      <button class="react" name="kind" value="angry">😠</button>
+    </form>
+    <form method="post" action="{% url 'toggle_save' post.pk %}">
+      {% csrf_token %}
+      <button class="action" type="submit">🔖 Enregistrer</button>
+    </form>
+  </div>
+
+  <div class="docs">
+  </div>
+</article>
+
+<section class="card share-card">
+  <h3>Partager</h3>
+  <form method="post" action="{% url 'share_post' post.pk %}" class="form">
+    {% csrf_token %}
+    <textarea name="text" rows="2" placeholder="Ajoutez un mot…"></textarea>
+    <select name="conversation">
+      <option value="">Publier sur mon profil</option>
+      {% for conversation in my_conversations %}
+        <option value="{{ conversation.pk }}">{{ conversation.title|default:"Discussion privée" }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-small" type="submit">Partager</button>
+  </form>
+</section>
+
+<section class="card comments">
+  <h3>Commentaires</h3>
+  {% for comment in comments %}
+    <div class="comment">
+      <a class="avatar avatar-sm" href="{% url 'profile' comment.author.username %}">
+        {% if comment.author.profile.avatar %}<img src="{{ comment.author.profile.avatar.url }}" alt="">{% else %}{{ comment.author.profile.initials }}{% endif %}
+      </a>
+      <div class="comment-main">
+        <div class="meta"><a class="name" href="{% url 'profile' comment.author.username %}">{{ comment.author.profile.name }}</a> · {{ comment.created_at|naturaltime }}</div>
+        <p>{{ comment.body }}</p>
+        {% for reply in comment.replies.all %}
+          <div class="reply">
+            <strong>{{ reply.author.profile.name }}</strong> {{ reply.body }}
+          </div>
+        {% endfor %}
+        {% if user.is_authenticated %}
+          <details class="reply-box">
+            <summary>Répondre</summary>
+            <form method="post" action="{% url 'add_comment' post.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="parent" value="{{ comment.pk }}">
+              <input type="text" name="body" placeholder="Votre réponse…" maxlength="500">
+              <button class="btn btn-small" type="submit">Envoyer</button>
+            </form>
+          </details>
+        {% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <p class="muted">Aucun commentaire. Soyez le premier.</p>
+  {% endfor %}
+
+  {% if user.is_authenticated %}
+    <form class="comment-form" method="post" action="{% url 'add_comment' post.pk %}">
+      {% csrf_token %}
+      {{ comment_form.body }}
+      <button class="btn btn-small" type="submit">Envoyer</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

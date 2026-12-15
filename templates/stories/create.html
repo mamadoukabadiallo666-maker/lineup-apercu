@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Nouveau statut · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Nouveau statut</h1>
+  <form class="card form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <p>
+      <label for="text">Texte</label>
+      <textarea id="text" name="text" rows="3" maxlength="300" placeholder="Ce que vous voulez partager…"></textarea>
+    </p>
+    <p>
+      <label for="media">Photo ou vidéo</label>
+      <input type="file" id="media" name="media" accept="image/*,video/*">
+    </p>
+    <p>
+      <label for="background">Couleur de fond</label>
+      <input type="color" id="background" name="background" value="#4f8cff">
+    </p>
+    <p>
+      <label for="audience">Visible par</label>
+      <select id="audience" name="audience">
+        <option value="friends">Amis</option>
+        <option value="public">Public</option>
+        <option value="private">Moi seul</option>
+      </select>
+    </p>
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{% url 'story_list' %}">Annuler</a>
+      <button class="btn" type="submit">Publier</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

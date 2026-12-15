@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Notifications · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Notifications</h1>
+  {% if unread %}<a class="btn btn-ghost btn-small" href="{% url 'notifications_read_all' %}">Tout marquer comme lu</a>{% endif %}
+</div>
+<div class="list">
+  {% for notification in notifications %}
+    <a class="row {% if not notification.is_read %}unread{% endif %}" href="{{ notification.url|default:'#' }}">
+      <span class="avatar">{{ notification.actor.profile.initials|default:"•" }}</span>
+      <div class="row-main">
+        <div>{{ notification.text }}</div>
+        <div class="meta">{{ notification.created_at|timesince }} · {{ notification.get_kind_display }}</div>
+      </div>
+    </a>
+  {% empty %}
+    <div class="card empty"><p>Aucune notification.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

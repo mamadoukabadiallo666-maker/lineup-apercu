@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Personnes · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Personnes à découvrir</h1>
+</div>
+<div class="list">
+  {% for person in people %}
+    <div class="row">
+      <a class="avatar" href="{% url 'profile' person.username %}">
+        {% if person.profile.avatar %}<img src="{{ person.profile.avatar.url }}" alt="">{% else %}{{ person.profile.initials }}{% endif %}
+      </a>
+      <div class="row-main">
+        <a class="name" href="{% url 'profile' person.username %}">{{ person.profile.name }}</a>
+        <div class="meta">@{{ person.username }} · {{ person.nb_followers }} abonné{{ person.nb_followers|pluralize }}</div>
+      </div>
+      <form method="post" action="{% url 'toggle_follow' person.username %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button class="btn btn-small" type="submit">Suivre</button>
+      </form>
+    </div>
+  {% empty %}
+    <div class="card empty"><p>Personne à suggérer pour l'instant.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

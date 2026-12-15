@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle annonce · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Nouvelle annonce</h1>
+  <form class="card form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{% url 'listing_list' %}">Annuler</a>
+      <button class="btn" type="submit">Publier</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

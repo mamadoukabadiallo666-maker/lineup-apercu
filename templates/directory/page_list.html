@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Pages · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Pages</h1>
+  <a class="btn btn-small" href="{% url 'page_create' %}">Créer une page</a>
+</div>
+<div class="card-grid">
+  {% for page in pages %}
+    <a class="mini-card" href="{{ page.get_absolute_url }}">
+      <span class="avatar avatar-lg">{% if page.avatar %}<img src="{{ page.avatar.url }}" alt="">{% else %}{{ page.initials }}{% endif %}</span>
+      <strong>{{ page.name }}</strong>
+      <span class="meta">{{ page.get_category_display }}{% if page.verified %} · ✔{% endif %}</span>
+      <span class="meta">{{ page.nb }} abonné{{ page.nb|pluralize }}</span>
+    </a>
+  {% empty %}
+    <div class="card empty"><p>Aucune page pour le moment.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

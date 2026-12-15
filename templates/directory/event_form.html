@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Créer un événement · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Créer un événement</h1>
+  <form class="card form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{% url 'event_list' %}">Annuler</a>
+      <button class="btn" type="submit">Créer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

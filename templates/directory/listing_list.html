@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Marketplace · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Marketplace</h1>
+  <a class="btn btn-small" href="{% url 'listing_create' %}">Publier une annonce</a>
+</div>
+<form class="search-bar" method="get">
+  <input type="search" name="categorie" value="{{ category }}" placeholder="Catégorie (téléphone, vélo…)">
+  <button class="btn btn-small" type="submit">Filtrer</button>
+</form>
+<div class="card-grid">
+  {% for listing in listings %}
+    <a class="mini-card product" href="{{ listing.get_absolute_url }}">
+      {% if listing.image %}<img src="{{ listing.image.url }}" alt="">{% else %}<span class="placeholder-img">🛍</span>{% endif %}
+      <strong>{{ listing.title }}</strong>
+      <span class="price">{{ listing.price|floatformat:0 }} {{ listing.currency }}</span>
+      <span class="meta">{{ listing.location }}</span>
+    </a>
+  {% empty %}
+    <div class="card empty"><p>Aucune annonce active.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

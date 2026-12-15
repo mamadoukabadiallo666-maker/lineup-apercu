@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Enregistrements · LineUp{% endblock %}
+{% block content %}
+<div class="section-head"><h1>Publications enregistrées</h1></div>
+{% for post in posts %}
+  {% include "feed/_post.html" %}
+{% empty %}
+  <div class="card empty"><p>Aucune publication enregistrée.</p></div>
+{% endfor %}
+{% endblock %}

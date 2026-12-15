@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ title }} · LineUp{% endblock %}
+{% block main_class %}chat-main{% endblock %}
+{% block content %}
+<div class="chat-head">
+  <a class="back" href="{% url 'inbox' %}">←</a>
+  <a class="avatar avatar-sm" href="{% if conversation.kind == 'group' %}{% url 'conversation' conversation.pk %}{% else %}#{% endif %}">
+    {% if conversation.kind == "group" %}{{ title|slice:":2"|upper }}{% else %}{{ title|slice:":2"|upper }}{% endif %}
+  </a>
+  <div class="chat-head-main">
+    <strong>{{ title }}</strong>
+    <span class="meta">{% if conversation.kind == "group" %}{{ members|length }} membres{% else %}Discussion privée{% endif %}</span>
+  </div>
+  {% if conversation.kind == "group" and participant.is_admin %}
+    <form class="add-member" method="post" action="{% url 'add_member' conversation.pk %}">
+      {% csrf_token %}
+      <input type="text" name="username" placeholder="@pseudo" aria-label="Ajouter un membre">
+      <button class="btn btn-small" type="submit">+</button>
+    </form>
+  {% endif %}
+</div>
+
+{% if pinned %}
+  <div class="pinned">
+    📌 <strong>Épinglé :</strong> {{ pinned.body|truncatechars:80 }}
+  </div>
+{% endif %}
+
+<div class="messages" id="messages" data-conversation="{{ conversation.pk }}">
+  {% for message in messages_list %}
+    <div class="msg {% if message.author == user %}mine{% endif %}" data-id="{{ message.pk }}">
+      {% if conversation.kind == "group" and message.author != user %}
+        <div class="msg-author">{{ message.author.profile.name }}</div>
+      {% endif %}
+      {% if message.reply_to %}
+        <div class="quoted">↩ {{ message.reply_to.author.profile.name }} : {{ message.reply_to.body|truncatechars:60 }}</div>
+      {% endif %}
+      {% if message.body %}<div class="bubble">{{ message.body|linebreaksbr }}</div>{% endif %}
+      {% if message.attachment %}
+        <a class="attachment" href="{{ message.attachment.url }}" target="_blank">📎 Pièce jointe</a>
+      {% endif %}
+      <div class="msg-meta">
+        <span>{{ message.created_at|date:"H:i" }}</span>
+        {% if message.reactions.all %}
+          <span class="msg-reactions">{% for reaction in message.reactions.all %}{{ reaction.emoji }}{% endfor %}</span>
+        {% endif %}
+        <form method="post" action="{% url 'react_message' message.pk %}" class="inline-form">
+          {% csrf_token %}
+          <button class="mini" name="emoji" value="👍" title="J'aime">👍</button>
+          <button class="mini" name="emoji" value="❤️" title="J'adore">❤️</button>
+          {% if participant.is_admin %}
+            <button class="mini" name="emoji" value="📌" formaction="{% url 'toggle_pin' message.pk %}" title="Épingler">📌</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  {% empty %}
+    <div class="empty-chat">Aucun message. Écrivez le premier.</div>
+  {% endfor %}
+</div>
+
+<form class="composer-bar" id="composer" method="post" action="{% url 'send_message' conversation.pk %}" enctype="multipart/form-data">
+  {% csrf_token %}
+  <input type="hidden" name="reply_to" id="reply-to" value="">
+  <label class="clip" title="Joindre un fichier">📎<input type="file" name="attachment" id="attachment" hidden></label>
+  <textarea name="body" id="body" rows="1" placeholder="Message…" maxlength="4000"></textarea>
+  <button class="send" type="submit" title="Envoyer">➤</button>
+</form>
+
+<script>
+(function () {
+  const box = document.getElementById('messages');
+  const form = document.getElementById('composer');
+  const input = document.getElementById('body');
+  const fileInput = document.getElementById('attachment');
+  let lastId = 0;
+  box.querySelectorAll('.msg').forEach(function (node) {
+    lastId = Math.max(lastId, parseInt(node.dataset.id, 10) || 0);
+  });
+  function scrollDown() { box.scrollTop = box.scrollHeight; }
+  scrollDown();
+
+  function appendMessage(m) {
+    if (document.querySelector('.msg[data-id="' + m.id + '"]')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'msg' + (m.mine ? ' mine' : '');
+    wrap.dataset.id = m.id;
+    if (m.reply_to) {
+      const quoted = document.createElement('div');
+      quoted.className = 'quoted';
+      quoted.textContent = '↩ ' + m.reply_to;
+      wrap.appendChild(quoted);
+    }
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = m.body;
+    wrap.appendChild(bubble);
+    if (m.attachment) {
+      const link = document.createElement('a');
+      link.className = 'attachment';
+      link.href = m.attachment;
+      link.target = '_blank';
+      link.textContent = '📎 Pièce jointe';
+      wrap.appendChild(link);
+    }
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    meta.textContent = m.created_at;
+    wrap.appendChild(meta);
+    box.appendChild(wrap);
+    lastId = Math.max(lastId, m.id);
+    scrollDown();
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const data = new FormData(form);
+    fetch(form.action, {
+      method: 'POST',
+      body: data,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (response) { return response.json(); })
+      .then(function (payload) {
+        if (payload.ok) {
+          appendMessage(payload.message);
+          input.value = '';
+          input.style.height = 'auto';
+          if (fileInput) fileInput.value = '';
+        }
+      });
+  });
+
+  function poll() {
+    fetch('{% url "poll_messages" conversation.pk %}?after=' + lastId, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (r) { return r.json(); })
+      .then(function (payload) {
+        (payload.messages || []).forEach(appendMessage);
+      })
+      .catch(function () {});
+  }
+  setInterval(poll, 4000);
+
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      form.dispatchEvent(new Event('submit'));
+    }
+  });
+})();
+</script>
+{% endblock %}

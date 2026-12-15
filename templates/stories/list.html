@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Statuts · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Statuts</h1>
+  <a class="btn btn-small" href="{% url 'story_create' %}">Nouveau statut</a>
+</div>
+<div class="story-grid">
+  <a class="story-card add" href="{% url 'story_create' %}">
+    <span class="story-avatar">＋</span>
+    <span>Mon statut</span>
+  </a>
+  {% for card in cards %}
+    <a class="story-card {% if card.all_seen %}seen{% endif %}" href="{% url 'story_detail' card.stories.0.pk %}">
+      <span class="story-avatar">
+        {% if card.author.profile.avatar %}<img src="{{ card.author.profile.avatar.url }}" alt="">{% else %}{{ card.author.profile.initials }}{% endif %}
+      </span>
+      <span>{{ card.author.profile.name }}</span>
+      <span class="meta">{{ card.stories|length }} statut{{ card.stories|length|pluralize }}</span>
+    </a>
+  {% empty %}
+    <div class="card empty"><p>Aucun statut actif. Publiez le premier.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

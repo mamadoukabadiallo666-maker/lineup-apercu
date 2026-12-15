@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ page.name }} · LineUp{% endblock %}
+{% block content %}
+<section class="page-card">
+  <div class="cover" {% if page.cover %}style="background-image:url('{{ page.cover.url }}')"{% endif %}></div>
+  <div class="profile-body">
+    <div class="avatar avatar-xl">{% if page.avatar %}<img src="{{ page.avatar.url }}" alt="">{% else %}{{ page.initials }}{% endif %}</div>
+    <h1>{{ page.name }} {% if page.verified %}<span class="verified">✔</span>{% endif %}</h1>
+    <p class="muted">{{ page.get_category_display }}{% if page.city %} · {{ page.city }}{% endif %} · {{ followers }} abonné{{ followers|pluralize }}</p>
+    {% if page.description %}<p>{{ page.description|linebreaksbr }}</p>{% endif %}
+    {% if page.phone %}<p class="meta">📞 {{ page.phone }}</p>{% endif %}
+    {% if page.website %}<p class="meta">🔗 <a href="{{ page.website }}" target="_blank" rel="noopener">{{ page.website }}</a></p>{% endif %}
+
+    <div class="profile-actions">
+      {% if is_owner %}
+        <a class="btn btn-ghost" href="{% url 'profile' page.owner.username %}">Mon profil</a>
+      {% else %}
+        <a class="btn btn-ghost" href="{% url 'start_private' page.owner.username %}">Message</a>
+        <form method="post" action="{% url 'toggle_page_follow' page.pk %}">
+          {% csrf_token %}
+          <button class="btn {% if is_following %}btn-ghost{% endif %}" type="submit">
+            {% if is_following %}Se désabonner{% else %}Suivre{% endif %}
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% for post in posts %}
+  {% include "feed/_post.html" %}
+{% empty %}
+  <div class="card empty"><p>Cette page n'a rien publié pour le moment.</p></div>
+{% endfor %}
+{% endblock %}

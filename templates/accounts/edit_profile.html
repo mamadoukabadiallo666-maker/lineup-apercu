@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Modifier mon profil · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Modifier mon profil</h1>
+  <form class="card form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{% url 'profile' user.username %}">Annuler</a>
+      <button class="btn" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

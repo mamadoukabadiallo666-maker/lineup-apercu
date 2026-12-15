@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Connexion · LineUp{% endblock %}
+{% block content %}
+<div class="narrow narrow-sm">
+  <div class="intro">
+    <h1>LineUp</h1>
+    <p class="muted">Vos discussions et votre réseau, au même endroit.</p>
+  </div>
+  <form class="card form" method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
+    {{ form.as_p }}
+    <button class="btn btn-block" type="submit">Se connecter</button>
+  </form>
+  <p class="muted center">Pas de compte ? <a href="{% url 'signup' %}">S'inscrire</a></p>
+</div>
+{% endblock %}
