@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lineup — aperçu</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:64px}
+a{color:inherit;text-decoration:none}
+.topbar{position:sticky;top:0;z-index:5;background:#111b21;border-bottom:1px solid #2a3942}
+.tb{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;max-width:640px;margin:0 auto}
+.brand{font-weight:800;font-size:1.35rem;color:#fff;letter-spacing:-.5px}
+.acts{display:flex;align-items:center;gap:16px;font-size:1.15rem}
+.badge{position:relative}
+.badge b{position:absolute;top:-6px;right:-9px;background:#00a884;color:#04231c;font-size:.62rem;font-weight:800;border-radius:9px;padding:1px 5px}
+.av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.75rem;flex:none;color:#fff;background:#2a3942}
+.av.g1{background:linear-gradient(135deg,#7b4bd8,#c14fb0)}
+.av.g2{background:linear-gradient(135deg,#1f9d8f,#0b6b8a)}
+.av.g3{background:linear-gradient(135deg,#d2784b,#8a3b2a)}
+.av.g4{background:linear-gradient(135deg,#3f6fd8,#1f3f8a)}
+.av.g5{background:linear-gradient(135deg,#c9a227,#8a6d12)}
+.av.lg{width:56px;height:56px;font-size:1rem}
+.av.xl{width:96px;height:96px;font-size:1.6rem}
+.main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.9rem;font-weight:800;letter-spacing:-.6px;margin:0 0 14px}
+h2{font-size:1.05rem;margin:0 0 10px}
+.sub{color:#8696a0;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;margin:18px 0 8px}
+.search{display:flex;align-items:center;gap:10px;background:#202c33;border:1px solid #2a3942;border-radius:26px;padding:11px 16px;color:#8696a0;margin-bottom:16px}
+.card{background:#111b21;border:1px solid #2a3942;border-radius:16px;padding:14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:12px}
+.row .txt{flex:1;min-width:0}
+.name{font-weight:700;color:#fff}
+.preview{color:#8696a0;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time{color:#8696a0;font-size:.75rem;text-align:right}
+.pill{background:#00a884;color:#04231c;font-weight:800;font-size:.72rem;border-radius:12px;padding:2px 8px;margin-top:6px;display:inline-block}
+.btn{background:#00a884;color:#04231c;border:0;border-radius:22px;padding:10px 18px;font-weight:800;font-size:.9rem}
+.btn.ghost{background:transparent;border:1px solid #2a3942;color:#e9edef}
+.btn.wide{display:block;width:100%;text-align:center}
+textarea{width:100%;background:#202c33;border:1px solid #2a3942;border-radius:12px;color:#e9edef;padding:12px;font:inherit;resize:none}
+.composer-actions{display:flex;align-items:center;gap:10px;margin-top:10px}
+.composer-actions select{background:#202c33;color:#e9edef;border:1px solid #2a3942;border-radius:8px;padding:7px 10px;font:inherit;font-size:.82rem}
+.spacer{flex:1}
+.post-body{margin:10px 0}
+.photo{height:190px;border-radius:12px;margin:10px 0;background:linear-gradient(135deg,#1f4e46,#2a3942 55%,#3b4a54)}
+.photo.city{height:150px;background:linear-gradient(180deg,#f5a25d,#7a4b8a 55%,#1b2b3a)}
+.photo.bike{height:130px;background:linear-gradient(135deg,#2f4a35,#4d6a4a 60%,#1d2a21)}
+.photo.laptop{height:130px;background:linear-gradient(135deg,#2c3e57,#5b7fa8 60%,#1b2433)}
+.meta{color:#8696a0;font-size:.78rem}
+.reacts{display:flex;gap:16px;color:#8696a0;font-size:.82rem;padding:10px 0;border-bottom:1px solid #202c33}
+.actions{display:flex;gap:6px;padding-top:10px;flex-wrap:wrap}
+.actions span{flex:1;text-align:center;color:#8696a0;font-size:.82rem;padding:6px 0}
+.actions span.on{color:#00a884}
+.emoji-row{display:flex;gap:2px}
+.emoji-row span{width:36px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:18px;background:#202c33;font-size:.95rem}
+.sug{display:flex;gap:12px;margin-bottom:10px}
+.sug .item{flex:1;background:#111b21;border:1px solid #2a3942;border-radius:16px;padding:14px 10px;text-align:center}
+.sug .item .nm{font-weight:700;font-size:.88rem;margin-top:8px}
+.sug .item .mut{color:#8696a0;font-size:.72rem;margin:3px 0 9px}
+.sug .item button{width:100%;background:#00a884;color:#04231c;border:0;border-radius:10px;padding:8px;font-weight:800;font-size:.8rem}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;padding-bottom:2px}
+.chip{white-space:nowrap;border:1px solid #2a3942;border-radius:20px;padding:8px 16px;font-size:.85rem;color:#e9edef}
+.chip.on{background:#00a884;color:#04231c;border-color:#00a884;font-weight:800}
+.evt{display:flex;gap:12px;background:#111b21;border:1px solid #2a3942;border-radius:16px;padding:12px}
+.evt .thumb{width:104px;height:96px;border-radius:12px;flex:none;background:linear-gradient(135deg,#123c52,#1f6f7a 60%,#0e2733);display:flex;align-items:center;justify-content:center;color:#cfe9ee;font-size:.6rem;text-align:center;padding:6px;line-height:1.2}
+.evt .info{flex:1;min-width:0}
+.evt .info .nm{font-weight:700;margin-bottom:6px}
+.evt .line{color:#8696a0;font-size:.8rem;margin:2px 0}
+.evt button{width:100%;margin-top:8px;background:#00a884;color:#04231c;border:0;border-radius:10px;padding:9px;font-weight:800;font-size:.85rem}
+.mkt{display:flex;gap:10px}
+.mkt .item{flex:1;background:#111b21;border:1px solid #2a3942;border-radius:14px;overflow:hidden}
+.mkt .item .price{padding:9px 10px;font-weight:700;font-size:.85rem}
+.cover{height:150px;border-radius:0;background:linear-gradient(180deg,#f7b267,#ef7c5a 45%,#5b4b8a 80%,#1b2b3a)}
+.phead{max-width:640px;margin:0 auto;position:relative;padding:0 16px}
+.phead .av.xl{position:relative;margin-top:-48px;border:4px solid #0b141a;background:linear-gradient(135deg,#7b4bd8,#c14fb0)}
+.pname{font-size:1.4rem;font-weight:800;margin:8px 0 2px}
+.handle{color:#8696a0;font-size:.9rem;margin-bottom:10px}
+.bio{font-size:.95rem;margin-bottom:14px}
+.stats{display:flex;text-align:center;margin:14px 0 16px;border-top:1px solid #202c33;border-bottom:1px solid #202c33;padding:12px 0}
+.stats div{flex:1}
+.stats b{display:block;font-size:1.05rem}
+.stats span{color:#8696a0;font-size:.78rem}
+.pbtns{display:flex;gap:10px}
+.pbtns .btn{flex:1}
+.ptabs{display:flex;gap:0;margin:16px 0 12px;border-bottom:1px solid #202c33}
+.ptabs span{flex:1;text-align:center;padding:12px 0;color:#8696a0;font-size:.9rem;font-weight:600}
+.ptabs span.on{color:#fff;border-bottom:2px solid #00a884}
+nav.tabbar{position:fixed;bottom:0;left:0;right:0;background:#111b21;border-top:1px solid #2a3942;display:flex;z-index:10}
+nav.tabbar button{flex:1;background:none;border:0;color:#8696a0;font:inherit;font-size:.68rem;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+nav.tabbar button .ic{font-size:1.25rem;line-height:1}
+nav.tabbar button.on{color:#00a884;font-weight:700}
+.pane{display:none}
+.pane.on{display:block}
+.note{color:#8696a0;font-size:.78rem;text-align:center;margin:20px 0 8px}
+.fab{position:fixed;right:18px;bottom:80px;width:56px;height:56px;border-radius:50%;background:#00a884;color:#04231c;font-size:1.7rem;font-weight:700;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="tb">
+    <div class="brand">Lineup</div>
+    <div class="acts">
+      <span>&#128269;</span>
+      <span class="badge">&#128276;<b>3</b></span>
+      <span class="av g1">AD</span>
+    </div>
+  </div>
+</header>
+
+<!-- DISCUSSIONS -->
+<section class="pane on" id="pandiscussions">
+  <div class="main">
+    <h1>Discussions</h1>
+    <div class="search">&#128269; Rechercher une discussion</div>
+
+    <div class="card row"><span class="av lg g1">AD</span><div class="txt"><div class="name">Amina Diallo</div><div class="preview">Tu viens ce soir ?</div></div><div><div class="time">14:22</div><span class="pill">2</span></div></div>
+    <div class="card row"><span class="av lg" style="background:#1f2b33;font-size:1.3rem">&#128101;</span><div class="txt"><div class="name">Équipe Projet</div><div class="preview">Moussa : le fichier est prêt</div></div><div><div class="time">13:05</div><span class="pill">5</span></div></div>
+    <div class="card row"><span class="av lg g3">FB</span><div class="txt"><div class="name">Fatou Bah</div><div class="preview">&#128247; Photo</div></div><div class="time">hier</div></div>
+    <div class="card row"><span class="av lg g2">MD</span><div class="txt"><div class="name">Mariam Diallo</div><div class="preview">Merci beaucoup !</div></div><div class="time">hier &#10003;&#10003;</div></div>
+  </div>
+  <button class="fab">+</button>
+</section>
+
+<!-- FIL -->
+<section class="pane" id="panfil">
+  <div class="main">
+    <div class="row" style="margin-bottom:12px"><h1 style="margin:0">Fil d'actualité</h1><div class="spacer"></div><button class="btn">Publier</button></div>
+
+    <div class="card">
+      <textarea rows="2" placeholder="Quoi de neuf ?"></textarea>
+      <div class="composer-actions">
+        <select><option>Public</option><option>Amis</option><option>Privé</option></select>
+        <span style="color:#8696a0">&#128247;</span>
+        <div class="spacer"></div>
+        <button class="btn">Publier</button>
+      </div>
+    </div>
+
+    <article class="card">
+      <div class="row"><span class="av g2">MD</span><div class="txt"><div class="name">Mariam Diallo</div><div class="meta">il y a 2 h · Public</div></div><span style="color:#8696a0">&#8943;</span></div>
+      <p class="post-body">Premier jour à Conakry avec l'équipe. Le projet avance bien !</p>
+      <div class="photo"></div>
+      <div class="reacts"><span>&#128077; 12</span><span>&#128172; 3</span></div>
+      <div class="emoji-row" style="padding-top:10px"><span>&#128077;</span><span>&#10084;</span><span>&#128516;</span><span>&#128558;</span><span>&#128546;</span><span>&#128544;</span></div>
+      <div class="actions"><span>&#128172; Commenter</span><span>&#128278;</span><span>&#8618; Partager</span></div>
+    </article>
+
+    <article class="card">
+      <div class="row"><span class="av g4">MC</span><div class="txt"><div class="name">Moussa Camara</div><div class="meta">hier · Amis</div></div><span style="color:#8696a0">&#8943;</span></div>
+      <p class="post-body">Vélo en bon état à vendre, 850 000 GNF. Dispo sur Conakry.</p>
+      <div class="photo bike"></div>
+      <div class="reacts"><span>&#128077; 4</span><span>&#128172; 1</span></div>
+      <div class="emoji-row" style="padding-top:10px"><span>&#128077;</span><span>&#10084;</span><span>&#128516;</span><span>&#128558;</span><span>&#128546;</span><span>&#128544;</span></div>
+      <div class="actions"><span>&#128172; Commenter</span><span>&#128278;</span><span>&#8618; Partager</span></div>
+    </article>
+  </div>
+</section>
+
+<!-- STATUTS -->
+<section class="pane" id="panstatuts">
+  <div class="main">
+    <h1>Statuts</h1>
+    <div class="card row"><span class="av lg g1">AD</span><div class="txt"><div class="name">Mon statut</div><div class="preview">Ajouter un statut</div></div><span style="color:#8696a0;font-size:1.2rem">&#128247;</span></div>
+
+    <div class="sub">Récents</div>
+    <div class="card row"><span class="av lg g1" style="box-shadow:0 0 0 2px #00a884">AD</span><div class="txt"><div class="name">Amina Diallo</div><div class="preview">il y a 20 min</div></div><div class="time">&#128065; 34</div></div>
+    <div class="card row"><span class="av lg g2" style="box-shadow:0 0 0 2px #00a884">MC</span><div class="txt"><div class="name">Moussa Camara</div><div class="preview">il y a 1 h</div></div><div class="time">&#128065; 18</div></div>
+    <div class="card row"><span class="av lg g3" style="box-shadow:0 0 0 2px #00a884">FB</span><div class="txt"><div class="name">Fatou Bah</div><div class="preview">il y a 3 h</div></div><div class="time">&#128065; 7</div></div>
+
+    <div class="sub">Vus</div>
+    <div class="card row"><span class="av lg g2" style="box-shadow:0 0 0 2px #2a3942">MD</span><div class="txt"><div class="name">Mariam Diallo</div><div class="preview">hier</div></div></div>
+  </div>
+</section>
+
+<!-- DECOUVRIR -->
+<section class="pane" id="pandecouvrir">
+  <div class="main">
+    <h1>Découvrir</h1>
+    <div class="search">&#128269; Rechercher une personne, une page</div>
+    <div class="chips"><span class="chip on">Tout</span><span class="chip">Personnes</span><span class="chip">Pages</span><span class="chip">Événements</span><span class="chip">Marketplace</span></div>
+
+    <div class="row" style="margin-bottom:10px"><h2 style="margin:0">Suggestions</h2><div class="spacer"></div><span class="meta">Tout voir</span></div>
+    <div class="sug">
+      <div class="item"><span class="av lg g5" style="margin:0 auto">AS</span><div class="nm">Aminata Sow</div><div class="mut">12 amis en commun</div><button>Suivre</button></div>
+      <div class="item"><span class="av lg g4" style="margin:0 auto">IB</span><div class="nm">Ibrahima Barry</div><div class="mut">12 amis en commun</div><button>Suivre</button></div>
+      <div class="item"><span class="av lg g1" style="margin:0 auto">FB</span><div class="nm">Fatou Bah</div><div class="mut">12 amis en commun</div><button>Suivre</button></div>
+    </div>
+
+    <div class="row" style="margin:16px 0 10px"><h2 style="margin:0">Événement à venir</h2><div class="spacer"></div><span class="meta">Tout voir</span></div>
+    <div class="evt">
+      <div class="thumb">TECH<br>POUR UNE AFRIQUE<br>CONNECTÉE</div>
+      <div class="info">
+        <div class="nm">Rencontre tech Conakry</div>
+        <div class="line">&#128205; Conakry, Guinée</div>
+        <div class="line">&#128197; Samedi 28 novembre · 18 h</div>
+        <div class="line">&#128101; Plus de 200 participants attendus</div>
+        <button>Participer</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin:16px 0 10px"><h2 style="margin:0">Marketplace</h2><div class="spacer"></div><span class="meta">Tout voir</span></div>
+    <div class="mkt">
+      <div class="item"><div class="photo bike" style="margin:0;border-radius:0;height:110px"></div><div class="price">850 000 GNF</div></div>
+      <div class="item"><div class="photo laptop" style="margin:0;border-radius:0;height:110px"></div><div class="price">4 500 000 GNF</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PROFIL -->
+<section class="pane" id="panprofil">
+  <div class="cover"></div>
+  <div class="phead">
+    <div class="av xl">AD</div>
+    <div class="pname">Amina Diallo</div>
+    <div class="handle">@amina</div>
+    <div class="bio">Développeuse. Conakry. J'aime les projets qui avancent.</div>
+    <div class="stats">
+      <div><b>24</b><span>Publications</span></div>
+      <div><b>312</b><span>Abonnés</span></div>
+      <div><b>180</b><span>Abonnements</span></div>
+    </div>
+    <div class="pbtns"><button class="btn">Modifier le profil</button><button class="btn ghost">Partager</button></div>
+    <div class="ptabs"><span class="on">Publications</span><span>Enregistrées</span><span>À propos</span></div>
+
+    <article class="card">
+      <div class="row"><span class="av g1">AD</span><div class="txt"><div class="name">Amina Diallo</div><div class="meta">il y a 3 h · Public</div></div><span style="color:#8696a0">&#8943;</span></div>
+      <p class="post-body">Nouveau bureau, nouvelle énergie. On avance sur Lineup.</p>
+      <div class="photo city"></div>
+      <div class="reacts"><span>&#128077; 18</span><span>&#128172; 4</span></div>
+      <div class="actions"><span>&#128077; J'aime</span><span>&#128172; Commenter</span><span>&#8618; Partager</span></div>
+    </article>
+  </div>
+</section>
+
+<nav class="tabbar">
+  <button class="on" data-pane="pandiscussions"><span class="ic">&#128172;</span>Discussions</button>
+  <button data-pane="panfil"><span class="ic">&#127760;</span>Fil</button>
+  <button data-pane="panstatuts"><span class="ic">&#11093;</span>Statuts</button>
+  <button data-pane="pandecouvrir"><span class="ic">&#129517;</span>Découvrir</button>
+  <button data-pane="panprofil"><span class="ic">&#128100;</span>Profil</button>
+</nav>
+
+<script>
+var tabs = document.querySelectorAll('nav.tabbar button');
+for (var i = 0; i < tabs.length; i++) {
+  tabs[i].addEventListener('click', function () {
+    var panes = document.querySelectorAll('.pane');
+    for (var j = 0; j < panes.length; j++) panes[j].classList.remove('on');
+    for (var k = 0; k < tabs.length; k++) tabs[k].classList.remove('on');
+    document.getElementById(this.getAttribute('data-pane')).classList.add('on');
+    this.classList.add('on');
+    window.scrollTo(0, 0);
+  });
+}
+</script>
+</body>
+</html>
