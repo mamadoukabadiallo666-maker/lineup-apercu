@@ -34,7 +34,7 @@
 
   <div class="reactions-line">
     <span>👍 {{ post.reactions_count }}</span>
-    <span>💬 {{ post.comments_count }}</span>
+    <span><svg class="icon"><use href="#i-comment"></use></svg> {{ post.comments_count }}</span>
   </div>
 
   <div class="post-actions">
@@ -48,11 +48,11 @@
       <button class="react" name="kind" value="sad" title="Triste">😢</button>
       <button class="react" name="kind" value="angry" title="Grr">😠</button>
     </form>
-    <a class="action" href="{{ post.get_absolute_url }}">💬 Commenter</a>
+    <a class="action" href="{{ post.get_absolute_url }}"><svg class="icon"><use href="#i-comment"></use></svg> Commenter</a>
     <form method="post" action="{% url 'toggle_save' post.pk %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">
-      <button class="action" type="submit">🔖</button>
+      <button class="action" type="submit" title="Enregistrer"><svg class="icon"><use href="#i-bookmark"></use></svg></button>
     </form>
   </div>
 </article>

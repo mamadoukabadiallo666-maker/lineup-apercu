@@ -71,7 +71,7 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; font-si
   color: var(--muted); font-size: .68rem;
 }
 .tab.active { color: var(--accent); }
-.tab-icon { font-size: 1.15rem; }
+.tab .icon { font-size: 1.15rem; }
 .tab .badge { position: absolute; top: 2px; right: calc(50% - 22px); }
 
 .badge {
@@ -368,3 +368,28 @@ video.post-image{display:block;width:100%;border-radius:12px;margin:10px 0;backg
 .attachment-image{display:block;width:100%;max-width:320px;border-radius:10px;margin-top:6px}
 .file-btn{display:inline-flex;align-items:center;gap:4px}
 .file-btn input[type="file"]{max-width:78px;font-size:.72rem}
+
+
+/* --- Icônes SVG --- */
+.svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; }
+.file-btn .icon, .clip .icon { width: 20px; height: 20px; }
+.attachment .icon { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* --- Discussion : composer au-dessus de rien, onglets masqués --- */
+.composer-bar { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.composer-bar .send[disabled] { opacity: .5; cursor: default; }
+.icon-btn.recording { color: #ff5c5c; }
+
+/* --- Alignement des icônes avec le texte --- */
+.reactions-line span, .post-actions .action, .file-btn, .pinned, .chat-head .back, .attachment {
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.reactions-line .icon, .post-actions .icon { width: 16px; height: 16px; }
+.mini .icon { width: 14px; height: 14px; }
+.pinned { padding: 6px 12px; background: var(--panel-2); border-bottom: 1px solid var(--line); font-size: .82rem; color: var(--muted); }
+.chat-head .back { color: var(--text); padding: 4px 6px; margin-right: 2px; }
+.chat-head .back .icon { width: 22px; height: 22px; }
+.chat-head .avatar-sm { margin-right: 2px; }
+.icon-btn.clip { background: none; border: 0; color: var(--muted); padding: 8px; cursor: pointer; }

@@ -4,10 +4,10 @@
 {% block main_class %}chat-main{% endblock %}
 {% block content %}
 <div class="chat-head">
-  <a class="back" href="{% url 'inbox' %}">←</a>
-  <a class="avatar avatar-sm" href="{% if conversation.kind == 'group' %}{% url 'conversation' conversation.pk %}{% else %}#{% endif %}">
-    {% if conversation.kind == "group" %}{{ title|slice:":2"|upper }}{% else %}{{ title|slice:":2"|upper }}{% endif %}
+  <a class="back" href="{% url 'inbox' %}" aria-label="Retour">
+    <svg class="icon"><use href="#i-back"></use></svg>
   </a>
+  <span class="avatar avatar-sm">{{ title|slice:":2"|upper }}</span>
   <div class="chat-head-main">
     <strong>{{ title }}</strong>
     <span class="meta">{% if conversation.kind == "group" %}{{ members|length }} membres{% else %}Discussion privée{% endif %}</span>
@@ -23,7 +23,8 @@
 
 {% if pinned %}
   <div class="pinned">
-    📌 <strong>Épinglé :</strong> {{ pinned.body|truncatechars:80 }}
+    <svg class="icon"><use href="#i-pin"></use></svg>
+    <strong>Épinglé :</strong> {{ pinned.body|truncatechars:80 }}
   </div>
 {% endif %}
 
@@ -34,7 +35,7 @@
         <div class="msg-author">{{ message.author.profile.name }}</div>
       {% endif %}
       {% if message.reply_to %}
-        <div class="quoted">↩ {{ message.reply_to.author.profile.name }} : {{ message.reply_to.body|truncatechars:60 }}</div>
+        <div class="quoted">{{ message.reply_to.author.profile.name }} : {{ message.reply_to.body|truncatechars:60 }}</div>
       {% endif %}
       {% if message.body %}<div class="bubble">{{ message.body|linebreaksbr }}</div>{% endif %}
       {% if message.attachment %}
@@ -42,10 +43,12 @@
           <audio class="attachment-audio" src="{{ message.attachment.url }}" controls preload="metadata"></audio>
         {% elif ".mp4" in message.attachment.name or ".mov" in message.attachment.name or ".mkv" in message.attachment.name %}
           <video class="attachment-video" src="{{ message.attachment.url }}" controls playsinline preload="metadata"></video>
-        {% elif ".jpg" in message.attachment.name or ".jpeg" in message.attachment.name or ".png" in message.attachment.name or ".gif" in message.attachment.name %}
+        {% elif ".jpg" in message.attachment.name or ".jpeg" in message.attachment.name or ".png" in message.attachment.name or ".gif" in message.attachment.name or ".webp" in message.attachment.name %}
           <img class="attachment-image" src="{{ message.attachment.url }}" alt="Image envoyée">
         {% else %}
-          <a class="attachment" href="{{ message.attachment.url }}" target="_blank">📎 Pièce jointe</a>
+          <a class="attachment" href="{{ message.attachment.url }}" target="_blank">
+            <svg class="icon"><use href="#i-clip"></use></svg> Pièce jointe
+          </a>
         {% endif %}
       {% endif %}
       <div class="msg-meta">
@@ -58,7 +61,7 @@
           <button class="mini" name="emoji" value="👍" title="J'aime">👍</button>
           <button class="mini" name="emoji" value="❤️" title="J'adore">❤️</button>
           {% if participant.is_admin %}
-            <button class="mini" name="emoji" value="📌" formaction="{% url 'toggle_pin' message.pk %}" title="Épingler">📌</button>
+            <button class="mini" name="emoji" value="pin" formaction="{% url 'toggle_pin' message.pk %}" title="Épingler"><svg class="icon"><use href="#i-pin"></use></svg></button>
           {% endif %}
         </form>
       </div>
@@ -71,9 +74,17 @@
 <form class="composer-bar" id="composer" method="post" action="{% url 'send_message' conversation.pk %}" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="reply_to" id="reply-to" value="">
-  <label class="clip" title="Joindre une photo, une vidéo ou un audio">📎<input type="file" name="attachment" id="attachment" accept="image/*,video/*,audio/*" hidden></label>
+  <label class="clip" title="Joindre une photo, une vidéo ou un audio">
+    <svg class="icon"><use href="#i-clip"></use></svg>
+    <input type="file" name="attachment" id="attachment" accept="image/*,video/*,audio/*" hidden>
+  </label>
   <textarea name="body" id="body" rows="1" placeholder="Message…" maxlength="4000"></textarea>
-  <button class="send" type="submit" title="Envoyer">➤</button>
+  <button class="icon-btn clip" type="button" id="mic" title="Enregistrer un message vocal" aria-label="Message vocal">
+    <svg class="icon"><use href="#i-mic"></use></svg>
+  </button>
+  <button class="send" type="submit" title="Envoyer" aria-label="Envoyer">
+    <svg class="icon"><use href="#i-send"></use></svg>
+  </button>
 </form>
 
 <script>
@@ -82,6 +93,7 @@
   const form = document.getElementById('composer');
   const input = document.getElementById('body');
   const fileInput = document.getElementById('attachment');
+  const micBtn = document.getElementById('mic');
   let lastId = 0;
   box.querySelectorAll('.msg').forEach(function (node) {
     lastId = Math.max(lastId, parseInt(node.dataset.id, 10) || 0);
@@ -97,13 +109,15 @@
     if (m.reply_to) {
       const quoted = document.createElement('div');
       quoted.className = 'quoted';
-      quoted.textContent = '↩ ' + m.reply_to;
+      quoted.textContent = m.reply_to;
       wrap.appendChild(quoted);
     }
-    const bubble = document.createElement('div');
-    bubble.className = 'bubble';
-    bubble.textContent = m.body;
-    wrap.appendChild(bubble);
+    if (m.body) {
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = m.body;
+      wrap.appendChild(bubble);
+    }
     if (m.attachment) {
       const name = m.attachment.toLowerCase();
       let node;
@@ -116,7 +130,7 @@
         node.controls = true;
         node.playsInline = true;
         node.className = 'attachment-video';
-      } else if (/\.(jpg|jpeg|png|gif)$/.test(name)) {
+      } else if (/\.(jpg|jpeg|png|gif|webp)$/.test(name)) {
         node = document.createElement('img');
         node.className = 'attachment-image';
         node.alt = 'Image envoyée';
@@ -124,7 +138,7 @@
         node = document.createElement('a');
         node.className = 'attachment';
         node.target = '_blank';
-        node.textContent = '📎 Pièce jointe';
+        node.textContent = 'Pièce jointe';
       }
       node.src = m.attachment;
       if (node.tagName === 'A') node.href = m.attachment;
@@ -139,9 +153,7 @@
     scrollDown();
   }
 
-  form.addEventListener('submit', function (event) {
-    event.preventDefault();
-    const data = new FormData(form);
+  function sendForm(data) {
     fetch(form.action, {
       method: 'POST',
       body: data,
@@ -154,7 +166,44 @@
           input.style.height = 'auto';
           if (fileInput) fileInput.value = '';
         }
-      });
+      })
+      .catch(function () { alert("Envoi impossible. Vérifiez votre connexion."); });
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    sendForm(new FormData(form));
+  });
+
+  let recorder = null, chunks = [], recording = false;
+  micBtn.addEventListener('click', function () {
+    if (recording && recorder) { recorder.stop(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+      alert("Ce navigateur ne permet pas l'enregistrement audio. Utilisez le trombone pour envoyer un fichier audio.");
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      recorder = new MediaRecorder(stream);
+      chunks = [];
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      recorder.onstop = function () {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        recording = false;
+        micBtn.classList.remove('recording');
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const file = new File([blob], 'vocal-' + Date.now() + '.webm', { type: 'audio/webm' });
+        const data = new FormData();
+        data.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+        data.append('body', '');
+        data.append('attachment', file);
+        sendForm(data);
+      };
+      recorder.start();
+      recording = true;
+      micBtn.classList.add('recording');
+    }).catch(function () {
+      alert("Micro refusé. Autorisez le microphone dans les réglages du navigateur.");
+    });
   });
 
   function poll() {

@@ -20,7 +20,7 @@
 
   <div class="reactions-line">
     <span>👍 {{ post.reactions_count }} réaction{{ post.reactions_count|pluralize }}</span>
-    <span>💬 {{ post.comments_count }} commentaire{{ post.comments_count|pluralize }}</span>
+    <span><svg class="icon"><use href="#i-comment"></use></svg> {{ post.comments_count }} commentaire{{ post.comments_count|pluralize }}</span>
   </div>
 
   <div class="post-actions">
@@ -35,7 +35,7 @@
     </form>
     <form method="post" action="{% url 'toggle_save' post.pk %}">
       {% csrf_token %}
-      <button class="action" type="submit">🔖 Enregistrer</button>
+      <button class="action" type="submit"><svg class="icon"><use href="#i-bookmark"></use></svg> Enregistrer</button>
     </form>
   </div>
 
