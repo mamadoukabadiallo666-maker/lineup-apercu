@@ -38,7 +38,15 @@
       {% endif %}
       {% if message.body %}<div class="bubble">{{ message.body|linebreaksbr }}</div>{% endif %}
       {% if message.attachment %}
-        <a class="attachment" href="{{ message.attachment.url }}" target="_blank">📎 Pièce jointe</a>
+        {% if ".mp3" in message.attachment.name or ".ogg" in message.attachment.name or ".wav" in message.attachment.name or ".m4a" in message.attachment.name or ".webm" in message.attachment.name %}
+          <audio class="attachment-audio" src="{{ message.attachment.url }}" controls preload="metadata"></audio>
+        {% elif ".mp4" in message.attachment.name or ".mov" in message.attachment.name or ".mkv" in message.attachment.name %}
+          <video class="attachment-video" src="{{ message.attachment.url }}" controls playsinline preload="metadata"></video>
+        {% elif ".jpg" in message.attachment.name or ".jpeg" in message.attachment.name or ".png" in message.attachment.name or ".gif" in message.attachment.name %}
+          <img class="attachment-image" src="{{ message.attachment.url }}" alt="Image envoyée">
+        {% else %}
+          <a class="attachment" href="{{ message.attachment.url }}" target="_blank">📎 Pièce jointe</a>
+        {% endif %}
       {% endif %}
       <div class="msg-meta">
         <span>{{ message.created_at|date:"H:i" }}</span>
@@ -63,7 +71,7 @@
 <form class="composer-bar" id="composer" method="post" action="{% url 'send_message' conversation.pk %}" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="reply_to" id="reply-to" value="">
-  <label class="clip" title="Joindre un fichier">📎<input type="file" name="attachment" id="attachment" hidden></label>
+  <label class="clip" title="Joindre une photo, une vidéo ou un audio">📎<input type="file" name="attachment" id="attachment" accept="image/*,video/*,audio/*" hidden></label>
   <textarea name="body" id="body" rows="1" placeholder="Message…" maxlength="4000"></textarea>
   <button class="send" type="submit" title="Envoyer">➤</button>
 </form>
@@ -97,12 +105,30 @@
     bubble.textContent = m.body;
     wrap.appendChild(bubble);
     if (m.attachment) {
-      const link = document.createElement('a');
-      link.className = 'attachment';
-      link.href = m.attachment;
-      link.target = '_blank';
-      link.textContent = '📎 Pièce jointe';
-      wrap.appendChild(link);
+      const name = m.attachment.toLowerCase();
+      let node;
+      if (/\.(mp3|ogg|wav|m4a|webm)$/.test(name)) {
+        node = document.createElement('audio');
+        node.controls = true;
+        node.className = 'attachment-audio';
+      } else if (/\.(mp4|mov|mkv)$/.test(name)) {
+        node = document.createElement('video');
+        node.controls = true;
+        node.playsInline = true;
+        node.className = 'attachment-video';
+      } else if (/\.(jpg|jpeg|png|gif)$/.test(name)) {
+        node = document.createElement('img');
+        node.className = 'attachment-image';
+        node.alt = 'Image envoyée';
+      } else {
+        node = document.createElement('a');
+        node.className = 'attachment';
+        node.target = '_blank';
+        node.textContent = '📎 Pièce jointe';
+      }
+      node.src = m.attachment;
+      if (node.tagName === 'A') node.href = m.attachment;
+      wrap.appendChild(node);
     }
     const meta = document.createElement('div');
     meta.className = 'msg-meta';

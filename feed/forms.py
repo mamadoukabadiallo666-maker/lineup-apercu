@@ -6,18 +6,26 @@ from .models import Comment, Post
 class PostForm(forms.ModelForm):
     class Meta:
         model = Post
-        fields = ("body", "image", "audience")
+        fields = ("body", "image", "video", "audio", "audience")
         widgets = {
             "body": forms.Textarea(
                 attrs={"rows": 4, "maxlength": 2000, "placeholder": "Quoi de neuf ?"}
             )
         }
-        labels = {"body": "", "image": "Photo", "audience": "Visible par"}
+        labels = {
+            "body": "",
+            "image": "Photo",
+            "video": "Vidéo",
+            "audio": "Note vocale",
+            "audience": "Visible par",
+        }
 
     def clean(self):
         cleaned = super().clean()
-        if not cleaned.get("body") and not cleaned.get("image"):
-            raise forms.ValidationError("Écrivez un message ou ajoutez une image.")
+        if not any(cleaned.get(field) for field in ("body", "image", "video", "audio")):
+            raise forms.ValidationError(
+                "Écrivez un message ou ajoutez une photo, une vidéo ou une note vocale."
+            )
         return cleaned
 
 

@@ -40,6 +40,8 @@ class Post(models.Model):
     )
     body = models.TextField("message", max_length=2000, blank=True)
     image = models.FileField("image", upload_to="posts/", blank=True)
+    video = models.FileField("vidéo", upload_to="posts/videos/", blank=True)
+    audio = models.FileField("note vocale", upload_to="posts/audio/", blank=True)
     audience = models.CharField(
         "audience", max_length=10, choices=AUDIENCE_CHOICES, default="public"
     )

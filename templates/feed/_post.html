@@ -22,6 +22,8 @@
 
   {% if post.body %}<p class="post-body">{{ post.body|linebreaksbr }}</p>{% endif %}
   {% if post.image %}<img class="post-image" src="{{ post.image.url }}" alt="Image de la publication">{% endif %}
+  {% if post.video %}<video class="post-image" src="{{ post.video.url }}" controls playsinline preload="metadata"></video>{% endif %}
+  {% if post.audio %}<audio class="post-audio" src="{{ post.audio.url }}" controls preload="metadata"></audio>{% endif %}
 
   {% if post.shared_from %}
     <a class="shared" href="{{ post.shared_from.get_absolute_url }}">
