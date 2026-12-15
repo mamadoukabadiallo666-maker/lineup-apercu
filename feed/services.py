@@ -1,18 +1,11 @@
 from django.db.models import Q
 
-from accounts.models import Follow
+from accounts.models import friend_ids
 from .models import Post
 
 
 def friend_ids_for(user):
-    if not user.is_authenticated:
-        return []
-    following = Follow.objects.filter(follower=user).values_list("following_id", flat=True)
-    return list(
-        Follow.objects.filter(follower_id__in=following, following=user).values_list(
-            "follower_id", flat=True
-        )
-    )
+    return friend_ids(user)
 
 
 def visible_posts_for(user):

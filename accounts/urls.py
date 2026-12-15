@@ -12,7 +12,20 @@ urlpatterns = [
     ),
     path("deconnexion/", auth_views.LogoutView.as_view(), name="logout"),
     path("personnes/", views.people, name="people"),
+    path("demandes/", views.friend_requests, name="friend_requests"),
+    path(
+        "demandes/<int:pk>/accepter/",
+        views.accept_friend_request,
+        name="accept_friend_request",
+    ),
+    path(
+        "demandes/<int:pk>/refuser/",
+        views.decline_friend_request,
+        name="decline_friend_request",
+    ),
     path("profil/modifier/", views.edit_profile, name="edit_profile"),
     path("u/<str:username>/", views.profile, name="profile"),
     path("u/<str:username>/suivre/", views.toggle_follow, name="toggle_follow"),
+    path("u/<str:username>/ami/", views.send_friend_request, name="send_friend_request"),
+    path("u/<str:username>/retirer-ami/", views.remove_friend, name="remove_friend"),
 ]

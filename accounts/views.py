@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 from notifications.services import notify
 
 from .forms import ProfileForm, SignUpForm
-from .models import Follow, are_friends
+from .models import Follow, Friendship, friendship_between, are_friends
 
 
 def signup(request):
@@ -32,6 +32,20 @@ def profile(request, username):
     from feed.services import visible_posts_for
 
     posts = visible_posts_for(request.user).filter(author=account)
+    if request.user.is_authenticated and request.user != account:
+        link = friendship_between(request.user, account)
+        if link is None:
+            friend_state = "none"
+        elif link.status == Friendship.ACCEPTED:
+            friend_state = "friends"
+        elif link.requester_id == request.user.pk:
+            friend_state = "sent"
+        else:
+            friend_state = "received"
+        pending_id = link.pk if friend_state == "received" else 0
+    else:
+        friend_state = "self" if request.user == account else "anon"
+        pending_id = 0
     context = {
         "account": account,
         "account_profile": account.profile,
@@ -44,8 +58,8 @@ def profile(request, username):
         "am_i_following": request.user.is_authenticated
         and Follow.objects.filter(follower=request.user, following=account).exists(),
         "are_friends": are_friends(request.user, account),
-        "is_followed_by": request.user.is_authenticated
-        and Follow.objects.filter(follower=account, following=request.user).exists(),
+        "friend_state": friend_state,
+        "pending_id": pending_id,
     }
     return render(request, "accounts/profile.html", context)
 
@@ -73,6 +87,99 @@ def toggle_follow(request, username):
 
 
 @login_required
+@require_POST
+def send_friend_request(request, username):
+    target = get_object_or_404(User, username=username)
+    if target == request.user:
+        return redirect("profile", username=username)
+    link = friendship_between(request.user, target)
+    if link is None:
+        Friendship.objects.create(requester=request.user, addressee=target)
+        notify(
+            target,
+            request.user,
+            "friend",
+            f"{request.user.profile.name} vous a envoyé une demande d'ami.",
+            reverse("friend_requests"),
+        )
+        messages.success(request, f"Demande d'ami envoyée à {target.profile.name}.")
+    elif link.status == Friendship.ACCEPTED:
+        messages.info(request, "Vous êtes déjà amis.")
+    elif link.requester_id == request.user.pk:
+        messages.info(request, "Votre demande d'ami est déjà en attente.")
+    else:
+        link.accept()
+        notify(
+            target,
+            request.user,
+            "friend",
+            f"{request.user.profile.name} a accepté votre demande d'ami.",
+            reverse("profile", args=[request.user.username]),
+        )
+        messages.success(request, f"Vous êtes maintenant ami avec {target.profile.name}.")
+    return redirect(request.POST.get("next") or reverse("profile", args=[username]))
+
+
+@login_required
+def friend_requests(request):
+    received = Friendship.objects.filter(
+        addressee=request.user, status=Friendship.PENDING
+    ).select_related("requester", "requester__profile")
+    sent = Friendship.objects.filter(
+        requester=request.user, status=Friendship.PENDING
+    ).select_related("addressee", "addressee__profile")
+    friends = request.user.profile.friends()
+    return render(
+        request,
+        "accounts/friend_requests.html",
+        {"received": received, "sent": sent, "friends": friends},
+    )
+
+
+@login_required
+@require_POST
+def accept_friend_request(request, pk):
+    link = get_object_or_404(
+        Friendship, pk=pk, addressee=request.user, status=Friendship.PENDING
+    )
+    link.accept()
+    notify(
+        link.requester,
+        request.user,
+        "friend",
+        f"{request.user.profile.name} a accepté votre demande d'ami.",
+        reverse("profile", args=[request.user.username]),
+    )
+    messages.success(
+        request, f"Vous êtes maintenant ami avec {link.requester.profile.name}."
+    )
+    return redirect(request.POST.get("next") or reverse("friend_requests"))
+
+
+@login_required
+@require_POST
+def decline_friend_request(request, pk):
+    link = get_object_or_404(
+        Friendship, pk=pk, addressee=request.user, status=Friendship.PENDING
+    )
+    name = link.requester.profile.name
+    link.delete()
+    messages.info(request, f"Demande de {name} refusée.")
+    return redirect(reverse("friend_requests"))
+
+
+@login_required
+@require_POST
+def remove_friend(request, username):
+    target = get_object_or_404(User, username=username)
+    link = friendship_between(request.user, target)
+    if link is not None:
+        link.delete()
+    messages.info(request, f"{target.profile.name} a été retiré de vos amis.")
+    return redirect(request.POST.get("next") or reverse("profile", args=[username]))
+
+
+@login_required
 def edit_profile(request):
     form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user.profile)
     if request.method == "POST" and form.is_valid():
@@ -84,14 +191,40 @@ def edit_profile(request):
 
 @login_required
 def people(request):
-    following_ids = Follow.objects.filter(follower=request.user).values_list(
-        "following_id", flat=True
+    from .models import friend_ids
+
+    friends = set(friend_ids(request.user))
+    sent = set(
+        Friendship.objects.filter(requester=request.user, status=Friendship.PENDING)
+        .values_list("addressee_id", flat=True)
     )
-    people_list = (
+    received = {
+        link.requester_id: link.pk
+        for link in Friendship.objects.filter(
+            addressee=request.user, status=Friendship.PENDING
+        )
+    }
+    others = (
         User.objects.exclude(pk=request.user.pk)
-        .exclude(pk__in=following_ids)
         .select_related("profile")
         .annotate(nb_followers=Count("followers"))
-        .order_by("-nb_followers")[:30]
+        .order_by("-nb_followers")[:40]
     )
-    return render(request, "accounts/people.html", {"people": people_list})
+    items = []
+    for person in others:
+        if person.pk in friends:
+            state = "friends"
+        elif person.pk in sent:
+            state = "sent"
+        elif person.pk in received:
+            state = "received"
+        else:
+            state = "none"
+        items.append(
+            {"person": person, "state": state, "pending_id": received.get(person.pk, 0)}
+        )
+    return render(
+        request,
+        "accounts/people.html",
+        {"items": items, "pending_count": len(received)},
+    )

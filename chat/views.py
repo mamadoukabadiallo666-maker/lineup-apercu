@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.models import are_friends
 from notifications.services import notify, notify_many
 
 from .forms import GroupForm
@@ -52,6 +53,13 @@ def start_private(request, username):
     other = get_object_or_404(User, username=username)
     if other == request.user:
         return redirect("inbox")
+    if not are_friends(request.user, other):
+        flash.warning(
+            request,
+            f"Vous devez être ami avec {other.profile.name} pour discuter. "
+            "Envoyez-lui une demande d'ami depuis son profil.",
+        )
+        return redirect("profile", username=other.username)
 
     conversation = (
         Conversation.objects.filter(kind="private", participants__user=request.user)

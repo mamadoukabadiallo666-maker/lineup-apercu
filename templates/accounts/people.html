@@ -2,24 +2,41 @@
 {% block title %}Personnes · LineUp{% endblock %}
 {% block content %}
 <div class="section-head">
-  <h1>Personnes à découvrir</h1>
+  <h1>Personnes</h1>
+  <a class="btn btn-ghost btn-small" href="{% url 'friend_requests' %}">Demandes d'ami{% if pending_count %} ({{ pending_count }}){% endif %}</a>
 </div>
 <div class="list">
-  {% for person in people %}
+  {% for item in items %}
     <div class="row">
-      <a class="avatar" href="{% url 'profile' person.username %}">
-        {% if person.profile.avatar %}<img src="{{ person.profile.avatar.url }}" alt="">{% else %}{{ person.profile.initials }}{% endif %}
+      <a class="avatar" href="{% url 'profile' item.person.username %}">
+        {% if item.person.profile.avatar %}<img src="{{ item.person.profile.avatar.url }}" alt="">{% else %}{{ item.person.profile.initials }}{% endif %}
       </a>
       <div class="row-main">
-        <a class="name" href="{% url 'profile' person.username %}">{{ person.profile.name }}</a>
-        <div class="meta">@{{ person.username }} · {{ person.nb_followers }} abonné{{ person.nb_followers|pluralize }}</div>
+        <a class="name" href="{% url 'profile' item.person.username %}">{{ item.person.profile.name }}</a>
+        <div class="meta">@{{ item.person.username }} · {{ item.person.nb_followers }} abonné{{ item.person.nb_followers|pluralize }}</div>
       </div>
-      <a class="btn btn-ghost btn-small" href="{% url 'start_private' person.username %}">Message</a>
-      <form method="post" action="{% url 'toggle_follow' person.username %}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.path }}">
-        <button class="btn btn-small" type="submit">Suivre</button>
-      </form>
+      {% if item.state == "friends" %}
+        <span class="meta">Ami</span>
+        <a class="btn btn-small" href="{% url 'start_private' item.person.username %}">Message</a>
+      {% elif item.state == "sent" %}
+        <span class="meta">Demande envoyée</span>
+      {% elif item.state == "received" %}
+        <form method="post" action="{% url 'accept_friend_request' item.pending_id %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button class="btn btn-small" type="submit">Accepter</button>
+        </form>
+        <form method="post" action="{% url 'decline_friend_request' item.pending_id %}">
+          {% csrf_token %}
+          <button class="btn btn-ghost btn-small" type="submit">Refuser</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'send_friend_request' item.person.username %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button class="btn btn-small" type="submit">Ajouter en ami</button>
+        </form>
+      {% endif %}
     </div>
   {% empty %}
     <div class="card empty"><p>Personne à suggérer pour l'instant.</p></div>

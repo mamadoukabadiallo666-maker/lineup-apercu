@@ -17,7 +17,7 @@
     <div class="stats">
       <span><strong>{{ posts_count }}</strong> publications</span>
       <span><strong>{{ followers_count }}</strong> abonnés</span>
-      <span><strong>{{ following_count }}</strong> abonnements</span>
+      <span><strong>{{ friend_count }}</strong> ami{{ friend_count|pluralize }}</span>
     </div>
 
     <div class="profile-actions">
@@ -29,14 +29,32 @@
           <button class="btn btn-ghost" type="submit">Déconnexion</button>
         </form>
       {% elif user.is_authenticated %}
-        <a class="btn" href="{% url 'start_private' account.username %}">Message</a>
-        <form method="post" action="{% url 'toggle_follow' account.username %}">
-          {% csrf_token %}
-          <input type="hidden" name="next" value="{{ request.path }}">
-          <button class="btn {% if am_i_following %}btn-ghost{% endif %}" type="submit">
-            {% if am_i_following %}Se désabonner{% elif is_followed_by %}Accepter et suivre{% else %}Suivre{% endif %}
-          </button>
-        </form>
+        {% if friend_state == "friends" %}
+          <a class="btn" href="{% url 'start_private' account.username %}">Message</a>
+          <form method="post" action="{% url 'remove_friend' account.username %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn btn-ghost" type="submit">Retirer de mes amis</button>
+          </form>
+        {% elif friend_state == "sent" %}
+          <span class="meta">Demande d'ami envoyée</span>
+        {% elif friend_state == "received" %}
+          <form method="post" action="{% url 'accept_friend_request' pending_id %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn" type="submit">Accepter la demande</button>
+          </form>
+          <form method="post" action="{% url 'decline_friend_request' pending_id %}">
+            {% csrf_token %}
+            <button class="btn btn-ghost" type="submit">Refuser</button>
+          </form>
+        {% else %}
+          <form method="post" action="{% url 'send_friend_request' account.username %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn" type="submit">Ajouter en ami</button>
+          </form>
+        {% endif %}
       {% else %}
         <a class="btn" href="{% url 'login' %}">Se connecter</a>
       {% endif %}

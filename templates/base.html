@@ -20,6 +20,7 @@
     <div class="top-actions">
       <a class="icon-btn" href="{% url 'search' %}" title="Rechercher">🔍</a>
       {% if user.is_authenticated %}
+        <a class="icon-btn" href="{% url 'friend_requests' %}" title="Demandes d'ami">👥</a>
         <a class="icon-btn" href="{% url 'notifications' %}" title="Notifications">
           🔔{% if unread_notifications %}<span class="badge">{{ unread_notifications }}</span>{% endif %}
         </a>

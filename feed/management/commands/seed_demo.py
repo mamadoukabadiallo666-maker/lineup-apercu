@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from datetime import timedelta
 
-from accounts.models import Follow
+from accounts.models import Follow, Friendship
 from chat.models import Conversation, Message, Participant
 from directory.models import Event, EventAttendee, Listing, Page, PageFollow
 from feed.models import Comment, Post, Reaction
@@ -46,6 +46,13 @@ class Command(BaseCommand):
             users[username] = user
 
         amina, moussa, fatou = users["amina"], users["moussa"], users["fatou"]
+
+        for a, b in ((amina, moussa), (fatou, amina), (fatou, moussa)):
+            link, created = Friendship.objects.get_or_create(
+                requester=a, addressee=b
+            )
+            if link.status != Friendship.ACCEPTED:
+                link.accept()
 
         for a, b in ((amina, moussa), (moussa, amina), (fatou, amina), (amina, fatou)):
             Follow.objects.get_or_create(follower=a, following=b)

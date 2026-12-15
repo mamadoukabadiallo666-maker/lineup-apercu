@@ -5,6 +5,7 @@ KIND_CHOICES = [
     ("like", "Réaction"),
     ("comment", "Commentaire"),
     ("follow", "Abonnement"),
+    ("friend", "Ami"),
     ("message", "Message"),
     ("share", "Partage"),
     ("mention", "Mention"),

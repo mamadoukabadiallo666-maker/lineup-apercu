@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Demandes d'ami · LineUp{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Demandes d'ami</h1>
+  <a class="btn btn-ghost btn-small" href="{% url 'people' %}">Trouver des personnes</a>
+</div>
+
+<h2 class="h2">Reçues</h2>
+<div class="list">
+  {% for link in received %}
+    <div class="row">
+      <a class="avatar" href="{% url 'profile' link.requester.username %}">
+        {% if link.requester.profile.avatar %}<img src="{{ link.requester.profile.avatar.url }}" alt="">{% else %}{{ link.requester.profile.initials }}{% endif %}
+      </a>
+      <div class="row-main">
+        <a class="name" href="{% url 'profile' link.requester.username %}">{{ link.requester.profile.name }}</a>
+        <div class="meta">@{{ link.requester.username }}</div>
+      </div>
+      <form method="post" action="{% url 'accept_friend_request' link.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-small" type="submit">Accepter</button>
+      </form>
+      <form method="post" action="{% url 'decline_friend_request' link.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-ghost btn-small" type="submit">Refuser</button>
+      </form>
+    </div>
+  {% empty %}
+    <div class="card empty"><p>Aucune demande en attente.</p></div>
+  {% endfor %}
+</div>
+
+<h2 class="h2">Envoyées</h2>
+<div class="list">
+  {% for link in sent %}
+    <div class="row">
+      <a class="avatar" href="{% url 'profile' link.addressee.username %}">
+        {% if link.addressee.profile.avatar %}<img src="{{ link.addressee.profile.avatar.url }}" alt="">{% else %}{{ link.addressee.profile.initials }}{% endif %}
+      </a>
+      <div class="row-main">
+        <a class="name" href="{% url 'profile' link.addressee.username %}">{{ link.addressee.profile.name }}</a>
+        <div class="meta">En attente de réponse</div>
+      </div>
+      <form method="post" action="{% url 'remove_friend' link.addressee.username %}">
+        {% csrf_token %}
+        <button class="btn btn-ghost btn-small" type="submit">Annuler</button>
+      </form>
+    </div>
+  {% empty %}
+    <div class="card empty"><p>Aucune demande envoyée.</p></div>
+  {% endfor %}
+</div>
+
+<h2 class="h2">Mes amis ({{ friends|length }})</h2>
+<div class="list">
+  {% for friend in friends %}
+    <div class="row">
+      <a class="avatar" href="{% url 'profile' friend.username %}">
+        {% if friend.profile.avatar %}<img src="{{ friend.profile.avatar.url }}" alt="">{% else %}{{ friend.profile.initials }}{% endif %}
+      </a>
+      <div class="row-main">
+        <a class="name" href="{% url 'profile' friend.username %}">{{ friend.profile.name }}</a>
+        <div class="meta">@{{ friend.username }}</div>
+      </div>
+      <a class="btn btn-small" href="{% url 'start_private' friend.username %}">Message</a>
+    </div>
+  {% empty %}
+    <div class="card empty"><p>Vous n'avez pas encore d'ami.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}
