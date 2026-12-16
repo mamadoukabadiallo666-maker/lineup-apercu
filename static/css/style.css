@@ -527,3 +527,112 @@ h3 { font-size: .92rem; }
   .main { padding: 10px 10px 22px; }
   .tab { font-size: .6rem; }
 }
+
+
+/* ===== Proportions WhatsApp (Android) : plein écran, listes denses ===== */
+:root {
+  --wa-appbar: 52px;
+  --wa-tabbar: 54px;
+  --wa-row: 68px;
+  --wa-gutter: 16px;
+}
+body {
+  font-size: 15px;
+  line-height: 1.35;
+  padding-bottom: calc(var(--wa-tabbar) + 8px);
+  overflow-x: hidden;
+}
+img, video { max-width: 100%; }
+
+/* Barre du haut */
+.topbar-inner { height: var(--wa-appbar); padding: 0 var(--wa-gutter); max-width: 100%; }
+.brand { font-size: 1.15rem; letter-spacing: -.01em; }
+.top-actions { gap: 2px; }
+.icon-btn { width: 40px; height: 40px; }
+.icon-btn .icon { width: 23px; height: 23px; }
+.avatar-xs { width: 26px; height: 26px; font-size: .65rem; }
+
+/* Zone de contenu : bords francs, comme une liste WhatsApp */
+.main { max-width: 100%; padding: 0 0 10px; }
+.main.chat-main, .main.story-main { padding: 0; max-width: 100%; }
+.section-head { margin: 0; padding: 12px var(--wa-gutter) 8px; }
+.section-head h1 { font-size: 1.15rem; margin: 0; }
+
+.card, .post {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 10px var(--wa-gutter);
+  margin: 0;
+  background: var(--panel);
+}
+.card + .card, .post + .post { border-top: 0; }
+
+/* Lignes de liste : hauteur et avatar WhatsApp */
+.row { min-height: var(--wa-row); padding: 8px var(--wa-gutter); gap: 13px; }
+.row .avatar, .avatar { width: 46px; height: 46px; font-size: .9rem; }
+.avatar-sm { width: 40px; height: 40px; font-size: .8rem; }
+.avatar-lg { width: 60px; height: 60px; }
+.avatar-xl { width: 84px; height: 84px; }
+.preview { font-size: .88rem; }
+.meta { font-size: .74rem; }
+.row .small { font-size: .8rem; }
+
+/* Onglets du bas */
+.tabbar { height: var(--wa-tabbar); }
+.tab { padding: 0; justify-content: center; gap: 2px; font-size: .66rem; }
+.tab .icon { width: 23px; height: 23px; }
+.tab .badge { top: 4px; right: calc(50% - 20px); min-width: 17px; height: 17px; font-size: .62rem; }
+.badge { min-width: 17px; height: 17px; font-size: .63rem; }
+
+/* Boutons et champs */
+.btn { min-height: 36px; padding: 7px 14px; font-size: .85rem; }
+.btn-small { min-height: 30px; padding: 4px 10px; font-size: .76rem; }
+.chip { padding: 5px 11px; font-size: .78rem; }
+.form input[type="file"], .form input[type="text"], .form input[type="email"],
+.form input[type="password"], .form textarea, .form select { padding: 9px 12px; font-size: .95rem; }
+.composer { padding: 10px var(--wa-gutter); }
+.composer textarea { min-height: 44px; padding: 9px 12px; font-size: .95rem; }
+.search-bar { padding: 8px var(--wa-gutter); margin-bottom: 0; }
+.search-bar input { padding: 8px 14px; font-size: .92rem; }
+
+/* Publication */
+.post-head { gap: 10px; margin-bottom: 4px; }
+.post-image { border-radius: 6px; margin: 6px 0; max-height: 380px; }
+.post-body { margin: 4px 0 6px; font-size: .95rem; }
+.reactions-line { font-size: .76rem; gap: 10px; }
+.post-actions { padding-top: 6px; gap: 2px; }
+.post-actions .action { font-size: .8rem; padding: 6px; }
+.react { font-size: 1.05rem; padding: 2px 3px; }
+
+/* Discussion */
+.chat-head { padding: 7px 10px; gap: 8px; }
+.chat-head-main strong { font-size: .95rem; }
+.messages { padding: 10px; gap: 4px; min-height: calc(100vh - 200px); max-height: calc(100vh - 200px); }
+.msg { max-width: 78%; }
+.bubble { font-size: .95rem; padding: 6px 9px; border-radius: 8px; line-height: 1.35; }
+.msg-meta { font-size: .66rem; margin: 2px 4px 0; }
+.msg-author { font-size: .72rem; }
+.composer-bar { padding: 6px 8px 8px; max-width: 100%; }
+.composer-bar textarea { min-height: 42px; padding: 9px 12px; font-size: .95rem; }
+.send { width: 44px; height: 44px; }
+.send .icon { width: 21px; height: 21px; }
+
+/* Statuts, profil, formulaires */
+.story-grid { padding: 8px var(--wa-gutter); grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.story-card { padding: 10px 8px; }
+.story-avatar { width: 54px; height: 54px; }
+.cover { height: 130px; }
+.profile-body { padding: 0 var(--wa-gutter) 14px; }
+
+/* Menu latéral */
+.lu-drawer { width: min(300px, 82vw); }
+.lu-drawer-top { padding: 12px var(--wa-gutter); }
+.lu-item { min-height: 44px; padding: 8px var(--wa-gutter); font-size: .92rem; }
+
+@media (min-width: 900px) {
+  .main, .topbar-inner, .composer-bar, .main.chat-main, .main.story-main { max-width: 860px; }
+  .main { padding: 12px 16px 20px; }
+  .card, .post { border-radius: 10px; border: 0; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .tabbar { max-width: 860px; margin: 0 auto; }
+}
