@@ -463,3 +463,67 @@ body.lu-locked { overflow: hidden; }
   transition: opacity .2s ease, transform .2s ease;
 }
 .lu-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+
+/* ===== Densité d'affichage : interface plus compacte ===== */
+html { -webkit-text-size-adjust: 100%; }
+body { font-size: 14px; line-height: 1.4; padding-bottom: 64px; }
+h1 { font-size: 1.2rem; }
+h2 { font-size: .98rem; }
+h3 { font-size: .92rem; }
+.topbar-inner { height: 50px; padding: 0 12px; }
+.brand { font-size: 1.05rem; }
+.icon-btn { width: 34px; height: 34px; }
+.icon { width: 20px; height: 20px; }
+.main { padding: 12px 12px 24px; }
+.tab { padding: 6px 0 8px; font-size: .64rem; }
+.tab .icon { width: 21px; height: 21px; }
+.avatar { width: 40px; height: 40px; font-size: .84rem; }
+.avatar-xs { width: 28px; height: 28px; font-size: .68rem; }
+.avatar-sm { width: 32px; height: 32px; font-size: .74rem; }
+.avatar-lg { width: 56px; height: 56px; font-size: 1.05rem; }
+.avatar-xl { width: 76px; height: 76px; font-size: 1.35rem; }
+.card, .post { padding: 12px; margin-bottom: 10px; }
+.row { padding: 9px 12px; gap: 10px; }
+.preview { font-size: .82rem; }
+.meta { font-size: .73rem; }
+.btn { padding: 8px 14px; font-size: .86rem; }
+.btn-small { padding: 5px 10px; font-size: .76rem; }
+.chip { padding: 6px 11px; font-size: .78rem; }
+.composer textarea { min-height: 50px; padding: 9px 11px; }
+.search-bar input { padding: 8px 13px; }
+.post-image { max-height: 400px; }
+.reactions-line, .post-actions .action { font-size: .78rem; }
+.bubble { padding: 7px 10px; font-size: .92rem; }
+.composer-bar { padding: 8px 10px 10px; }
+.composer-bar textarea { padding: 9px 12px; }
+.send { width: 38px; height: 38px; }
+.cover { height: 100px; }
+.story-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.story-avatar { width: 54px; height: 54px; }
+.chat-head { padding: 8px 10px; }
+.messages { min-height: calc(100vh - 220px); max-height: calc(100vh - 220px); padding: 10px 10px 6px; }
+.messages .msg { max-width: 78%; }
+
+/* Menu latéral compact */
+.lu-drawer { width: min(304px, 84vw); }
+.lu-drawer-top { padding: 11px; }
+.lu-drawer-avatar { width: 40px; height: 40px; font-size: .85rem; }
+.lu-item { padding: 8px 11px; font-size: .88rem; gap: 10px; }
+.lu-item .icon { flex-basis: 20px; width: 20px; height: 20px; }
+.lu-group-title { margin: 4px 11px 3px; }
+
+/* Écrans larges : on exploite la place au lieu d'agrandir un écran de téléphone */
+@media (min-width: 900px) {
+  .topbar-inner, .main, .main.chat-main, .main.story-main, .composer-bar { max-width: 860px; }
+  .main { padding: 16px 18px 24px; }
+  .tabbar { max-width: 860px; margin: 0 auto; border-radius: 14px 14px 0 0; }
+}
+@media (min-width: 1200px) {
+  .topbar-inner, .main, .main.chat-main, .main.story-main, .composer-bar { max-width: 980px; }
+}
+@media (max-width: 360px) {
+  body { font-size: 13.5px; }
+  .main { padding: 10px 10px 22px; }
+  .tab { font-size: .6rem; }
+}
