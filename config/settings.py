@@ -1,25 +1,30 @@
 """Configuration de LineUp : réseau social sous forme de messagerie."""
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-change-me")
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
-ALLOWED_HOSTS = [
-    h.strip()
-    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-    if h.strip()
-]
 
-CSRF_TRUSTED_ORIGINS = [
-    o.strip()
-    for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
-    if o.strip()
-]
+def env_bool(name, default=False):
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def env_list(name, default=""):
+    return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
+
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-change-me")
+DEBUG = env_bool("DJANGO_DEBUG", True)
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+
+CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -49,6 +54,11 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
+# Derrière Cloudflare (ou tout autre proxy), l'adresse réelle du visiteur
+# arrive dans l'en-tête CF-Connecting-IP. Activé par USE_CLOUDFLARE_IP=1.
+if env_bool("USE_CLOUDFLARE_IP"):
+    MIDDLEWARE.insert(1, "config.middleware.CloudflareRealIPMiddleware")
+
 ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [
@@ -69,7 +79,43 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-if os.environ.get("POSTGRES_DB"):
+# ---------------------------------------------------------------------------
+# Base de données : DATABASE_URL (Neon, Supabase, Render Postgres...) en priorité.
+# Sans DATABASE_URL, on retombe sur POSTGRES_* puis sur SQLite locale.
+# ---------------------------------------------------------------------------
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+
+def _database_from_url(url):
+    parsed = urlparse(url)
+    scheme = parsed.scheme.split("+")[0].lower()
+    if scheme in {"postgres", "postgresql", "pgsql"}:
+        options = {}
+        sslmode = os.environ.get("DB_SSLMODE", "require").strip()
+        if sslmode:
+            options["sslmode"] = sslmode
+        return {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": unquote((parsed.path or "/").lstrip("/")),
+            "USER": unquote(parsed.username or ""),
+            "PASSWORD": unquote(parsed.password or ""),
+            "HOST": parsed.hostname or "",
+            "PORT": str(parsed.port or 5432),
+            "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+            "OPTIONS": options,
+        }
+    if scheme in {"sqlite", "sqlite3"}:
+        path = unquote((parsed.path or "").lstrip("/")) or "db.sqlite3"
+        return {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / path,
+        }
+    raise ValueError(f"Schéma de base de données non géré : {parsed.scheme}")
+
+
+if DATABASE_URL:
+    DATABASES = {"default": _database_from_url(DATABASE_URL)}
+elif os.environ.get("POSTGRES_DB"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -113,6 +159,52 @@ STORAGES = {
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# ---------------------------------------------------------------------------
+# Fichiers envoyés (photos, vidéos, notes vocales) : stockage S3 compatible,
+# par exemple Cloudflare R2, Supabase Storage ou Backblaze B2.
+# Activé dès que S3_BUCKET_NAME est renseigné, sinon disque local.
+# ---------------------------------------------------------------------------
+S3_BUCKET_NAME = os.environ.get("S3_BUCKET_NAME", "").strip()
+
+if S3_BUCKET_NAME:
+    try:
+        import storages  # noqa: F401  (paquet django-storages)
+    except ImportError:
+        storages = None
+    if storages is not None:
+        INSTALLED_APPS.append("storages")
+        AWS_ACCESS_KEY_ID = os.environ.get("S3_ACCESS_KEY_ID", "").strip()
+        AWS_SECRET_ACCESS_KEY = os.environ.get("S3_SECRET_ACCESS_KEY", "").strip()
+        AWS_STORAGE_BUCKET_NAME = S3_BUCKET_NAME
+        AWS_S3_ENDPOINT_URL = os.environ.get("S3_ENDPOINT_URL", "").strip()
+        AWS_S3_REGION_NAME = os.environ.get("S3_REGION", "auto").strip() or "auto"
+        AWS_S3_ADDRESSING_STYLE = os.environ.get("S3_ADDRESSING_STYLE", "virtual").strip()
+        AWS_QUERYSTRING_AUTH = env_bool("S3_QUERYSTRING_AUTH", False)
+        AWS_S3_FILE_OVERWRITE = False
+        AWS_DEFAULT_ACL = None
+        S3_PUBLIC_DOMAIN = os.environ.get("S3_PUBLIC_DOMAIN", "").strip()
+
+        s3_options = {
+            "bucket_name": S3_BUCKET_NAME,
+            "region_name": AWS_S3_REGION_NAME,
+            "endpoint_url": AWS_S3_ENDPOINT_URL or None,
+            "addressing_style": AWS_S3_ADDRESSING_STYLE,
+            "querystring_auth": AWS_QUERYSTRING_AUTH,
+            "file_overwrite": False,
+            "default_acl": None,
+        }
+        if S3_PUBLIC_DOMAIN:
+            s3_options["custom_domain"] = S3_PUBLIC_DOMAIN
+
+        STORAGES["default"] = {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": s3_options,
+        }
+        if S3_PUBLIC_DOMAIN:
+            MEDIA_URL = f"https://{S3_PUBLIC_DOMAIN}/"
+        elif AWS_S3_ENDPOINT_URL and "amazonaws.com" not in AWS_S3_ENDPOINT_URL:
+            MEDIA_URL = f"{AWS_S3_ENDPOINT_URL.rstrip('/')}/{S3_BUCKET_NAME}/"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "login"
@@ -121,3 +213,23 @@ LOGOUT_REDIRECT_URL = "login"
 
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+
+# ---------------------------------------------------------------------------
+# Sécurité derrière Cloudflare : Cloudflare termine le HTTPS puis transmet la
+# requête. Ces réglages permettent à Django de reconnaître le HTTPS et de
+# poser des cookies sécurisés. Toujours activables/désactivables par variables.
+# ---------------------------------------------------------------------------
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", not DEBUG)
+SESSION_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", not DEBUG)
+CSRF_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", not DEBUG)
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_REDIRECT_EXEMPT = [r"^sante/$"]
+SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0") or 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+SECURE_HSTS_PRELOAD = False
