@@ -76,6 +76,10 @@ class Post(models.Model):
     def comments_count(self):
         return self.comments.count()
 
+    @property
+    def shares_count(self):
+        return self.share_records.count()
+
     def reaction_summary(self):
         summary = {}
         for reaction in self.reactions.all():

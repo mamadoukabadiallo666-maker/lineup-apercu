@@ -1,0 +1,27 @@
+{% load humanize %}
+<div class="fb-comment" data-comment-id="{{ comment.pk }}">
+  <a class="avatar avatar-sm" href="{% url 'profile' comment.author.username %}">
+    {% if comment.author.profile.avatar %}<img src="{{ comment.author.profile.avatar.url }}" alt="" loading="lazy">{% else %}{{ comment.author.profile.initials }}{% endif %}
+  </a>
+  <div class="fb-comment-body">
+    <div class="fb-comment-bubble">
+      <a class="fb-comment-author" href="{% url 'profile' comment.author.username %}">{{ comment.author.profile.name }}</a>
+      <div class="fb-comment-text">{{ comment.body|linebreaksbr }}</div>
+    </div>
+    <div class="fb-comment-meta">
+      <span>{{ comment.created_at|naturaltime }}</span>
+      {% if user.is_authenticated %}<button type="button" class="fb-comment-reply-toggle" data-reply-toggle="{{ comment.pk }}">Répondre</button>{% endif %}
+    </div>
+    <div class="fb-replies" data-replies-for="{{ comment.pk }}">
+      {% for reply in comment.replies.all %}{% include "feed/_reply.html" with comment=reply %}{% endfor %}
+    </div>
+    {% if user.is_authenticated %}
+    <form class="fb-reply-form" data-reply-form="{{ comment.pk }}" method="post" action="{% url 'add_comment' comment.post_id %}" hidden>
+      {% csrf_token %}
+      <input type="hidden" name="parent" value="{{ comment.pk }}">
+      <input type="text" name="body" placeholder="Écrire une réponse…" maxlength="500" autocomplete="off" aria-label="Écrire une réponse" required>
+      <button type="submit" aria-label="Envoyer la réponse"><svg class="icon"><use href="#i-send"></use></svg></button>
+    </form>
+    {% endif %}
+  </div>
+</div>

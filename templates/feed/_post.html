@@ -1,32 +1,41 @@
 {% load humanize %}
-{# lineup icons-only 2026-12-20 #}
-<style>
-.media-quick{display:flex;justify-content:flex-end;padding:5px 12px 8px}
-.media-chip{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;color:#0b5d3b!important;background:#eef7f1;border:0;border-radius:50%;text-decoration:none;cursor:pointer}
-.media-chip .icon{width:18px;height:18px}
-</style>
-<article class="card post" id="post-{{ post.pk }}">
-  <header class="post-head">
-    <a class="avatar" href="{% url 'profile' post.author.username %}">
-      {% if post.author.profile.avatar %}<img src="{{ post.author.profile.avatar.url }}" alt="">{% else %}{{ post.author.profile.initials }}{% endif %}
+<article class="card post fb-post" id="post-{{ post.pk }}" data-post-id="{{ post.pk }}"
+  data-react-url="{% url 'react' post.pk %}"
+  data-comment-url="{% url 'add_comment' post.pk %}"
+  data-share-url="{% url 'share_post' post.pk %}"
+  data-share-targets-url="{% url 'share_targets' post.pk %}"
+  data-my-reaction="{{ post.my_reaction_kind|default:'' }}"
+  data-reactions-count="{{ post.reactions_count }}"
+  data-comments-count="{{ post.comments_count }}"
+  data-shares-count="{{ post.shares_count|default:0 }}"
+  data-authenticated="{% if user.is_authenticated %}1{% else %}0{% endif %}"
+  data-login-url="{% url 'login' %}"
+  data-share-author="{{ post.author.profile.name }}"
+  data-share-excerpt="{% if post.body %}{{ post.body|striptags|truncatechars:120 }}{% elif post.image %}Photo{% elif post.video %}Vidéo{% elif post.audio %}Note vocale{% elif post.shared_from %}Publication partagée{% else %}Publication{% endif %}">
+  <header class="fb-post-head">
+    <a class="avatar fb-post-avatar" href="{% url 'profile' post.author.username %}">
+      {% if post.author.profile.avatar %}<img src="{{ post.author.profile.avatar.url }}" alt="" loading="lazy">{% else %}{{ post.author.profile.initials }}{% endif %}
     </a>
-    <div class="post-id">
-      <a class="name" href="{% url 'profile' post.author.username %}">{{ post.author.profile.name }}</a>
-      <div class="meta">
-        {{ post.created_at|naturaltime }}
-        {% if post.audience == "friends" %} · Amis{% elif post.audience == "private" %} · Privé{% else %} · Public{% endif %}
-        {% if post.page %} · <a href="{{ post.page.get_absolute_url }}">{{ post.page.name }}</a>{% endif %}
+    <div class="fb-post-meta">
+      <div class="fb-post-author-line">
+        <a class="fb-post-author" href="{% url 'profile' post.author.username %}">{{ post.author.profile.name }}</a>
+        {% if post.page %}<span class="fb-post-page">· <a href="{{ post.page.get_absolute_url }}">{{ post.page.name }}</a></span>{% endif %}
+      </div>
+      <div class="fb-post-sub">
+        <span>{{ post.created_at|naturaltime }}</span>
+        <span aria-hidden="true">·</span>
+        <span class="fb-audience"><svg class="icon"><use href="#{% if post.audience == 'friends' %}i-users{% elif post.audience == 'private' %}i-shield{% else %}i-eye{% endif %}"></use></svg>{% if post.audience == 'friends' %}Amis{% elif post.audience == 'private' %}Privé{% else %}Public{% endif %}</span>
       </div>
     </div>
     {% if post.author == user %}
       <form method="post" action="{% url 'delete_post' post.pk %}" onsubmit="return confirm('Supprimer cette publication ?');">
         {% csrf_token %}
-        <button class="linklike" type="submit" title="Supprimer">✕</button>
+        <button class="fb-post-more" type="submit" title="Supprimer la publication" aria-label="Supprimer la publication"><svg class="icon"><use href="#i-trash"></use></svg></button>
       </form>
     {% endif %}
   </header>
 
-  {% if post.body %}<p class="post-body">{{ post.body|linebreaksbr }}</p>{% endif %}
+  {% if post.body %}<div class="fb-post-text">{{ post.body|linebreaksbr }}</div>{% endif %}
   {% if post.image %}
     <img class="post-image" src="{{ post.image.url }}" alt="Image de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">
     <div class="media-quick">
@@ -37,44 +46,76 @@
   {% if post.audio %}<audio class="post-audio" src="{{ post.audio.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>{% endif %}
 
   {% if post.shared_from %}
-    <div class="shared">
-      <a href="{{ post.shared_from.get_absolute_url }}" style="display:block;color:inherit;text-decoration:none">
-        <span class="meta">Publication partagée de {{ post.shared_from.author.profile.name }}</span>
-        {% if post.shared_from.body %}<div>{{ post.shared_from.body|truncatechars:180 }}</div>{% endif %}
-        {% if post.shared_from.image %}
-          <img class="post-image" src="{{ post.shared_from.image.url }}" alt="Photo partagée" data-lightbox="{{ post.shared_from.image.url }}" data-title="Photo de {{ post.shared_from.author.profile.name }}" loading="lazy" decoding="async">
-        {% endif %}
-        {% if post.shared_from.video %}<video class="post-image" src="{{ post.shared_from.video.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>{% endif %}
-        {% if post.shared_from.audio %}<audio class="post-audio" src="{{ post.shared_from.audio.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>{% endif %}
-      </a>
+    <div class="fb-shared-post">
+      <div class="fb-shared-body">
+        <span class="fb-shared-label">Publication partagée de {{ post.shared_from.author.profile.name }}</span>
+        {% if post.shared_from.body %}<div class="fb-shared-text">{{ post.shared_from.body|truncatechars:220 }}</div>{% endif %}
+      </div>
+      {% if post.shared_from.image %}
+        <img class="post-image" src="{{ post.shared_from.image.url }}" alt="Photo partagée" data-lightbox="{{ post.shared_from.image.url }}" data-title="Photo de {{ post.shared_from.author.profile.name }}" loading="lazy" decoding="async">
+      {% endif %}
+      {% if post.shared_from.video %}<video class="post-image" src="{{ post.shared_from.video.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>{% endif %}
+      {% if post.shared_from.audio %}<audio class="post-audio" src="{{ post.shared_from.audio.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>{% endif %}
     </div>
   {% endif %}
 
-  <div class="reactions-line">
-    <span>👍 {{ post.reactions_count }}</span>
-    <span><svg class="icon"><use href="#i-comment"></use></svg> {{ post.comments_count }}</span>
+  <div class="fb-engage">
+    <div class="fb-rxn-summary" data-rxn-summary {% if not post.reactions_count %}hidden{% endif %}>
+      {% for kind, count in post.reaction_list %}<span class="fb-rxn-icon fb-rxn-{{ kind }}" aria-hidden="true"><svg class="icon"><use href="#i-rxn-{{ kind }}"></use></svg></span>{% endfor %}
+      <span class="fb-rxn-total" data-rxn-total>{{ post.reactions_count }}</span>
+    </div>
+    <div class="fb-engage-counts">
+      <button type="button" class="fb-count-link" data-comment-open data-comment-count>{{ post.comments_count }} commentaire{{ post.comments_count|pluralize }}</button>
+      <span class="fb-count-dot" data-share-dot {% if not post.shares_count %}hidden{% endif %}>·</span>
+      <span class="fb-share-count-wrap" data-share-count-wrap {% if not post.shares_count %}hidden{% endif %}><span data-share-count>{{ post.shares_count }}</span> partage{{ post.shares_count|pluralize }}</span>
+    </div>
   </div>
 
-  <div class="post-actions">
-    <form method="post" action="{% url 'react' post.pk %}" class="react-form">
+  <div class="fb-actions" role="group" aria-label="Actions de la publication">
+    <div class="fb-like-wrap">
+      <button type="button" class="fb-act fb-like-btn{% if post.my_reaction_kind %} is-active kind-{{ post.my_reaction_kind }}{% endif %}" data-like-btn aria-pressed="{% if post.my_reaction_kind %}true{% else %}false{% endif %}">
+        <svg class="icon fb-act-icon"><use href="#i-rxn-{% if post.my_reaction_kind %}{{ post.my_reaction_kind }}{% else %}like{% endif %}"></use></svg>
+        <span class="fb-like-label">{% if post.my_reaction_kind == 'love' %}J'adore{% elif post.my_reaction_kind == 'haha' %}Haha{% elif post.my_reaction_kind == 'wow' %}Wouah{% elif post.my_reaction_kind == 'sad' %}Triste{% elif post.my_reaction_kind == 'angry' %}Grr{% else %}J'aime{% endif %}</span>
+      </button>
+      <button type="button" class="fb-react-more" data-react-more aria-label="Choisir une réaction" aria-haspopup="menu"><svg class="icon"><use href="#i-chevron"></use></svg></button>
+      <div class="fb-reaction-pop" data-reaction-pop hidden role="menu" aria-label="Choisir une réaction">
+        <button type="button" class="fb-rxn-choice" data-rxn-kind="like" role="menuitem" aria-label="J'aime"><span class="fb-rxn-icon fb-rxn-like"><svg class="icon"><use href="#i-rxn-like"></use></svg></span><span class="fb-rxn-name">J'aime</span></button>
+        <button type="button" class="fb-rxn-choice" data-rxn-kind="love" role="menuitem" aria-label="J'adore"><span class="fb-rxn-icon fb-rxn-love"><svg class="icon"><use href="#i-rxn-love"></use></svg></span><span class="fb-rxn-name">J'adore</span></button>
+        <button type="button" class="fb-rxn-choice" data-rxn-kind="haha" role="menuitem" aria-label="Haha"><span class="fb-rxn-icon fb-rxn-haha"><svg class="icon"><use href="#i-rxn-haha"></use></svg></span><span class="fb-rxn-name">Haha</span></button>
+        <button type="button" class="fb-rxn-choice" data-rxn-kind="wow" role="menuitem" aria-label="Wouah"><span class="fb-rxn-icon fb-rxn-wow"><svg class="icon"><use href="#i-rxn-wow"></use></svg></span><span class="fb-rxn-name">Wouah</span></button>
+        <button type="button" class="fb-rxn-choice" data-rxn-kind="sad" role="menuitem" aria-label="Triste"><span class="fb-rxn-icon fb-rxn-sad"><svg class="icon"><use href="#i-rxn-sad"></use></svg></span><span class="fb-rxn-name">Triste</span></button>
+        <button type="button" class="fb-rxn-choice" data-rxn-kind="angry" role="menuitem" aria-label="Grr"><span class="fb-rxn-icon fb-rxn-angry"><svg class="icon"><use href="#i-rxn-angry"></use></svg></span><span class="fb-rxn-name">Grr</span></button>
+      </div>
+    </div>
+    <button type="button" class="fb-act fb-comment-btn" data-comment-open><svg class="icon"><use href="#i-comment"></use></svg><span>Commenter</span></button>
+    <button type="button" class="fb-act fb-share-btn" data-share-open><svg class="icon"><use href="#i-share"></use></svg><span>Partager</span></button>
+    <form method="post" action="{% url 'toggle_save' post.pk %}" class="fb-save-form">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">
-      <button class="react" name="kind" value="like" title="J'aime">👍</button>
-      <button class="react" name="kind" value="love" title="J'adore">❤️</button>
-      <button class="react" name="kind" value="haha" title="Haha">😄</button>
-      <button class="react" name="kind" value="wow" title="Wouah">😮</button>
-      <button class="react" name="kind" value="sad" title="Triste">😢</button>
-      <button class="react" name="kind" value="angry" title="Grr">😠</button>
+      <button class="fb-act fb-save-btn{% if post.saved %} is-saved{% endif %}" type="submit" title="Enregistrer" aria-label="{% if post.saved %}Retirer des enregistrements{% else %}Enregistrer la publication{% endif %}">
+        <svg class="icon"><use href="#i-bookmark"></use></svg><span class="fb-save-label">{% if post.saved %}Enregistré{% else %}Enregistrer{% endif %}</span>
+      </button>
     </form>
-    <a class="action" href="{{ post.get_absolute_url }}"><svg class="icon"><use href="#i-comment"></use></svg> Commenter</a>
-    <form method="post" action="{% url 'share_post' post.pk %}">
+  </div>
+
+  <div class="fb-comments-panel" data-comments-panel {% if not detail_mode and not post.comments_count %}hidden{% endif %}>
+    <div class="fb-comments-list" data-comments-list>
+      {% for comment in post.top_comments %}
+      <div class="fb-comment-thread{% if not detail_mode and forloop.counter > 2 %} fb-comment-extra{% endif %}" data-thread="{{ comment.pk }}"{% if not detail_mode and forloop.counter > 2 %} hidden{% endif %}>
+        {% include "feed/_comment.html" %}
+      </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="fb-more-comments" data-more-comments hidden>Voir plus de commentaires</button>
+    {% if user.is_authenticated %}
+    <form class="fb-comment-form" method="post" action="{% url 'add_comment' post.pk %}" data-comment-form>
       {% csrf_token %}
-      <button class="action" type="submit" title="Partager sur mon profil"><svg class="icon"><use href="#i-share"></use></svg> Partager</button>
+      <span class="avatar fb-comment-me">{% if user.profile.avatar %}<img src="{{ user.profile.avatar.url }}" alt="" loading="lazy">{% else %}{{ user.profile.initials }}{% endif %}</span>
+      <div class="fb-comment-field">
+        <input type="text" name="body" placeholder="Écrire un commentaire…" maxlength="500" autocomplete="off" aria-label="Écrire un commentaire" required>
+        <button type="submit" class="fb-comment-send" aria-label="Envoyer le commentaire"><svg class="icon"><use href="#i-send"></use></svg></button>
+      </div>
     </form>
-    <form method="post" action="{% url 'toggle_save' post.pk %}">
-      {% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.path }}">
-      <button class="action" type="submit" title="Enregistrer"><svg class="icon"><use href="#i-bookmark"></use></svg></button>
-    </form>
+    {% endif %}
   </div>
 </article>

@@ -8,6 +8,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -36,6 +37,9 @@ def _pages(queryset, request, size=10):
     return Paginator(queryset, size).get_page(request.GET.get("page"))
 
 
+REACTION_ORDER = ("like", "love", "haha", "wow", "sad", "angry")
+
+
 def _decorate(posts, user):
     for post in posts:
         post.can_delete = user.is_authenticated and post.author == user
@@ -43,6 +47,14 @@ def _decorate(posts, user):
             user.is_authenticated and SavedPost.objects.filter(post=post, user=user).exists()
         )
         post.reactions_grouped = post.reaction_summary()
+        post.reaction_list = [
+            (kind, post.reactions_grouped[kind])
+            for kind in REACTION_ORDER
+            if post.reactions_grouped.get(kind)
+        ]
+        post.my_reaction_kind = post.my_reaction(user)
+        post.shares_count = post.share_records.count()
+        post.top_comments = [c for c in post.comments.all() if c.parent_id is None]
     return posts
 
 
@@ -51,7 +63,7 @@ def home(request):
         return redirect("login")
     queryset = (
         visible_posts_for(request.user)
-        .prefetch_related("reactions", "comments")
+        .prefetch_related("reactions", "share_records", "comments__author__profile", "comments__replies__author__profile")
         .annotate(nb_comments=Count("comments", distinct=True))
     )
     page = _pages(queryset, request)
@@ -68,7 +80,7 @@ def explore(request):
     queryset = (
         visible_posts_for(request.user)
         .filter(audience="public")
-        .prefetch_related("reactions", "comments")
+        .prefetch_related("reactions", "share_records", "comments__author__profile", "comments__replies__author__profile")
     )
     query = request.GET.get("q", "").strip()
     if query:
@@ -100,7 +112,10 @@ def post_create(request):
 def post_detail(request, pk):
     post = get_object_or_404(
         visible_posts_for(request.user).prefetch_related(
-            "reactions", "comments__author__profile", "comments__replies"
+            "reactions",
+            "share_records",
+            "comments__author__profile",
+            "comments__replies__author__profile",
         ),
         pk=pk,
     )
@@ -161,6 +176,7 @@ def react(request, pk):
 def add_comment(request, pk):
     post = get_object_or_404(visible_posts_for(request.user), pk=pk)
     form = CommentForm(request.POST)
+    is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
     parent = None
     if request.POST.get("parent"):
         parent = post.comments.filter(pk=request.POST["parent"]).first()
@@ -177,7 +193,36 @@ def add_comment(request, pk):
             f"{request.user.profile.name} a commenté votre publication.",
             post.get_absolute_url(),
         )
+        if parent and parent.author_id != request.user.pk and parent.author_id != post.author_id:
+            notify(
+                parent.author,
+                request.user,
+                "comment",
+                f"{request.user.profile.name} a répondu à votre commentaire.",
+                post.get_absolute_url(),
+            )
+        if is_ajax:
+            comment = (
+                Comment.objects.select_related("author__profile")
+                .prefetch_related("replies__author__profile")
+                .get(pk=comment.pk)
+            )
+            template_name = "feed/_reply.html" if parent else "feed/_comment.html"
+            html = render_to_string(template_name, {"comment": comment}, request=request)
+            return JsonResponse(
+                {
+                    "ok": True,
+                    "id": comment.pk,
+                    "parent_id": parent.pk if parent else None,
+                    "html": html,
+                    "comments_count": post.comments_count,
+                }
+            )
     else:
+        if is_ajax:
+            return JsonResponse(
+                {"ok": False, "error": "Le commentaire est vide."}, status=400
+            )
         flash.error(request, "Le commentaire est vide.")
     return redirect(post.get_absolute_url())
 
@@ -188,6 +233,7 @@ def share_post(request, pk):
     post = get_object_or_404(visible_posts_for(request.user), pk=pk)
     target = request.POST.get("conversation")
     text = (request.POST.get("text") or "").strip()
+    is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
 
     if target:
         conversation = Conversation.objects.filter(
@@ -202,6 +248,16 @@ def share_post(request, pk):
             Share.objects.create(
                 post=post, user=request.user, channel="message", conversation=conversation
             )
+            if is_ajax:
+                return JsonResponse(
+                    {
+                        "ok": True,
+                        "mode": "message",
+                        "message": "Publication partagée dans la discussion.",
+                        "shares_count": post.shares_count,
+                        "redirect": reverse("conversation", args=[conversation.pk]),
+                    }
+                )
             flash.success(request, "Publication partagée dans la discussion.")
             return redirect("conversation", pk=conversation.pk)
 
@@ -220,8 +276,34 @@ def share_post(request, pk):
             f"{request.user.profile.name} a partagé votre publication.",
             repost.get_absolute_url(),
         )
+    if is_ajax:
+        return JsonResponse(
+            {
+                "ok": True,
+                "mode": "feed",
+                "message": "Publication partagée sur votre profil.",
+                "shares_count": post.shares_count,
+                "redirect": None,
+            }
+        )
     flash.success(request, "Publication partagée sur votre profil.")
     return redirect("home")
+
+
+@login_required
+def share_targets(request, pk):
+    """Discussions du compte, pour le choix « Envoyer dans une discussion »."""
+    get_object_or_404(visible_posts_for(request.user), pk=pk)
+    conversations = Conversation.objects.filter(participants__user=request.user).distinct().order_by("-id")[:50]
+    return JsonResponse(
+        {
+            "ok": True,
+            "conversations": [
+                {"id": item.pk, "title": item.title or "Discussion privée"}
+                for item in conversations
+            ],
+        }
+    )
 
 
 @login_required
@@ -261,9 +343,17 @@ def search(request):
     query = request.GET.get("q", "").strip()
     context = {"query": query, "posts": [], "people": [], "groups": [], "pages": [], "events": []}
     if query:
-        context["posts"] = visible_posts_for(request.user).filter(
-            Q(body__icontains=query) | Q(author__username__icontains=query)
-        )[:20]
+        search_posts = list(
+            visible_posts_for(request.user)
+            .filter(Q(body__icontains=query) | Q(author__username__icontains=query))
+            .prefetch_related(
+                "reactions",
+                "share_records",
+                "comments__author__profile",
+                "comments__replies__author__profile",
+            )[:20]
+        )
+        context["posts"] = _decorate(search_posts, request.user)
         context["people"] = User.objects.filter(
             Q(username__icontains=query) | Q(profile__display_name__icontains=query)
         ).select_related("profile")[:10]
@@ -441,7 +531,7 @@ def live_comment(request, pk):
 @login_required
 def memories(request):
     now = timezone.localtime()
-    base_qs = Post.objects.filter(author=request.user).select_related("author__profile").prefetch_related("reactions", "comments").order_by("-created_at")
+    base_qs = Post.objects.filter(author=request.user).select_related("author__profile").prefetch_related("reactions", "share_records", "comments__author__profile", "comments__replies__author__profile").order_by("-created_at")
     all_posts = list(base_qs)
     today_posts = [p for p in all_posts if timezone.localtime(p.created_at).month == now.month and timezone.localtime(p.created_at).day == now.day and timezone.localtime(p.created_at).year < now.year]
     cutoff = timezone.now() - timedelta(days=30)

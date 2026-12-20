@@ -91,7 +91,13 @@ def profile(request, username):
     )
     from feed.services import visible_posts_for
 
-    posts = visible_posts_for(request.user).filter(author=account)
+    posts = visible_posts_for(request.user).filter(author=account).prefetch_related(
+        "reactions",
+        "share_records",
+        "comments__author__profile",
+        "comments__replies__author__profile",
+    )
+    from feed.views import _decorate as decorate_posts
     if request.user.is_authenticated and request.user != account:
         link = friendship_between(request.user, account)
         if link is None:
@@ -126,7 +132,7 @@ def profile(request, username):
     context = {
         "account": account,
         "account_profile": account.profile,
-        "posts": posts,
+        "posts": decorate_posts(list(posts), request.user),
         "tab": tab,
         "photo_posts": photo_posts,
         "video_posts": video_posts,

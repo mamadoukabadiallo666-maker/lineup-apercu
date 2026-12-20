@@ -1,0 +1,13 @@
+{% load humanize %}
+<div class="fb-reply" data-comment-id="{{ comment.pk }}">
+  <a class="avatar avatar-sm" href="{% url 'profile' comment.author.username %}">
+    {% if comment.author.profile.avatar %}<img src="{{ comment.author.profile.avatar.url }}" alt="" loading="lazy">{% else %}{{ comment.author.profile.initials }}{% endif %}
+  </a>
+  <div class="fb-comment-body">
+    <div class="fb-comment-bubble">
+      <a class="fb-comment-author" href="{% url 'profile' comment.author.username %}">{{ comment.author.profile.name }}</a>
+      <div class="fb-comment-text">{{ comment.body|linebreaksbr }}</div>
+    </div>
+    <div class="fb-comment-meta"><span>{{ comment.created_at|naturaltime }}</span></div>
+  </div>
+</div>
