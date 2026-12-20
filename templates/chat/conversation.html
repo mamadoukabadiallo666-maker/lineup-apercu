@@ -9,8 +9,8 @@
 .meta.typing { color: #25d366; font-style: italic; }
 .attachment-image { cursor: zoom-in; }
 .attach-actions { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
-.attach-download { display: inline-flex; align-items: center; gap: 5px; font-size: .76rem; font-weight: 600; color: #0b5d3b !important; background: #eef7f1; border-radius: 999px; padding: 5px 10px; text-decoration: none; }
-.attach-download .icon { width: 15px; height: 15px; }
+.attach-download { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: #0b5d3b !important; background: #eef7f1; border-radius: 50%; text-decoration: none; }
+.attach-download .icon { width: 17px; height: 17px; }
 .call-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px; background: #f7f9f8; border-bottom: 1px solid #e5ebe8; }
 .call-chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: .75rem; font-weight: 600; color: #43534b; background: #fff; border: 1px solid #e1e9e4; border-radius: 999px; padding: 5px 10px; }
 .call-chip .icon { width: 14px; height: 14px; }
@@ -79,8 +79,8 @@
           </a>
         {% endif %}
         <div class="attach-actions">
-          <a class="attach-download" href="{{ message.attachment.url }}" download>
-            <svg class="icon"><use href="#i-download"></use></svg> Télécharger
+          <a class="attach-download" href="{{ message.attachment.url }}" download aria-label="Télécharger">
+            <svg class="icon"><use href="#i-download"></use></svg>
           </a>
         </div>
       {% endif %}
@@ -198,7 +198,8 @@
       dlLink.className = 'attach-download';
       dlLink.href = m.attachment;
       dlLink.setAttribute('download', '');
-      dlLink.innerHTML = '<svg class="icon"><use href="#i-download"></use></svg> Télécharger';
+      dlLink.setAttribute('aria-label', 'Télécharger');
+      dlLink.innerHTML = '<svg class="icon"><use href="#i-download"></use></svg>';
       attachActions.appendChild(dlLink);
       wrap.appendChild(attachActions);
     }
