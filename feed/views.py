@@ -174,7 +174,7 @@ def add_comment(request, pk):
 @login_required
 @require_POST
 def share_post(request, pk):
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(visible_posts_for(request.user), pk=pk)
     target = request.POST.get("conversation")
     text = (request.POST.get("text") or "").strip()
 
@@ -194,16 +194,23 @@ def share_post(request, pk):
             flash.success(request, "Publication partagée dans la discussion.")
             return redirect("conversation", pk=conversation.pk)
 
-    Share.objects.create(post=post, user=request.user, channel="feed")
-    notify(
-        post.author,
-        request.user,
-        "share",
-        f"{request.user.profile.name} a partagé votre publication.",
-        post.get_absolute_url(),
+    repost = Post.objects.create(
+        author=request.user,
+        shared_from=post,
+        body=text,
+        audience="public",
     )
+    Share.objects.create(post=post, user=request.user, channel="feed")
+    if post.author_id != request.user.pk:
+        notify(
+            post.author,
+            request.user,
+            "share",
+            f"{request.user.profile.name} a partagé votre publication.",
+            repost.get_absolute_url(),
+        )
     flash.success(request, "Publication partagée sur votre profil.")
-    return redirect(post.get_absolute_url())
+    return redirect("home")
 
 
 @login_required
