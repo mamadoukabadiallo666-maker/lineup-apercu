@@ -1,7 +1,8 @@
 {% load humanize %}
 <style>
-.media-quick{display:flex;gap:8px;padding:6px 12px 8px;flex-wrap:wrap}
-.media-chip{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:600;color:#0b5d3b!important;background:#eef7f1;border:0;border-radius:999px;padding:5px 11px;text-decoration:none;cursor:pointer}
+.media-quick{display:flex;justify-content:flex-end;padding:5px 12px 8px}
+.media-chip{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;color:#0b5d3b!important;background:#eef7f1;border:0;border-radius:50%;text-decoration:none;cursor:pointer}
+.media-chip .icon{width:18px;height:18px}
 </style>
 <article class="card post" id="post-{{ post.pk }}">
   <header class="post-head">
@@ -28,8 +29,7 @@
   {% if post.image %}
     <img class="post-image" src="{{ post.image.url }}" alt="Image de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy">
     <div class="media-quick">
-      <button type="button" class="media-chip" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}">Agrandir</button>
-      <a class="media-chip" href="{{ post.image.url }}" download>Télécharger</a>
+      <a class="media-chip" href="{{ post.image.url }}" download aria-label="Télécharger la photo"><svg class="icon"><use href="#i-download"></use></svg></a>
     </div>
   {% endif %}
   {% if post.video %}<video class="post-image" src="{{ post.video.url }}" controls playsinline preload="metadata"></video>{% endif %}
