@@ -64,6 +64,11 @@ class SecurityHeadersMiddleware:
             "camera=(self), microphone=(self), geolocation=(), payment=()",
         )
         response.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        ctype = response.get("Content-Type", "")
+        if "text/html" in ctype:
+            response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response["Pragma"] = "no-cache"
+            response["Expires"] = "0"
         return response
 
 

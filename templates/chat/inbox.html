@@ -31,7 +31,7 @@
 {% if items %}
   <div class="list">
     {% for item in items %}
-      <a class="row chat-row" href="{% url 'conversation' item.conversation.pk %}">
+      <a class="row chat-row" href="{% url 'conversation' item.conversation.pk %}?v=10">
         <span class="avatar">
           {% if item.avatar %}<img src="{{ item.avatar.url }}" alt="">{% else %}{{ item.title|slice:":2"|upper }}{% endif %}
           {% if item.online %}<i class="online-dot avatar-dot" aria-hidden="true"></i>{% endif %}
@@ -63,7 +63,7 @@
   <h2 class="call-title">Appels récents</h2>
   <div class="list">
     {% for item in recent_calls %}
-      <a class="row call-row" href="{% url 'conversation' item.call.conversation_id %}">
+      <a class="row call-row" href="{% url 'conversation' item.call.conversation_id %}?v=10">
         <span class="avatar call-avatar {% if item.missed %}missed{% endif %}">
           <svg class="icon"><use href="#i-phone"></use></svg>
         </span>
