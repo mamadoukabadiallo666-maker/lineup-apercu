@@ -84,9 +84,17 @@
         <a class="btn" href="{% url 'login' %}">Se connecter</a>
       {% endif %}
     </div>
+    <nav class="pf-tabs" aria-label="Sections du profil">
+      <a class="pf-tab{% if tab == 'publications' %} active{% endif %}" href="?tab=publications">Publications{% if posts_count %}<span class="pf-count">{{ posts_count }}</span>{% endif %}</a>
+      <a class="pf-tab{% if tab == 'photos' %} active{% endif %}" href="?tab=photos">Photos{% if photos_count %}<span class="pf-count">{{ photos_count }}</span>{% endif %}</a>
+      <a class="pf-tab{% if tab == 'videos' %} active{% endif %}" href="?tab=videos">Vidéos{% if videos_count %}<span class="pf-count">{{ videos_count }}</span>{% endif %}</a>
+      <a class="pf-tab{% if tab == 'amis' %} active{% endif %}" href="?tab=amis">Amis{% if friend_count %}<span class="pf-count">{{ friend_count }}</span>{% endif %}</a>
+      <a class="pf-tab{% if tab == 'apropos' %} active{% endif %}" href="?tab=apropos">À propos</a>
+    </nav>
   </div>
 </section>
 
+{% if tab == "publications" %}
 <section class="feed">
   {% for post in posts %}
     {% include "feed/_post.html" %}
@@ -98,5 +106,94 @@
     </div>
   {% endfor %}
 </section>
+{% elif tab == "photos" %}
+<section class="pf-panel">
+  {% if photo_posts %}
+  <div class="pf-grid">
+    {% for post in photo_posts %}
+      <a class="pf-tile" href="{{ post.image.url }}" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ account_profile.name }} — {{ post.created_at|naturalday }}">
+        <img src="{{ post.image.url }}" alt="Photo de {{ account_profile.name }}" loading="lazy">
+      </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty">
+    <h2>Aucune photo</h2>
+    <p>{% if is_me %}Les photos que vous publiez apparaîtront ici.{% else %}Aucune photo publiée pour le moment.{% endif %}</p>
+    {% if is_me %}<a class="btn" href="{% url 'post_create' %}">Publier une photo</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% elif tab == "videos" %}
+<section class="pf-panel">
+  {% if video_posts or reels %}
+  <div class="pf-videos">
+    {% for post in video_posts %}
+      <article class="card post pf-video-card">
+        <video class="post-image" src="{{ post.video.url }}" controls playsinline preload="metadata"></video>
+        <div class="pf-video-meta"><span class="meta">{{ post.created_at|naturalday }}</span>{% if post.body %}<p class="post-body">{{ post.body|truncatechars:160 }}</p>{% endif %}</div>
+      </article>
+    {% endfor %}
+    {% for reel in reels %}
+      <article class="card post pf-video-card">
+        <video class="post-image" src="{{ reel.video.url }}" controls playsinline preload="metadata"></video>
+        <div class="pf-video-meta"><span class="meta">Reel · {{ reel.created_at|naturalday }}</span>{% if reel.caption %}<p class="post-body">{{ reel.caption }}</p>{% endif %}</div>
+      </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty">
+    <h2>Aucune vidéo</h2>
+    <p>{% if is_me %}Les vidéos et reels que vous publiez apparaîtront ici.{% else %}Aucune vidéo publiée pour le moment.{% endif %}</p>
+    {% if is_me %}<a class="btn" href="{% url 'reel_create' %}">Créer un reel</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% elif tab == "amis" %}
+<section class="pf-panel">
+  {% if friends_list %}
+  <div class="pf-friends">
+    {% for friend in friends_list %}
+      <a class="pf-friend" href="{% url 'profile' friend.username %}">
+        <span class="avatar">{% if friend.profile.avatar %}<img src="{{ friend.profile.avatar.url }}" alt="">{% else %}{{ friend.profile.initials }}{% endif %}</span>
+        <span class="pf-friend-name">{{ friend.profile.name }}</span>
+      </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty">
+    <h2>Aucun ami</h2>
+    <p>{% if is_me %}Ajoutez des personnes pour les retrouver ici.{% else %}Aucun ami à afficher pour le moment."{% endif %}</p>
+    {% if is_me %}<a class="btn" href="{% url 'people' %}">Trouver des personnes</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<section class="pf-panel">
+  <div class="pf-about">
+    <div class="pf-about-card">
+      <h2>Présentation</h2>
+      <ul class="pf-info">
+        {% if account_profile.bio %}<li><span class="pf-info-label">Bio</span><span>{{ account_profile.bio|linebreaksbr }}</span></li>{% endif %}
+        {% if account_profile.city %}<li><span class="pf-info-label">Ville</span><span>{{ account_profile.city }}</span></li>{% endif %}
+        {% if account_profile.website %}<li><span class="pf-info-label">Site web</span><a href="{{ account_profile.website }}" rel="noopener" target="_blank">{{ account_profile.website }}</a></li>{% endif %}
+        <li><span class="pf-info-label">Nom d'utilisateur</span><span>@{{ account.username }}</span></li>
+        <li><span class="pf-info-label">Membre depuis</span><span>{{ account.date_joined|date:"F Y" }}</span></li>
+      </ul>
+    </div>
+    <div class="pf-about-card">
+      <h2>Activité</h2>
+      <ul class="pf-info pf-activity">
+        <li><a href="?tab=publications"><strong>{{ posts_count }}</strong> publication{{ posts_count|pluralize }}</a></li>
+        <li><a href="?tab=photos"><strong>{{ photos_count }}</strong> photo{{ photos_count|pluralize }}</a></li>
+        <li><a href="?tab=videos"><strong>{{ videos_count }}</strong> vidéo{{ videos_count|pluralize }}</a></li>
+        <li><a href="?tab=amis"><strong>{{ friend_count }}</strong> ami{{ friend_count|pluralize }}</a></li>
+        <li><strong>{{ followers_count }}</strong> abonné{{ followers_count|pluralize }} · <strong>{{ following_count }}</strong> abonnement{{ following_count|pluralize }}</li>
+        {% if last_post %}<li>Dernière publication : {{ last_post.created_at|naturalday }}</li>{% endif %}
+      </ul>
+    </div>
+  </div>
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}

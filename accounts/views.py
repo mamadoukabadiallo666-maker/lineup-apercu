@@ -112,10 +112,28 @@ def profile(request, username):
         request.user.is_authenticated
         and Block.objects.filter(blocker=account, blocked=request.user).exists()
     )
+    from feed.models import Reel
+
+    tab = request.GET.get("tab", "publications")
+    if tab not in ("publications", "photos", "videos", "amis", "apropos"):
+        tab = "publications"
+    photo_posts = posts.exclude(image="").exclude(image__isnull=True)
+    video_posts = posts.exclude(video="").exclude(video__isnull=True)
+    reels = Reel.objects.filter(author=account).order_by("-created_at")
+    friends_list = account.profile.friends().order_by("profile__display_name", "username")
     context = {
         "account": account,
         "account_profile": account.profile,
         "posts": posts,
+        "tab": tab,
+        "photo_posts": photo_posts,
+        "video_posts": video_posts,
+        "reels": reels,
+        "friends_list": friends_list,
+        "photos_count": photo_posts.count(),
+        "videos_count": video_posts.count() + reels.count(),
+        "reels_count": reels.count(),
+        "last_post": posts.first(),
         "blocked_by_me": blocked_by_me,
         "blocked_by_target": blocked_by_target,
         "posts_count": posts.count(),
