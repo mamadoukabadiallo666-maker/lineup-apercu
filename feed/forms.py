@@ -56,7 +56,7 @@ class ReelForm(forms.ModelForm):
         fields = ("video", "caption")
         widgets = {
             "video": forms.FileInput(attrs={"accept": "video/*"}),
-            "caption": forms.TextInput(attrs={"maxlength": 300, "placeholder": "Écris une légende…"}),
+            "caption": forms.TextInput(attrs={"maxlength": 300, "placeholder": "Écrivez une légende…"}),
         }
         labels = {"video": "Vidéo du reel", "caption": "Légende"}
 

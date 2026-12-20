@@ -3,7 +3,7 @@
 {% block title %}Souvenirs · LineUp{% endblock %}
 {% block content %}
 <div class="section-head"><h1>Souvenirs</h1><a class="btn btn-small btn-ghost" href="{% url 'home' %}">Retour au fil</a></div>
-<p class="meta memories-intro">Retrouvez vos publications d'aujourd'hui les années passées et vos anciens moments marquants.</p>
+<p class="meta memories-intro">Retrouvez ce que vous avez publié à la même date les années passées, ainsi que vos anciens moments marquants.</p>
 {% if today_posts %}
   <h2 class="memories-title">Ce jour-là</h2>
   {% for post in today_posts %}{% include "feed/_post.html" %}{% endfor %}

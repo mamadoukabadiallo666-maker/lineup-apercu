@@ -5,7 +5,7 @@ from django.http import JsonResponse
 
 
 def health(request):
-    """Etat du service et de la base permanente Neon, utilise par Render et Cloudflare."""
+    """État du service et de la base permanente Neon, utilisés par Render et Cloudflare."""
     payload = {"status": "ok", "service": "lineup"}
     try:
         with connection.cursor() as cursor:

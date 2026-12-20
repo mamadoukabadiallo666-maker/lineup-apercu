@@ -156,7 +156,7 @@ def start_private(request, username):
     if not are_friends(request.user, other):
         flash.warning(
             request,
-            f"Vous devez être ami avec {other.profile.name} pour discuter. "
+            f"Vous devez être amis avec {other.profile.name} pour discuter. "
             "Envoyez-lui une demande d'ami depuis son profil.",
         )
         return redirect("profile", username=other.username)

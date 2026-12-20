@@ -154,7 +154,7 @@ def friend_ids(user):
 
 
 class Block(models.Model):
-    """Blocage : la personne bloquee ne peut plus ecrire, appeler ni voir le profil."""
+    """Blocage : la personne bloquée ne peut plus écrire, appeler ni voir le profil."""
 
     blocker = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -166,7 +166,7 @@ class Block(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="blocks_received",
-        verbose_name="personne bloquee",
+        verbose_name="personne bloquée",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -189,8 +189,8 @@ class Report(models.Model):
     REASON_CHOICES = [
         ("harcelement", "Harcelement ou intimidation"),
         ("spam", "Spam ou arnaque"),
-        ("faux_compte", "Faux compte ou usurpation d'identite"),
-        ("contenu", "Contenu inapproprie"),
+        ("faux_compte", "Faux compte ou usurpation d'identité"),
+        ("contenu", "Contenu inapproprié"),
         ("autre", "Autre"),
     ]
 
@@ -204,7 +204,7 @@ class Report(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="reports_received",
-        verbose_name="personne signalee",
+        verbose_name="personne signalée",
     )
     reason = models.CharField("motif", max_length=20, choices=REASON_CHOICES, default="autre")
     details = models.TextField("details", blank=True, max_length=1000)
@@ -221,7 +221,7 @@ class Report(models.Model):
 
 
 def blocked_user_ids(user):
-    """Tous les comptes bloques par l'utilisateur ou qui l'ont bloque."""
+    """Tous les comptes bloqués par l'utilisateur ou qui l'ont bloqué."""
     if not getattr(user, "is_authenticated", False):
         return set()
     made = set(Block.objects.filter(blocker=user).values_list("blocked_id", flat=True))
@@ -240,7 +240,7 @@ def is_blocked_between(user_a, user_b):
 
 
 class StoredFile(models.Model):
-    """Fichier media conserve dans la base PostgreSQL (photos, videos, audios)."""
+    """Fichier média conservé dans la base PostgreSQL (photos, vidéos, audios)."""
 
     name = models.CharField("chemin", max_length=500, unique=True)
     content = models.BinaryField("contenu")
@@ -249,8 +249,8 @@ class StoredFile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = "fichier media"
-        verbose_name_plural = "fichiers media"
+        verbose_name = "fichier média"
+        verbose_name_plural = "fichiers médias"
 
     def __str__(self):
         return self.name

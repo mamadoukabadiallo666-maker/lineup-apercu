@@ -22,7 +22,7 @@ def mark_all_read(request):
 
 @require_GET
 def unread_poll(request):
-    """Reponse compacte pour les notifications de l'application Android."""
+    """Réponse compacte pour les notifications de l'application Android."""
     if not request.user.is_authenticated:
         return JsonResponse({"authenticated": False, "unread": 0, "latest": ""})
     unread = Notification.objects.filter(

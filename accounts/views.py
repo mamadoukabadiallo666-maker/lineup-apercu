@@ -151,7 +151,7 @@ def toggle_follow(request, username):
             target,
             request.user,
             "follow",
-            f"{request.user.profile.name} s'est abonné à votre profil.",
+            f"{request.user.profile.name} a commencé à vous suivre.",
             reverse("profile", args=[request.user.username]),
         )
     return _safe_next(request, reverse("profile", args=[username]))
@@ -190,7 +190,7 @@ def send_friend_request(request, username):
             f"{request.user.profile.name} a accepté votre demande d'ami.",
             reverse("profile", args=[request.user.username]),
         )
-        messages.success(request, f"Vous êtes maintenant ami avec {target.profile.name}.")
+        messages.success(request, f"Vous êtes maintenant amis avec {target.profile.name}.")
     return _safe_next(request, reverse("profile", args=[username]))
 
 
@@ -225,7 +225,7 @@ def accept_friend_request(request, pk):
         reverse("profile", args=[request.user.username]),
     )
     messages.success(
-        request, f"Vous êtes maintenant ami avec {link.requester.profile.name}."
+        request, f"Vous êtes maintenant amis avec {link.requester.profile.name}."
     )
     return _safe_next(request, reverse("friend_requests"))
 
@@ -249,7 +249,7 @@ def remove_friend(request, username):
     link = friendship_between(request.user, target)
     if link is not None:
         link.delete()
-    messages.info(request, f"{target.profile.name} a été retiré de vos amis.")
+    messages.info(request, f"Vous avez retiré {target.profile.name} de vos amis.")
     return _safe_next(request, reverse("profile", args=[username]))
 
 
@@ -341,7 +341,7 @@ def toggle_block(request, username):
     block = Block.objects.filter(blocker=request.user, blocked=target).first()
     if block:
         block.delete()
-        messages.info(request, f"{target.profile.name} a été débloqué.")
+        messages.info(request, f"Vous avez débloqué {target.profile.name}.")
     else:
         Block.objects.create(blocker=request.user, blocked=target)
         Friendship.objects.filter(
@@ -354,7 +354,7 @@ def toggle_block(request, username):
         ).delete()
         messages.success(
             request,
-            f"{target.profile.name} a été bloqué. Il ne peut plus vous écrire ni voir vos publications.",
+            f"Vous avez bloqué {target.profile.name}. Cette personne ne peut plus vous écrire ni voir vos publications.",
         )
     return _safe_next(request, reverse("profile", args=[username]))
 

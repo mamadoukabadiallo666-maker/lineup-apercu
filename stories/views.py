@@ -320,7 +320,7 @@ def story_reply(request, pk):
         return JsonResponse({"ok": False, "error": "Réponse impossible : l'un de vous a bloqué l'autre."}, status=403)
     if not are_friends(request.user, author):
         return JsonResponse(
-            {"ok": False, "error": f"Vous devez être ami avec {author.profile.name} pour répondre. Envoyez-lui une demande d'ami."},
+            {"ok": False, "error": f"Vous devez être amis avec {author.profile.name} pour répondre. Envoyez-lui une demande d'ami."},
             status=403,
         )
     if not body:

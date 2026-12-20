@@ -3,7 +3,7 @@
 {% block content %}
 <div class="narrow">
   <h1>Lancer un direct</h1>
-  <p class="meta">Choisis un titre pour ton direct. Tes amis pourront le regarder et commenter en direct.</p>
+  <p class="meta">Choisissez un titre pour votre direct. Vos amis pourront le regarder et commenter en direct.</p>
   <form class="card form" method="post">
     {% csrf_token %}
     <p><label for="id_title">Titre du direct</label><input required id="id_title" name="title" type="text" maxlength="120" placeholder="Ex. : Rendez-vous à Conakry en direct…"></p>
