@@ -1,10 +1,14 @@
+import re
+
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from accounts.models import Follow
+from config.uploads import validate_upload
 from feed.services import friend_ids_for
 
 from .models import Story, StoryView
@@ -48,19 +52,31 @@ def story_create(request):
         text = (request.POST.get("text") or "").strip()
         media = request.FILES.get("media")
         background = request.POST.get("background") or "#4f8cff"
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", background):
+            background = "#4f8cff"
         if not text and not media:
             flash.error(request, "Ajoutez un texte ou un média.")
             return redirect("story_create")
         kind = "text"
         if media:
-            kind = "video" if media.content_type.startswith("video") else "photo"
+            kind = "video" if (media.content_type or "").lower().startswith("video/") else "image"
+            try:
+                validate_upload(media, kind)
+            except ValidationError as exc:
+                flash.error(request, " ".join(exc.messages))
+                return redirect("story_create")
+            if kind == "image":
+                kind = "photo"
+        audience = request.POST.get("audience") or "friends"
+        if audience not in ("public", "friends"):
+            audience = "friends"
         story = Story.objects.create(
             author=request.user,
             kind=kind,
             text=text,
             media=media or "",
             background=background,
-            audience=request.POST.get("audience", "friends"),
+            audience=audience,
         )
         flash.success(request, "Statut publié pour 24 heures.")
         return redirect("story_detail", pk=story.pk)
@@ -68,13 +84,14 @@ def story_create(request):
 
 
 def story_detail(request, pk):
-    story = get_object_or_404(Story, pk=pk)
-    if not story.is_active:
-        flash.error(request, "Ce statut a expiré.")
-        return redirect("story_list")
+    story = _visible_stories(request.user).filter(pk=pk).first()
+    if story is None:
+        flash.error(request, "Ce statut est introuvable ou a expiré.")
+        return redirect("story_list" if request.user.is_authenticated else "login")
     if request.user.is_authenticated:
         StoryView.objects.get_or_create(story=story, viewer=request.user)
-    return render(request, "stories/detail.html", {"story": story})
+    safe_background = story.background if re.fullmatch(r"#[0-9a-fA-F]{6}", story.background or "") else "#4f8cff"
+    return render(request, "stories/detail.html", {"story": story, "safe_background": safe_background})
 
 
 @login_required

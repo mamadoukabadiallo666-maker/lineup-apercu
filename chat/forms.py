@@ -1,5 +1,7 @@
 from django import forms
 
+from config.uploads import validate_upload
+
 from .models import Conversation
 
 
@@ -12,6 +14,9 @@ class GroupForm(forms.Form):
         widget=forms.TextInput(attrs={"placeholder": "amina, moussa, fatou"}),
     )
     avatar = forms.FileField(label="Photo du groupe", required=False)
+
+    def clean_avatar(self):
+        return validate_upload(self.cleaned_data.get("avatar"), "image")
 
     def clean_members(self):
         raw = self.cleaned_data.get("members", "")

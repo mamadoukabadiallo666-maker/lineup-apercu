@@ -14,8 +14,6 @@ def health(request):
         payload["database"] = "ok"
         payload["engine"] = connection.vendor
         payload["persistent"] = connection.vendor != "sqlite"
-        payload["users"] = get_user_model().objects.count()
-        payload["admin_ready"] = get_user_model().objects.filter(is_superuser=True).exists()
     except Exception:
         payload["status"] = "degraded"
         payload["database"] = "unavailable"

@@ -1,5 +1,7 @@
 from django import forms
 
+from config.uploads import validate_upload
+
 from .models import Comment, Post, Reel
 
 
@@ -19,6 +21,15 @@ class PostForm(forms.ModelForm):
             "audio": "Note vocale",
             "audience": "Visible par",
         }
+
+    def clean_image(self):
+        return validate_upload(self.cleaned_data.get("image"), "image")
+
+    def clean_video(self):
+        return validate_upload(self.cleaned_data.get("video"), "video")
+
+    def clean_audio(self):
+        return validate_upload(self.cleaned_data.get("audio"), "audio")
 
     def clean(self):
         cleaned = super().clean()
@@ -48,3 +59,6 @@ class ReelForm(forms.ModelForm):
             "caption": forms.TextInput(attrs={"maxlength": 300, "placeholder": "Écris une légende…"}),
         }
         labels = {"video": "Vidéo du reel", "caption": "Légende"}
+
+    def clean_video(self):
+        return validate_upload(self.cleaned_data.get("video"), "video")

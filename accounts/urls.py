@@ -7,7 +7,7 @@ urlpatterns = [
     path("inscription/", views.signup, name="signup"),
     path(
         "connexion/",
-        auth_views.LoginView.as_view(template_name="accounts/login.html"),
+        views.ThrottledLoginView.as_view(),
         name="login",
     ),
     path("deconnexion/", auth_views.LogoutView.as_view(), name="logout"),

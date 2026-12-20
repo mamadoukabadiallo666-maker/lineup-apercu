@@ -61,25 +61,49 @@ class DatabaseStorage(Storage):
         return reverse("db_media", kwargs={"path": name})
 
 
+SAFE_MEDIA_TYPES = {
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+    ".gif": "image/gif", ".webp": "image/webp",
+    ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+    ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
+    ".wav": "audio/wav", ".aac": "audio/aac",
+}
+
+
+def _safe_media_type(path):
+    import os
+
+    ext = os.path.splitext(path or "")[1].lower()
+    return ext, SAFE_MEDIA_TYPES.get(ext)
+
+
 def db_media(request, path):
-    """Sert les fichiers stockes dans la base ; retombe sur le disque si besoin."""
+    """Sert les fichiers stockes dans la base avec un type controle."""
     from accounts.models import StoredFile
 
+    ext, content_type = _safe_media_type(path)
     record = StoredFile.objects.filter(name=path).first()
     if record is not None:
         data = bytes(record.content)
-        content_type = (
-            record.content_type
-            or mimetypes.guess_type(path)[0]
-            or "application/octet-stream"
+        response = HttpResponse(
+            data,
+            content_type=content_type or "application/octet-stream",
         )
-        response = HttpResponse(data, content_type=content_type)
         response["Content-Length"] = str(len(data))
-        response["Cache-Control"] = "public, max-age=31536000, immutable"
+        response["Cache-Control"] = "private, max-age=86400"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+        response["Content-Disposition"] = "inline" if content_type else "attachment"
         return response
     from django.views.static import serve as static_serve
 
+    if not content_type:
+        raise Http404("Fichier introuvable.")
     try:
-        return static_serve(request, path, document_root=settings.MEDIA_ROOT)
+        resp = static_serve(request, path, document_root=settings.MEDIA_ROOT)
+        resp["Content-Type"] = content_type
+        resp["X-Content-Type-Options"] = "nosniff"
+        resp["Content-Security-Policy"] = "default-src 'none'; sandbox"
+        return resp
     except Http404:
         raise Http404("Fichier introuvable.")

@@ -2,6 +2,8 @@
 
 Usage : python manage.py seed_demo
 """
+import os
+
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -31,6 +33,9 @@ class Command(BaseCommand):
     help = "Crée des comptes, discussions et contenus de démonstration."
 
     def handle(self, *args, **options):
+        if os.environ.get("LINEUP_SEED_DEMO", "") != "1":
+            self.stdout.write("Données de démonstration ignorées (LINEUP_SEED_DEMO=1 requis).")
+            return
         users = {}
         for username, name, bio in USERS:
             user, created = User.objects.get_or_create(

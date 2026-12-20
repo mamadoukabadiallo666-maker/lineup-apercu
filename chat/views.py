@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import are_friends, blocked_user_ids, is_blocked_between
+from config.uploads import validate_upload
 from notifications.services import notify, notify_many
 
 from .forms import GroupForm
@@ -302,6 +304,17 @@ def send_message(request, pk):
 
     body = (request.POST.get("body") or "").strip()
     attachment = request.FILES.get("attachment")
+    if attachment:
+        ctype = (getattr(attachment, "content_type", "") or "").lower()
+        kind = "video" if ctype.startswith("video/") else ("audio" if ctype.startswith("audio/") else "image")
+        try:
+            validate_upload(attachment, kind)
+        except ValidationError as exc:
+            message = " ".join(exc.messages)
+            if request.headers.get("x-requested-with") == "XMLHttpRequest":
+                return JsonResponse({"ok": False, "error": message}, status=400)
+            flash.error(request, message)
+            return redirect("conversation", pk=conversation.pk)
     reply_to = None
     if request.POST.get("reply_to"):
         reply_to = conversation.messages.filter(pk=request.POST["reply_to"]).first()

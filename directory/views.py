@@ -1,6 +1,6 @@
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -59,8 +59,15 @@ def event_list(request):
     return render(request, "directory/event_list.html", {"events": events})
 
 
+def _visible_events(user):
+    queryset = Event.objects.select_related("created_by")
+    if user.is_authenticated:
+        return queryset.filter(Q(visibility="public") | Q(created_by=user))
+    return queryset.filter(visibility="public")
+
+
 def event_detail(request, pk):
-    event = get_object_or_404(Event.objects.select_related("created_by"), pk=pk)
+    event = get_object_or_404(_visible_events(request.user), pk=pk)
     attendance = None
     if request.user.is_authenticated:
         attendance = EventAttendee.objects.filter(event=event, user=request.user).first()
@@ -90,7 +97,7 @@ def event_create(request):
 @login_required
 @require_POST
 def rsvp_event(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = get_object_or_404(_visible_events(request.user), pk=pk)
     status = request.POST.get("status", "going")
     if status not in ("going", "interested", "not_going"):
         status = "going"

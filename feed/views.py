@@ -3,12 +3,14 @@ from datetime import timedelta
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from chat.models import Conversation, Message
@@ -16,7 +18,18 @@ from notifications.services import notify
 
 from .forms import CommentForm, PostForm, ReelForm
 from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelLike, SavedPost, Share
+from config.uploads import validate_upload
+
 from .services import visible_posts_for
+
+
+def _safe_next(request, fallback):
+    target = request.POST.get("next") or ""
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(target)
+    return redirect(fallback)
 
 
 def _pages(queryset, request, size=10):
@@ -86,13 +99,11 @@ def post_create(request):
 
 def post_detail(request, pk):
     post = get_object_or_404(
-        Post.objects.select_related("author", "author__profile", "page").prefetch_related(
+        visible_posts_for(request.user).prefetch_related(
             "reactions", "comments__author__profile", "comments__replies"
         ),
         pk=pk,
     )
-    if not request.user.is_authenticated and post.audience != "public":
-        return redirect("login")
 
     comments = post.comments.filter(parent__isnull=True).select_related(
         "author", "author__profile"
@@ -110,7 +121,7 @@ def post_detail(request, pk):
 @login_required
 @require_POST
 def react(request, pk):
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(visible_posts_for(request.user), pk=pk)
     kind = request.POST.get("kind", "like")
     if kind not in dict(Reaction._meta.get_field("kind").choices):
         kind = "like"
@@ -142,13 +153,13 @@ def react(request, pk):
                 "mine": post.my_reaction(request.user),
             }
         )
-    return redirect(request.POST.get("next") or post.get_absolute_url())
+    return _safe_next(request, post.get_absolute_url())
 
 
 @login_required
 @require_POST
 def add_comment(request, pk):
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(visible_posts_for(request.user), pk=pk)
     form = CommentForm(request.POST)
     parent = None
     if request.POST.get("parent"):
@@ -216,14 +227,14 @@ def share_post(request, pk):
 @login_required
 @require_POST
 def toggle_save(request, pk):
-    post = get_object_or_404(Post, pk=pk)
+    post = get_object_or_404(visible_posts_for(request.user), pk=pk)
     saved, created = SavedPost.objects.get_or_create(post=post, user=request.user)
     if not created:
         saved.delete()
         flash.success(request, "Publication retirée des enregistrements.")
     else:
         flash.success(request, "Publication enregistrée.")
-    return redirect(request.POST.get("next") or post.get_absolute_url())
+    return _safe_next(request, post.get_absolute_url())
 
 
 @login_required
@@ -345,6 +356,10 @@ def live_clip(request, pk):
     clip_file = request.FILES.get("clip")
     if not clip_file:
         return JsonResponse({"ok": False, "error": "Segment manquant."}, status=400)
+    try:
+        validate_upload(clip_file, "video")
+    except ValidationError as exc:
+        return JsonResponse({"ok": False, "error": " ".join(exc.messages)}, status=400)
     clip = LiveClip.objects.create(stream=stream, video=clip_file)
     stream.status = "live"
     stream.last_heartbeat = timezone.now()
@@ -366,6 +381,7 @@ def live_end(request, pk):
     return redirect("live_list")
 
 
+@login_required
 def live_watch(request, pk):
     stream = get_object_or_404(LiveStream.objects.select_related("host__profile"), pk=pk)
     now = timezone.now()
@@ -376,6 +392,7 @@ def live_watch(request, pk):
     return render(request, "feed/live_watch.html", {"stream": stream})
 
 
+@login_required
 def live_state(request, pk):
     stream = get_object_or_404(LiveStream, pk=pk)
     now = timezone.now()
@@ -402,6 +419,7 @@ def live_state(request, pk):
     })
 
 
+@login_required
 def live_comments(request, pk):
     stream = get_object_or_404(LiveStream, pk=pk)
     items = stream.comments.select_related("author__profile").order_by("created_at")[:100]

@@ -20,8 +20,13 @@ def env_list(name, default=""):
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-change-me")
-DEBUG = env_bool("DJANGO_DEBUG", True)
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+DEBUG = env_bool("DJANGO_DEBUG", False)
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "dev-insecure-change-me"
+    else:
+        raise RuntimeError("DJANGO_SECRET_KEY manquant dans les variables d'environnement.")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
@@ -85,11 +90,12 @@ WSGI_APPLICATION = "config.wsgi.application"
 # ---------------------------------------------------------------------------
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 
-# Base permanente de LineUp : si Render ne fournit pas DATABASE_URL,
-# la base PostgreSQL Neon est utilisee directement.
-NEON_DATABASE_URL = "postgresql://neondb_owner:npg_KiG34NoDSgnQ@ep-flat-poetry-avr4983c.c-11.us-east-1.aws.neon.tech/neondb?sslmode=require"
+# Aucun identifiant de base de donnees n'est stocke dans le code.
+# En production, DATABASE_URL doit etre defini dans les variables Render.
 if not DATABASE_URL:
-    DATABASE_URL = NEON_DATABASE_URL
+    DATABASE_URL = os.environ.get("NEON_DATABASE_URL", "").strip()
+if not DATABASE_URL and not DEBUG:
+    raise RuntimeError("DATABASE_URL manquant dans les variables d'environnement.")
 
 
 def _database_from_url(url):
@@ -236,6 +242,6 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_REDIRECT_EXEMPT = [r"^sante/$"]
-SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0") or 0)
+SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0" if DEBUG else "31536000") or 0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
 SECURE_HSTS_PRELOAD = False

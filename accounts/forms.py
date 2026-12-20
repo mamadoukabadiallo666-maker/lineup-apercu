@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
+from config.uploads import validate_upload
+
 from .models import Profile
 
 
@@ -36,6 +38,12 @@ class ProfileForm(forms.ModelForm):
         model = Profile
         fields = ("display_name", "bio", "avatar", "cover", "city", "website")
         widgets = {"bio": forms.Textarea(attrs={"rows": 3, "maxlength": 280})}
+
+    def clean_avatar(self):
+        return validate_upload(self.cleaned_data.get("avatar"), "image")
+
+    def clean_cover(self):
+        return validate_upload(self.cleaned_data.get("cover"), "image")
 
 
 class AccountForm(forms.ModelForm):

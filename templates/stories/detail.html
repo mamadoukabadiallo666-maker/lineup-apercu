@@ -2,7 +2,7 @@
 {% block title %}Statut de {{ story.author.profile.name }} · LineUp{% endblock %}
 {% block main_class %}story-main{% endblock %}
 {% block content %}
-<div class="story-view" style="background: {{ story.background }};">
+<div class="story-view" style="background: {{ safe_background|default:'#4f8cff' }};">
   <div class="story-top">
     <a class="avatar avatar-sm" href="{% url 'profile' story.author.username %}">
       {% if story.author.profile.avatar %}<img src="{{ story.author.profile.avatar.url }}" alt="">{% else %}{{ story.author.profile.initials }}{% endif %}

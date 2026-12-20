@@ -5,11 +5,14 @@ from django.contrib import messages
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.views import LoginView
+from django.core.cache import cache
 from django.contrib.auth.models import User
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from notifications.services import notify
@@ -25,6 +28,45 @@ from .models import (
     friendship_between,
     is_blocked_between,
 )
+
+
+def _safe_next(request, fallback):
+    target = request.POST.get("next") or ""
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(target)
+    return redirect(fallback)
+
+
+class ThrottledLoginView(LoginView):
+    template_name = "accounts/login.html"
+    MAX_ATTEMPTS = 8
+    LOCK_SECONDS = 900
+
+    def _key(self):
+        username = (self.request.POST.get("username") or "").strip().lower()[:150]
+        ip = self.request.META.get("REMOTE_ADDR", "")[:64]
+        return f"lu-login-fail:{ip}:{username}"
+
+    def post(self, request, *args, **kwargs):
+        if cache.get(self._key(), 0) >= self.MAX_ATTEMPTS:
+            form = self.get_form()
+            form.add_error(None, "Trop de tentatives. Réessayez dans 15 minutes.")
+            return self.render_to_response(self.get_context_data(form=form))
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        cache.delete(self._key())
+        return super().form_valid(form)
+
+    def form_invalid(self, form):
+        key = self._key()
+        try:
+            cache.set(key, cache.get(key, 0) + 1, self.LOCK_SECONDS)
+        except Exception:
+            pass
+        return super().form_invalid(form)
 
 
 def signup(request):
@@ -110,7 +152,7 @@ def toggle_follow(request, username):
             f"{request.user.profile.name} s'est abonné à votre profil.",
             reverse("profile", args=[request.user.username]),
         )
-    return redirect(request.POST.get("next") or reverse("profile", args=[username]))
+    return _safe_next(request, reverse("profile", args=[username]))
 
 
 @login_required
@@ -147,7 +189,7 @@ def send_friend_request(request, username):
             reverse("profile", args=[request.user.username]),
         )
         messages.success(request, f"Vous êtes maintenant ami avec {target.profile.name}.")
-    return redirect(request.POST.get("next") or reverse("profile", args=[username]))
+    return _safe_next(request, reverse("profile", args=[username]))
 
 
 @login_required
@@ -183,7 +225,7 @@ def accept_friend_request(request, pk):
     messages.success(
         request, f"Vous êtes maintenant ami avec {link.requester.profile.name}."
     )
-    return redirect(request.POST.get("next") or reverse("friend_requests"))
+    return _safe_next(request, reverse("friend_requests"))
 
 
 @login_required
@@ -206,7 +248,7 @@ def remove_friend(request, username):
     if link is not None:
         link.delete()
     messages.info(request, f"{target.profile.name} a été retiré de vos amis.")
-    return redirect(request.POST.get("next") or reverse("profile", args=[username]))
+    return _safe_next(request, reverse("profile", args=[username]))
 
 
 @login_required
@@ -312,7 +354,7 @@ def toggle_block(request, username):
             request,
             f"{target.profile.name} a été bloqué. Il ne peut plus vous écrire ni voir vos publications.",
         )
-    return redirect(request.POST.get("next") or reverse("profile", args=[username]))
+    return _safe_next(request, reverse("profile", args=[username]))
 
 
 @login_required
@@ -352,7 +394,9 @@ def creator_setup(request, token):
     if not hmac.compare_digest(digest, ADMIN_SETUP_HASH):
         raise Http404("Lien invalide.")
     already = User.objects.filter(is_superuser=True).exists()
-    if request.method == "POST" and not already:
+    if already:
+        raise Http404("Configuration terminée.")
+    if request.method == "POST":
         if request.user.is_authenticated and request.POST.get("action") == "promote":
             request.user.is_staff = True
             request.user.is_superuser = True
