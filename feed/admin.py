@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Comment, Post, Reaction, SavedPost, Share
+from .models import Comment, LiveClip, LiveComment, LiveStream, Post, Reaction, Reel, ReelLike, SavedPost, Share
 
 
 class CommentInline(admin.TabularInline):
@@ -36,3 +36,32 @@ class ShareAdmin(admin.ModelAdmin):
 @admin.register(SavedPost)
 class SavedPostAdmin(admin.ModelAdmin):
     list_display = ("post", "user", "created_at")
+
+
+@admin.register(Reel)
+class ReelAdmin(admin.ModelAdmin):
+    list_display = ("author", "caption", "created_at")
+    search_fields = ("caption", "author__username")
+
+
+@admin.register(ReelLike)
+class ReelLikeAdmin(admin.ModelAdmin):
+    list_display = ("reel", "user", "created_at")
+
+
+@admin.register(LiveStream)
+class LiveStreamAdmin(admin.ModelAdmin):
+    list_display = ("host", "title", "status", "created_at", "last_heartbeat")
+    list_filter = ("status",)
+    search_fields = ("title", "host__username")
+
+
+@admin.register(LiveClip)
+class LiveClipAdmin(admin.ModelAdmin):
+    list_display = ("stream", "created_at")
+
+
+@admin.register(LiveComment)
+class LiveCommentAdmin(admin.ModelAdmin):
+    list_display = ("stream", "author", "body", "created_at")
+    search_fields = ("body", "author__username")
