@@ -2,6 +2,14 @@
 {% load humanize %}
 {% block title %}Discussions · LineUp{% endblock %}
 {% block content %}
+<style>
+.call-avatar{display:flex;align-items:center;justify-content:center;background:#e7f3ff;color:#1877f2}
+.call-avatar.missed{background:#ffe9e9;color:#d93025}
+.call-avatar .icon{width:20px;height:20px}
+.call-row .preview.missed-text{color:#d93025;font-weight:600}
+.call-badge{background:#d93025;color:#fff;font-size:.7rem;border-radius:999px;padding:2px 8px;font-weight:600;white-space:nowrap}
+.call-title{font-size:1rem;font-weight:700;margin:18px 0 8px;color:#0b3d2c}
+</style>
 <div class="section-head">
   <h1>Discussions</h1>
   <div class="head-actions">
@@ -37,6 +45,29 @@
     <h2>Aucune discussion</h2>
     <p>Commencez par retrouver des personnes ou créer un groupe.</p>
     <a class="btn" href="{% url 'people' %}">Découvrir des personnes</a>
+  </div>
+{% endif %}
+
+{% if recent_calls %}
+  <h2 class="call-title">Appels récents</h2>
+  <div class="list">
+    {% for item in recent_calls %}
+      <a class="row call-row" href="{% url 'conversation' item.call.conversation_id %}">
+        <span class="avatar call-avatar {% if item.missed %}missed{% endif %}">
+          <svg class="icon"><use href="#i-phone"></use></svg>
+        </span>
+        <div class="row-main">
+          <div class="row-top">
+            <span class="name">{{ item.other.profile.name }}</span>
+            <span class="meta">{{ item.call.created_at|date:"d/m H:i" }}</span>
+          </div>
+          <div class="row-bottom">
+            <span class="preview {% if item.missed %}missed-text{% endif %}">{{ item.label }} · {{ item.call.get_kind_display|lower }}</span>
+            {% if item.missed %}<span class="call-badge">Manqué</span>{% endif %}
+          </div>
+        </div>
+      </a>
+    {% endfor %}
   </div>
 {% endif %}
 {% endblock %}
