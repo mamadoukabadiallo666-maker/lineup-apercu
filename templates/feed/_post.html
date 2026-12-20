@@ -1,4 +1,8 @@
 {% load humanize %}
+<style>
+.media-quick{display:flex;gap:8px;padding:6px 12px 8px;flex-wrap:wrap}
+.media-chip{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:600;color:#0b5d3b!important;background:#eef7f1;border:0;border-radius:999px;padding:5px 11px;text-decoration:none;cursor:pointer}
+</style>
 <article class="card post" id="post-{{ post.pk }}">
   <header class="post-head">
     <a class="avatar" href="{% url 'profile' post.author.username %}">
@@ -21,15 +25,28 @@
   </header>
 
   {% if post.body %}<p class="post-body">{{ post.body|linebreaksbr }}</p>{% endif %}
-  {% if post.image %}<img class="post-image" src="{{ post.image.url }}" alt="Image de la publication">{% endif %}
+  {% if post.image %}
+    <img class="post-image" src="{{ post.image.url }}" alt="Image de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy">
+    <div class="media-quick">
+      <button type="button" class="media-chip" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}">Agrandir</button>
+      <a class="media-chip" href="{{ post.image.url }}" download>Télécharger</a>
+    </div>
+  {% endif %}
   {% if post.video %}<video class="post-image" src="{{ post.video.url }}" controls playsinline preload="metadata"></video>{% endif %}
   {% if post.audio %}<audio class="post-audio" src="{{ post.audio.url }}" controls preload="metadata"></audio>{% endif %}
 
   {% if post.shared_from %}
-    <a class="shared" href="{{ post.shared_from.get_absolute_url }}">
-      <span class="meta">Publication partagée de {{ post.shared_from.author.profile.name }}</span>
-      <div>{{ post.shared_from.body|truncatechars:140 }}</div>
-    </a>
+    <div class="shared">
+      <a href="{{ post.shared_from.get_absolute_url }}" style="display:block;color:inherit;text-decoration:none">
+        <span class="meta">Publication partagée de {{ post.shared_from.author.profile.name }}</span>
+        {% if post.shared_from.body %}<div>{{ post.shared_from.body|truncatechars:180 }}</div>{% endif %}
+        {% if post.shared_from.image %}
+          <img class="post-image" src="{{ post.shared_from.image.url }}" alt="Photo partagée" data-lightbox="{{ post.shared_from.image.url }}" data-title="Photo de {{ post.shared_from.author.profile.name }}" loading="lazy">
+        {% endif %}
+        {% if post.shared_from.video %}<video class="post-image" src="{{ post.shared_from.video.url }}" controls playsinline preload="metadata"></video>{% endif %}
+        {% if post.shared_from.audio %}<audio class="post-audio" src="{{ post.shared_from.audio.url }}" controls preload="metadata"></audio>{% endif %}
+      </a>
+    </div>
   {% endif %}
 
   <div class="reactions-line">
@@ -49,6 +66,10 @@
       <button class="react" name="kind" value="angry" title="Grr">😠</button>
     </form>
     <a class="action" href="{{ post.get_absolute_url }}"><svg class="icon"><use href="#i-comment"></use></svg> Commenter</a>
+    <form method="post" action="{% url 'share_post' post.pk %}">
+      {% csrf_token %}
+      <button class="action" type="submit" title="Partager sur mon profil"><svg class="icon"><use href="#i-share"></use></svg> Partager</button>
+    </form>
     <form method="post" action="{% url 'toggle_save' post.pk %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">
