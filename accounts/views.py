@@ -1063,35 +1063,3 @@ def creator_setup(request, token):
     else:
         form = SignUpForm()
     return render(request, "accounts/creator_setup.html", {"form": form, "already": already})
-
-
-
-def _cover_diag(request):
-    if request.GET.get("diag") != "lu-cover-diag-2026":
-        raise Http404("not found")
-    import traceback
-    from accounts.models import Profile, StoredFile
-    try:
-        rows = []
-        for p in Profile.objects.select_related("user").order_by("-id")[:80]:
-            cover = str(p.cover.name or "")
-            avatar = str(p.avatar.name or "")
-            rec = StoredFile.objects.filter(name=cover).only("size", "content_type").first() if cover else None
-            avrec = StoredFile.objects.filter(name=avatar).only("size", "content_type").first() if avatar else None
-            rows.append({
-                "id": p.pk,
-                "username": p.user.username,
-                "display_name": p.display_name,
-                "data_saver": p.data_saver,
-                "cover": cover,
-                "cover_url": p.cover.url if p.cover else "",
-                "cover_stored": bool(rec),
-                "cover_type": rec.content_type if rec else "",
-                "cover_size": rec.size if rec else 0,
-                "avatar": avatar,
-                "avatar_stored": bool(avrec),
-                "avatar_type": avrec.content_type if avrec else "",
-            })
-        return JsonResponse({"count": Profile.objects.count(), "profiles": rows})
-    except Exception:
-        return JsonResponse({"diag_error": traceback.format_exc()})

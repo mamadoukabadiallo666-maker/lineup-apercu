@@ -26,7 +26,6 @@ urlpatterns = [
     path("creer-administrateur/<str:token>/", views.creator_setup, name="creator_setup"),
     path("tableau-de-bord/", views.profile_dashboard, name="profile_dashboard"),
     path("tableau-de-bord/<slug:section>/", views.profile_dashboard_section, name="profile_dashboard_section"),
-    path("cover-diag/", views._cover_diag, name="_cover_diag"),
     path("parametres/", views.settings_hub, name="settings_hub"),
     path("parametres/compte/", views.account_settings, name="account_settings"),
     path("parametres/apparence/", views.appearance_settings, name="appearance_settings"),
