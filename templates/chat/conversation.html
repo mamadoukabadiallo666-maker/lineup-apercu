@@ -81,6 +81,18 @@
 <form class="composer-bar" id="composer" method="post" action="{% url 'send_message' conversation.pk %}" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="reply_to" id="reply-to" value="">
+  <div class="voice-bar hidden" id="voice-bar" aria-live="polite">
+    <span class="voice-dot"></span>
+    <span class="voice-time" id="voice-time">0:00</span>
+    <span class="voice-hint" id="voice-hint">Enregistrement…</span>
+    <button type="button" class="voice-ctl" id="voice-pause" title="Mettre en pause" aria-label="Mettre en pause">
+      <svg class="icon voice-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor"></rect><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor"></rect></svg>
+      <svg class="icon voice-ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" fill="currentColor"></path></svg>
+    </button>
+    <button type="button" class="voice-ctl voice-del" id="voice-delete" title="Effacer l'enregistrement" aria-label="Effacer l'enregistrement">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.8v5.4M14 10.8v5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    </button>
+  </div>
   <label class="clip" title="Joindre une photo, une vidéo ou un audio">
     <svg class="icon"><use href="#i-clip"></use></svg>
     <input type="file" name="attachment" id="attachment" accept="image/*,video/*,audio/*" hidden>
@@ -177,40 +189,119 @@
       .catch(function () { alert("Envoi impossible. Vérifiez votre connexion."); });
   }
 
+  let recorder = null, chunks = [], recording = false, paused = false, streamRef = null;
+  let timer = null, seconds = 0, recordingStart = 0, sendWhenStopped = false, discardOnStop = false;
+  const voiceBar = document.getElementById('voice-bar');
+  const voiceTime = document.getElementById('voice-time');
+  const voicePause = document.getElementById('voice-pause');
+  const voiceDelete = document.getElementById('voice-delete');
+  const voiceHint = document.getElementById('voice-hint');
+  const sendBtn = form.querySelector('.send');
+
+  function fmtTime(n) { var m = Math.floor(n / 60), s = n % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+  function updateVoiceClock() { if (!recording || paused) return; seconds = Math.floor((Date.now() - recordingStart) / 1000); voiceTime.textContent = fmtTime(seconds); }
+  function startTimer() { stopTimer(); recordingStart = Date.now() - seconds * 1000; timer = setInterval(updateVoiceClock, 250); updateVoiceClock(); }
+  function resetVoiceUI() {
+    recording = false; paused = false; stopTimer();
+    if (voiceBar) { voiceBar.classList.add('hidden'); voiceBar.classList.remove('paused'); }
+    form.classList.remove('voice-recording', 'voice-paused');
+    if (micBtn) micBtn.classList.remove('recording');
+    if (sendBtn) { sendBtn.title = 'Envoyer'; sendBtn.setAttribute('aria-label', 'Envoyer'); }
+  }
+
   form.addEventListener('submit', function (event) {
     event.preventDefault();
+    if (recording) {
+      sendWhenStopped = true; discardOnStop = false;
+      try {
+        if (recorder && recorder.state === 'paused') { recorder.resume(); paused = false; }
+        if (recorder && recorder.state !== 'inactive') recorder.stop();
+        else resetVoiceUI();
+      } catch (e) { resetVoiceUI(); }
+      return;
+    }
     sendForm(new FormData(form));
   });
-
-  let recorder = null, chunks = [], recording = false;
   micBtn.addEventListener('click', function () {
-    if (recording && recorder) { recorder.stop(); return; }
+    if (recording) return;
     if (!navigator.mediaDevices || !window.MediaRecorder) {
       alert("Ce navigateur ne permet pas l'enregistrement audio. Utilisez le trombone pour envoyer un fichier audio.");
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-      recorder = new MediaRecorder(stream);
-      chunks = [];
+      streamRef = stream;
+      let mime = '';
+      if (MediaRecorder.isTypeSupported) {
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mime = 'audio/webm;codecs=opus';
+        else if (MediaRecorder.isTypeSupported('audio/webm')) mime = 'audio/webm';
+        else if (MediaRecorder.isTypeSupported('audio/mp4')) mime = 'audio/mp4';
+        else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) mime = 'audio/ogg;codecs=opus';
+      }
+      try { recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+      catch (e) { recorder = new MediaRecorder(stream); mime = recorder.mimeType || 'audio/webm'; }
+      const actualMime = recorder.mimeType || mime || 'audio/webm';
+      chunks = []; seconds = 0; sendWhenStopped = false; discardOnStop = false; paused = false; recording = true;
       recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
       recorder.onstop = function () {
-        stream.getTracks().forEach(function (t) { t.stop(); });
-        recording = false;
-        micBtn.classList.remove('recording');
-        const blob = new Blob(chunks, { type: 'audio/webm' });
-        const file = new File([blob], 'vocal-' + Date.now() + '.webm', { type: 'audio/webm' });
+        stopTimer();
+        if (streamRef) { streamRef.getTracks().forEach(function (t) { t.stop(); }); streamRef = null; }
+        const shouldSend = sendWhenStopped && !discardOnStop;
+        const collected = chunks.slice();
+        const blob = new Blob(collected, { type: actualMime || 'audio/webm' });
+        resetVoiceUI();
+        recorder = null; chunks = []; sendWhenStopped = false; discardOnStop = false;
+        if (!shouldSend || !collected.length) return;
+        const ext = actualMime.indexOf('mp4') !== -1 ? 'm4a' : (actualMime.indexOf('ogg') !== -1 ? 'ogg' : 'webm');
+        const file = new File([blob], 'vocal-' + Date.now() + '.' + ext, { type: actualMime || 'audio/webm' });
         const data = new FormData();
         data.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
         data.append('body', '');
         data.append('attachment', file);
         sendForm(data);
       };
-      recorder.start();
-      recording = true;
+      recorder.start(250);
+      voiceTime.textContent = '0:00';
+      voiceHint.textContent = 'Enregistrement…';
+      voiceBar.classList.remove('hidden', 'paused');
+      form.classList.add('voice-recording');
+      form.classList.remove('voice-paused');
+      voicePause.title = 'Mettre en pause'; voicePause.setAttribute('aria-label', 'Mettre en pause');
       micBtn.classList.add('recording');
+      if (sendBtn) { sendBtn.title = 'Envoyer la note vocale'; sendBtn.setAttribute('aria-label', 'Envoyer la note vocale'); }
+      startTimer();
     }).catch(function () {
       alert("Micro refusé. Autorisez le microphone dans les réglages du navigateur.");
     });
+  });
+
+  if (voicePause) voicePause.addEventListener('click', function () {
+    if (!recorder || !recording) return;
+    try {
+      if (recorder.state === 'recording') {
+        recorder.pause(); paused = true;
+        seconds = Math.floor((Date.now() - recordingStart) / 1000); stopTimer();
+        voiceTime.textContent = fmtTime(seconds);
+        voiceBar.classList.add('paused'); form.classList.add('voice-paused');
+        voiceHint.textContent = 'En pause';
+        voicePause.title = 'Reprendre'; voicePause.setAttribute('aria-label', 'Reprendre');
+      } else if (recorder.state === 'paused') {
+        recorder.resume(); paused = false;
+        voiceBar.classList.remove('paused'); form.classList.remove('voice-paused');
+        voiceHint.textContent = 'Enregistrement…';
+        voicePause.title = 'Mettre en pause'; voicePause.setAttribute('aria-label', 'Mettre en pause');
+        startTimer();
+      }
+    } catch (e) {}
+  });
+
+  if (voiceDelete) voiceDelete.addEventListener('click', function () {
+    if (!recording) return;
+    discardOnStop = true; sendWhenStopped = false;
+    try {
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+      else { if (streamRef) streamRef.getTracks().forEach(function (t) { t.stop(); }); streamRef = null; resetVoiceUI(); }
+    } catch (e) { resetVoiceUI(); }
   });
 
   function poll() {
@@ -246,7 +337,6 @@ window.LINEUP_CALLS = {
   iceUrl: "{% url 'call_ice' 0 %}"
 };
 </script>
-<script src="{% static 'js/calls.js' %}"></script>
 <div id="call-overlay" class="call-overlay hidden" role="dialog" aria-modal="true" aria-label="Appel LineUp">
   <div class="call-card">
     <div class="call-icon"><svg class="icon"><use href="#i-phone"></use></svg></div>
@@ -282,5 +372,6 @@ window.LINEUP_CALLS = {
 .call-local { position: absolute; right: 16px; bottom: 90px; width: 105px; height: 150px; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,.75); background: #000; z-index: 10000; }
 @media (max-width: 430px) { .call-local { width: 90px; height: 128px; bottom: 100px; right: 12px; } }
 </style>
+<script src="{% static 'js/calls.js' %}?v=7"></script>
 {% endif %}
 {% endblock %}
