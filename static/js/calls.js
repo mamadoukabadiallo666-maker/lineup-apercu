@@ -13,9 +13,15 @@
   var btnAudio = document.getElementById('btn-call-audio');
   var btnVideo = document.getElementById('btn-call-video');
   var muteBtn = document.getElementById('call-mute');
+  var speakerBtn = document.getElementById('call-speaker');
+  var videoToggleBtn = document.getElementById('call-video-toggle');
+  var flipBtn = document.getElementById('call-flip');
+  var addBtn = document.getElementById('call-add');
+  var noteEl = document.getElementById('call-note');
   if (!overlay) return;
   var pc = null, localStream = null, call = null, isCaller = false, kind = 'audio';
   var callStart = null, muted = false;
+  var speakerOn = false, cameraOn = true, facingMode = 'user', noteTimer = null;
   var processed = 0, pendingRemote = [], localPending = [], tick = 0, busy = false, incoming = null, ringTimer = null;
   var ICE = { iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -39,7 +45,36 @@
     acceptBtn.classList.toggle('hidden', mode !== 'incoming');
     declineBtn.classList.toggle('hidden', mode !== 'incoming');
     hangupBtn.classList.toggle('hidden', !(mode === 'outgoing' || mode === 'incall'));
-    if (muteBtn) muteBtn.classList.toggle('hidden', mode !== 'incall');
+    [speakerBtn, videoToggleBtn, muteBtn, addBtn].forEach(function (b) {
+      if (b) b.classList.toggle('hidden', mode !== 'incall');
+    });
+    if (flipBtn) flipBtn.classList.toggle('hidden', !(mode === 'incall' && kind === 'video'));
+    if (videoToggleBtn) {
+      var vl = videoToggleBtn.querySelector('.call-ctl-label');
+      if (vl) vl.textContent = kind === 'video' ? (cameraOn ? 'Caméra' : 'Caméra coupée') : 'Vidéo';
+      videoToggleBtn.classList.toggle('on', kind === 'video' && cameraOn);
+      videoToggleBtn.setAttribute('aria-label', kind === 'video' ? (cameraOn ? 'Couper la caméra' : 'Rallumer la caméra') : 'Passer en appel vidéo');
+    }
+  }
+  function showNote(text) {
+    if (!noteEl) return;
+    noteEl.textContent = text;
+    noteEl.hidden = false;
+    if (noteTimer) clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { noteEl.hidden = true; noteTimer = null; }, 2800);
+  }
+  function resetCallExtras() {
+    speakerOn = false; cameraOn = true; facingMode = 'user';
+    if (speakerBtn) {
+      speakerBtn.classList.remove('on');
+      speakerBtn.setAttribute('aria-pressed', 'false');
+      var sl = speakerBtn.querySelector('.call-ctl-label'); if (sl) sl.textContent = 'Haut-parleur';
+    }
+    if (videoToggleBtn) videoToggleBtn.classList.remove('on');
+    if (flipBtn) flipBtn.classList.remove('on');
+    if (localVideo) localVideo.classList.remove('cam-off');
+    if (noteEl) noteEl.hidden = true;
+    if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
   }
   function resetMute() {
     muted = false;
@@ -76,7 +111,7 @@
     if (remoteVideo) remoteVideo.srcObject = null;
     if (localVideo) { localVideo.srcObject = null; localVideo.classList.add('hidden'); }
     if (remoteWrap) remoteWrap.classList.remove('video-on');
-    callStart = null; resetMute();
+    callStart = null; resetMute(); resetCallExtras();
     processed = 0; pendingRemote = []; localPending = [];
   }
   function finish() { stopRing(); resetMedia(); overlay.classList.remove('video-call'); call = null; isCaller = false; incoming = null; busy = false; setScreen(''); hideOverlay(); updateButtons('none'); }
@@ -177,6 +212,53 @@
   acceptBtn.addEventListener('click', acceptCall);
   declineBtn.addEventListener('click', declineCall);
   hangupBtn.addEventListener('click', hangup);
+  if (speakerBtn) speakerBtn.addEventListener('click', function () {
+    if (!localStream) return;
+    speakerOn = !speakerOn;
+    speakerBtn.classList.toggle('on', speakerOn);
+    speakerBtn.setAttribute('aria-pressed', speakerOn ? 'true' : 'false');
+    if (remoteVideo && typeof remoteVideo.setSinkId === 'function') {
+      try { remoteVideo.setSinkId(speakerOn ? 'default' : 'communications').catch(function () {}); } catch (e) {}
+    }
+    showNote(speakerOn ? 'Haut-parleur activé' : 'Haut-parleur désactivé');
+  });
+  if (videoToggleBtn) videoToggleBtn.addEventListener('click', function () {
+    if (!call || !localStream) return;
+    if (kind === 'video') {
+      cameraOn = !cameraOn;
+      localStream.getVideoTracks().forEach(function (t) { t.enabled = cameraOn; });
+      if (localVideo) localVideo.classList.toggle('cam-off', !cameraOn);
+      updateButtons('incall');
+      showNote(cameraOn ? 'Caméra rallumée' : 'Caméra coupée');
+      return;
+    }
+    showNote('Passage en appel vidéo…');
+    hangup();
+    setTimeout(function () { startCall('video'); }, 350);
+  });
+  if (flipBtn) flipBtn.addEventListener('click', function () {
+    if (!call || !pc || !localStream || kind !== 'video') return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    facingMode = facingMode === 'user' ? 'environment' : 'user';
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+      .then(function (ns) {
+        var track = ns.getVideoTracks()[0];
+        if (!track || !pc) return;
+        var sender = null;
+        pc.getSenders().forEach(function (s) { if (s.track && s.track.kind === 'video') sender = s; });
+        if (!sender) { track.stop(); return; }
+        return sender.replaceTrack(track).then(function () {
+          var old = localStream.getVideoTracks()[0];
+          if (old) { localStream.removeTrack(old); old.stop(); }
+          localStream.addTrack(track);
+          if (localVideo) { localVideo.srcObject = localStream; localVideo.muted = true; try { localVideo.play(); } catch (e) {} }
+          showNote(facingMode === 'user' ? 'Caméra avant' : 'Caméra arrière');
+        });
+      }).catch(function () { showNote('Impossible de retourner la caméra.'); });
+  });
+  if (addBtn) addBtn.addEventListener('click', function () {
+    showNote("L'ajout d'un participant arrive bientôt : les appels sont encore à deux.");
+  });
   if (muteBtn) muteBtn.addEventListener('click', function () {
     if (!localStream) return;
     muted = !muted;

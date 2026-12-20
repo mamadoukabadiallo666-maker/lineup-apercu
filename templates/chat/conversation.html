@@ -518,18 +518,35 @@ window.LINEUP_CALLS = {
     <h3 id="call-title">Appel</h3>
     <p id="call-status" class="call-status">…</p>
   </div>
+  <div id="call-note" class="call-note" hidden></div>
   <div class="call-controls">
+    <button type="button" id="call-speaker" class="call-ctl hidden" aria-label="Haut-parleur" aria-pressed="false">
+      <span class="call-round call-round-dark"><svg class="icon"><use href="#i-speaker"></use></svg></span>
+      <span class="call-ctl-label">Haut-parleur</span>
+    </button>
+    <button type="button" id="call-video-toggle" class="call-ctl hidden" aria-label="Passer en appel vidéo">
+      <span class="call-round call-round-dark"><svg class="icon"><use href="#i-video"></use></svg></span>
+      <span class="call-ctl-label">Vidéo</span>
+    </button>
     <button type="button" id="call-mute" class="call-ctl hidden" aria-label="Couper le micro" aria-pressed="false">
       <span class="call-round call-round-dark"><svg class="icon"><use href="#i-mic"></use></svg></span>
       <span class="call-ctl-label">Couper</span>
     </button>
-    <button type="button" id="call-accept" class="call-ctl hidden" aria-label="Accepter">
-      <span class="call-round call-round-green"><svg class="icon"><use href="#i-phone"></use></svg></span>
-      <span class="call-ctl-label">Accepter</span>
+    <button type="button" id="call-flip" class="call-ctl hidden" aria-label="Retourner la caméra">
+      <span class="call-round call-round-dark"><svg class="icon"><use href="#i-flip"></use></svg></span>
+      <span class="call-ctl-label">Retourner</span>
+    </button>
+    <button type="button" id="call-add" class="call-ctl hidden" aria-label="Ajouter un participant">
+      <span class="call-round call-round-dark"><svg class="icon"><use href="#i-userplus"></use></svg></span>
+      <span class="call-ctl-label">Ajouter</span>
     </button>
     <button type="button" id="call-decline" class="call-ctl hidden" aria-label="Refuser">
       <span class="call-round call-round-red"><svg class="icon call-hang"><use href="#i-phone"></use></svg></span>
       <span class="call-ctl-label">Refuser</span>
+    </button>
+    <button type="button" id="call-accept" class="call-ctl hidden" aria-label="Accepter">
+      <span class="call-round call-round-green"><svg class="icon"><use href="#i-phone"></use></svg></span>
+      <span class="call-ctl-label">Accepter</span>
     </button>
     <button type="button" id="call-hangup" class="call-ctl hidden" aria-label="Raccrocher">
       <span class="call-round call-round-red"><svg class="icon call-hang"><use href="#i-phone"></use></svg></span>
@@ -558,16 +575,23 @@ window.LINEUP_CALLS = {
 .call-overlay.incall .call-pulse { display: none; }
 .call-top h3 { margin: 0 0 6px; font-size: 1.55rem; font-weight: 600; color: #fff; letter-spacing: -.01em; }
 .call-status { margin: 0; font-size: .95rem; color: #8696a0; }
-.call-controls { position: relative; z-index: 3; display: flex; align-items: flex-start; justify-content: center; gap: 34px; width: 100%; padding: 18px 20px calc(44px + env(safe-area-inset-bottom)); }
-.call-ctl { display: flex; flex-direction: column; align-items: center; gap: 9px; background: none; border: 0; padding: 0; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.call-round { width: 66px; height: 66px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0, 0, 0, .45); transition: transform .12s ease; }
+.call-controls { position: relative; z-index: 3; display: flex; align-items: flex-start; justify-content: center; gap: 14px; width: 100%; padding: 18px 10px calc(40px + env(safe-area-inset-bottom)); overflow-x: auto; scrollbar-width: none; }
+.call-controls::-webkit-scrollbar { display: none; }
+.call-overlay.ringing .call-controls { gap: 40px; }
+.call-ctl { flex: 0 0 auto; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-round { width: 58px; height: 58px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0, 0, 0, .45); transition: transform .12s ease, background .15s ease; }
 .call-ctl:active .call-round { transform: scale(.92); }
-.call-round .icon { width: 28px; height: 28px; }
+.call-round .icon { width: 25px; height: 25px; }
 .call-round-green { background: #00a884; color: #fff; }
 .call-round-red { background: #f15c5c; color: #fff; }
 .call-round-dark { background: #2a3942; color: #e9edef; }
 .call-hang { transform: rotate(135deg); }
-.call-ctl-label { font-size: .8rem; color: #e9edef; }
+.call-ctl-label { font-size: .7rem; line-height: 1.2; color: #e9edef; text-align: center; }
+.call-ctl.on .call-round-dark { background: #ffffff; color: #111b21; }
+.call-ctl.on .call-ctl-label { color: #ffffff; font-weight: 600; }
+.call-ctl.muted .call-round-dark { background: #ffffff; color: #111b21; }
+.call-note { position: absolute; left: 50%; bottom: calc(148px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; background: rgba(17, 27, 33, .96); color: #e9edef; font-size: .82rem; padding: 10px 16px; border-radius: 12px; border: 1px solid #2a3942; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); max-width: 88%; text-align: center; }
+.call-note[hidden] { display: none !important; }
 .call-ctl.muted .call-round-dark { background: #ffffff; color: #111b21; }
 /* Appel vidéo : la vidéo de l'ami occupe tout l'écran, la sienne est en petit en haut à droite */
 .call-overlay.video-call .call-top { position: absolute; top: 0; left: 0; right: 0; flex: none; align-items: flex-start; text-align: left; padding: calc(16px + env(safe-area-inset-top)) 18px 30px; background: linear-gradient(rgba(0, 0, 0, .6), transparent); }
@@ -575,10 +599,11 @@ window.LINEUP_CALLS = {
 .call-overlay.video-call .call-top h3 { font-size: 1.12rem; margin-bottom: 2px; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 .call-overlay.video-call .call-status { color: #e9edef; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 .call-overlay.video-call .call-controls { background: linear-gradient(transparent, rgba(0, 0, 0, .6)); padding-top: 30px; }
+.call-local.cam-off { opacity: .25; }
 .call-local { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 14px; width: 104px; height: 150px; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255, 255, 255, .8); background: #000; z-index: 5; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
 @media (max-width: 430px) { .call-local { width: 92px; height: 132px; right: 12px; } .call-controls { gap: 28px; } }
 
 </style>
-<script src="{% static 'js/calls.js' %}?v=8"></script>
+<script src="{% static 'js/calls.js' %}?v=9"></script>
 {% endif %}
 {% endblock %}
