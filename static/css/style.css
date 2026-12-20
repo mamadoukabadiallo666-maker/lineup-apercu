@@ -360,7 +360,7 @@ code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; font-si
   .composer-bar { bottom: 0; }
 }
 
-/* MÃ©dias : vidÃ©o et note vocale */
+/* Médias : vidéo et note vocale */
 video.post-image{display:block;width:100%;border-radius:12px;margin:10px 0;background:#000}
 .post-audio{display:block;width:100%;margin:10px 0}
 .attachment-audio{display:block;width:100%;max-width:280px;margin-top:6px}
@@ -370,19 +370,19 @@ video.post-image{display:block;width:100%;border-radius:12px;margin:10px 0;backg
 .file-btn input[type="file"]{max-width:78px;font-size:.72rem}
 
 
-/* --- IcÃ´nes SVG --- */
+/* --- Icônes SVG --- */
 .svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; }
 .file-btn .icon, .clip .icon { width: 20px; height: 20px; }
 .attachment .icon { width: 16px; height: 16px; vertical-align: -3px; }
 
-/* --- Discussion : composer au-dessus de rien, onglets masquÃ©s --- */
+/* --- Discussion : composer au-dessus de rien, onglets masqués --- */
 .composer-bar { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 .composer-bar .send[disabled] { opacity: .5; cursor: default; }
 .icon-btn.recording { color: #ff5c5c; }
 
-/* --- Alignement des icÃ´nes avec le texte --- */
+/* --- Alignement des icônes avec le texte --- */
 .reactions-line span, .post-actions .action, .file-btn, .pinned, .chat-head .back, .attachment {
   display: inline-flex; align-items: center; gap: 5px;
 }
@@ -395,7 +395,7 @@ video.post-image{display:block;width:100%;border-radius:12px;margin:10px 0;backg
 .icon-btn.clip { background: none; border: 0; color: var(--muted); padding: 8px; cursor: pointer; }
 
 
-/* ===== Menu latÃ©ral LineUp (style Facebook) ===== */
+/* ===== Menu latéral LineUp (style Facebook) ===== */
 .lu-menu-btn .icon { width: 24px; height: 24px; }
 body.lu-locked { overflow: hidden; }
 .lu-overlay {
@@ -465,7 +465,7 @@ body.lu-locked { overflow: hidden; }
 .lu-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 
-/* ===== DensitÃ© d'affichage : interface plus compacte ===== */
+/* ===== Densité d'affichage : interface plus compacte ===== */
 html { -webkit-text-size-adjust: 100%; }
 body { font-size: 14px; line-height: 1.4; padding-bottom: 64px; }
 h1 { font-size: 1.2rem; }
@@ -505,7 +505,7 @@ h3 { font-size: .92rem; }
 .messages { min-height: calc(100vh - 220px); max-height: calc(100vh - 220px); padding: 10px 10px 6px; }
 .messages .msg { max-width: 78%; }
 
-/* Menu latÃ©ral compact */
+/* Menu latéral compact */
 .lu-drawer { width: min(304px, 84vw); }
 .lu-drawer-top { padding: 11px; }
 .lu-drawer-avatar { width: 40px; height: 40px; font-size: .85rem; }
@@ -513,7 +513,7 @@ h3 { font-size: .92rem; }
 .lu-item .icon { flex-basis: 20px; width: 20px; height: 20px; }
 .lu-group-title { margin: 4px 11px 3px; }
 
-/* Ãcrans larges : on exploite la place au lieu d'agrandir un Ã©cran de tÃ©lÃ©phone */
+/* Écrans larges : on exploite la place au lieu d'agrandir un écran de téléphone */
 @media (min-width: 900px) {
   .topbar-inner, .main, .main.chat-main, .main.story-main, .composer-bar { max-width: 860px; }
   .main { padding: 16px 18px 24px; }
@@ -529,7 +529,7 @@ h3 { font-size: .92rem; }
 }
 
 
-/* ===== Proportions WhatsApp (Android) : plein Ã©cran, listes denses ===== */
+/* ===== Proportions WhatsApp (Android) : plein écran, listes denses ===== */
 :root {
   --wa-appbar: 52px;
   --wa-tabbar: 54px;
@@ -625,7 +625,7 @@ img, video { max-width: 100%; }
 .cover { height: 130px; }
 .profile-body { padding: 0 var(--wa-gutter) 14px; }
 
-/* Menu latÃ©ral */
+/* Menu latéral */
 .lu-drawer { width: min(300px, 82vw); }
 .lu-drawer-top { padding: 12px var(--wa-gutter); }
 .lu-item { min-height: 44px; padding: 8px var(--wa-gutter); font-size: .92rem; }
@@ -660,7 +660,7 @@ img, video { max-width: 100%; }
 @media (max-width: 360px) { .voice-hint { display: none; } }
 
 
-/* ParamÃ¨tres LineUp */
+/* Paramètres LineUp */
 .settings-page { padding-bottom: 24px; }
 .settings-hero { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: var(--radius); }
 .settings-avatar { width: 58px; height: 58px; font-size: 1.2rem; flex: none; }
