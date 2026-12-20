@@ -15,7 +15,7 @@ from accounts.models import are_friends, blocked_user_ids, is_blocked_between
 from notifications.services import notify, notify_many
 
 from .forms import GroupForm
-from .models import Conversation, Message, MessageReaction, Participant
+from .models import Call, Conversation, Message, MessageReaction, Participant
 
 
 def _membership_or_404(conversation, user):
@@ -25,6 +25,70 @@ def _membership_or_404(conversation, user):
 
         raise Http404("Vous ne faites pas partie de cette discussion.")
     return participant
+
+
+def _finalize_stale_calls(user):
+    """Marque comme manqués les appels restés en sonnerie sans réponse (75 s)."""
+    now = timezone.now()
+    cutoff = now - timedelta(seconds=75)
+    stale = list(
+        Call.objects.filter(
+            callee=user, status="ringing", created_at__lt=cutoff
+        ).select_related("caller__profile")
+    )
+    for call in stale:
+        call.status = "missed"
+        call.ended_at = now
+        call.save(update_fields=["status", "ended_at"])
+        try:
+            notify(
+                user,
+                call.caller,
+                "system",
+                f"Appel manqué de {call.caller.profile.name}.",
+                reverse("conversation", args=[call.conversation_id]),
+            )
+        except Exception:
+            pass
+
+
+def _recent_call_entries(user, conversation=None, limit=15):
+    queryset = Call.objects.filter(Q(caller=user) | Q(callee=user)).select_related(
+        "caller__profile", "callee__profile"
+    )
+    if conversation is not None:
+        queryset = queryset.filter(conversation=conversation)
+    entries = []
+    for call in queryset[:limit]:
+        incoming = call.callee_id == user.pk
+        other = call.caller if incoming else call.callee
+        missed = (
+            incoming
+            and call.accepted_at is None
+            and call.status in ("missed", "declined", "ended")
+        )
+        if missed:
+            label = "Appel manqué"
+        elif call.status == "declined":
+            label = "Appel refusé"
+        elif call.accepted_at or call.status == "accepted":
+            label = "Appel accepté"
+        elif call.status == "ringing":
+            label = "Appel entrant…" if incoming else "Appel en cours…"
+        elif call.status == "missed":
+            label = "Appel annulé"
+        else:
+            label = "Appel sortant"
+        entries.append(
+            {
+                "call": call,
+                "other": other,
+                "incoming": incoming,
+                "missed": missed,
+                "label": label,
+            }
+        )
+    return entries
 
 
 @login_required
@@ -53,7 +117,11 @@ def inbox(request):
     items.sort(
         key=lambda item: item["conversation"].last_message_at, reverse=True
     )
-    return render(request, "chat/inbox.html", {"items": items})
+    _finalize_stale_calls(request.user)
+    recent_calls = _recent_call_entries(request.user, limit=15)
+    return render(
+        request, "chat/inbox.html", {"items": items, "recent_calls": recent_calls}
+    )
 
 
 @login_required
@@ -196,6 +264,9 @@ def conversation(request, pk):
             conversation.members.exclude(pk=request.user.pk).select_related("profile").first()
             if conversation.kind == "private"
             else None
+        ),
+        "call_history": _recent_call_entries(
+            request.user, conversation=conversation, limit=6
         ),
     }
     return render(request, "chat/conversation.html", context)
@@ -419,9 +490,27 @@ def start_call(request, pk):
     if is_blocked_between(request.user, callee):
         return JsonResponse({"ok": False, "error": "Cette personne est bloquée."}, status=403)
     now = timezone.now()
-    Call.objects.filter(conversation=conversation, status__in=["ringing", "accepted"]).filter(
-        Q(caller=request.user) | Q(callee=request.user)
-    ).update(status="ended", ended_at=now)
+    for active in Call.objects.filter(
+        conversation=conversation, status__in=["ringing", "accepted"]
+    ).filter(Q(caller=request.user) | Q(callee=request.user)):
+        if active.status == "ringing" and active.accepted_at is None:
+            active.status = "missed"
+            active.ended_at = now
+            active.save(update_fields=["status", "ended_at"])
+            try:
+                notify(
+                    active.callee,
+                    active.caller,
+                    "system",
+                    f"Appel manqué de {active.caller.profile.name}.",
+                    reverse("conversation", args=[conversation.pk]),
+                )
+            except Exception:
+                pass
+        else:
+            active.status = "ended"
+            active.ended_at = now
+            active.save(update_fields=["status", "ended_at"])
     call = Call.objects.create(
         conversation=conversation,
         caller=request.user,
@@ -447,6 +536,7 @@ def start_call(request, pk):
 def incoming_call(request, pk):
     conversation = get_object_or_404(Conversation, pk=pk)
     _membership_or_404(conversation, request.user)
+    _finalize_stale_calls(request.user)
     cutoff = timezone.now() - timedelta(seconds=75)
     call = (
         Call.objects.filter(
@@ -529,9 +619,26 @@ def end_call(request, call_id):
 
         raise Http404("Appel introuvable.")
     if call.status in ("ringing", "accepted"):
-        call.status = "ended"
-        call.ended_at = timezone.now()
-        call.save(update_fields=["status", "ended_at"])
+        now = timezone.now()
+        if call.status == "ringing" and call.accepted_at is None:
+            call.status = "missed"
+            call.ended_at = now
+            call.save(update_fields=["status", "ended_at"])
+            if request.user.pk == call.caller_id:
+                try:
+                    notify(
+                        call.callee,
+                        call.caller,
+                        "system",
+                        f"Appel manqué de {call.caller.profile.name}.",
+                        reverse("conversation", args=[call.conversation_id]),
+                    )
+                except Exception:
+                    pass
+        else:
+            call.status = "ended"
+            call.ended_at = now
+            call.save(update_fields=["status", "ended_at"])
     return JsonResponse({"ok": True, "status": call.status})
 
 
