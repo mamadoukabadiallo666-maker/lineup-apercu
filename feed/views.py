@@ -262,7 +262,9 @@ def search(request):
 # --- Reels ---
 @login_required
 def reels(request):
-    items = Reel.objects.select_related("author__profile").prefetch_related("likes")
+    items = list(Reel.objects.select_related("author__profile").prefetch_related("likes"))
+    for reel in items:
+        reel.liked = reel.liked_by(request.user)
     return render(request, "feed/reels.html", {"reels": items})
 
 
@@ -408,3 +410,17 @@ def live_comment(request, pk):
         return JsonResponse({"ok": False, "error": "Commentaire vide."}, status=400)
     comment = LiveComment.objects.create(stream=stream, author=request.user, body=body)
     return JsonResponse({"ok": True, "comment": {"author": comment.author.profile.name, "body": comment.body, "time": timezone.localtime(comment.created_at).strftime("%H:%M")}})
+
+
+# --- Souvenirs ---
+@login_required
+def memories(request):
+    now = timezone.localtime()
+    base_qs = Post.objects.filter(author=request.user).select_related("author__profile").prefetch_related("reactions", "comments").order_by("-created_at")
+    all_posts = list(base_qs)
+    today_posts = [p for p in all_posts if timezone.localtime(p.created_at).month == now.month and timezone.localtime(p.created_at).day == now.day and timezone.localtime(p.created_at).year < now.year]
+    cutoff = timezone.now() - timedelta(days=30)
+    old_posts = [p for p in all_posts if p.created_at < cutoff][:20]
+    _decorate(today_posts, request.user)
+    _decorate(old_posts, request.user)
+    return render(request, "feed/memories.html", {"today_posts": today_posts, "old_posts": old_posts, "now": now})

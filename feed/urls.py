@@ -14,6 +14,7 @@ urlpatterns = [
     path("p/<int:pk>/partager/", views.share_post, name="share_post"),
     path("p/<int:pk>/enregistrer/", views.toggle_save, name="toggle_save"),
     path("p/<int:pk>/supprimer/", views.delete_post, name="delete_post"),
+    path("souvenirs/", views.memories, name="memories"),
     path("reels/", views.reels, name="reels"),
     path("reels/nouveau/", views.reel_create, name="reel_create"),
     path("reels/<int:pk>/like/", views.reel_like, name="reel_like"),

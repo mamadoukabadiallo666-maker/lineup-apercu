@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Souvenirs · LineUp{% endblock %}
+{% block content %}
+<div class="section-head"><h1>Souvenirs</h1><a class="btn btn-small btn-ghost" href="{% url 'home' %}">Retour au fil</a></div>
+<p class="meta memories-intro">Retrouvez vos publications d'aujourd'hui les années passées et vos anciens moments marquants.</p>
+{% if today_posts %}
+  <h2 class="memories-title">Ce jour-là</h2>
+  {% for post in today_posts %}{% include "feed/_post.html" %}{% endfor %}
+{% else %}
+  <div class="card memories-empty"><h2>Pas de souvenir datant d'aujourd'hui</h2><p>Les publications que vous ferez aujourd'hui apparaîtront ici dans un an.</p></div>
+{% endif %}
+{% if old_posts %}
+  <h2 class="memories-title">Vos anciens souvenirs</h2>
+  {% for post in old_posts %}{% include "feed/_post.html" %}{% endfor %}
+{% elif not today_posts %}
+  <div class="card empty"><h2>Aucun ancien souvenir pour le moment</h2><p>Publiez régulièrement : LineUp gardera vos moments pour vous les rappeler plus tard.</p><a class="btn" href="{% url 'post_create' %}">Publier</a></div>
+{% endif %}
+{% endblock %}

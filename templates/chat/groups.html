@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Groupes · LineUp{% endblock %}
+{% block content %}
+<div class="section-head"><h1>Groupes</h1><a class="btn btn-small" href="{% url 'create_group' %}"><svg class="icon"><use href="#i-plus"></use></svg> Nouveau groupe</a></div>
+<p class="meta groups-intro">Vos groupes de discussion LineUp, comme sur WhatsApp, avec les membres et les derniers messages.</p>
+{% if items %}
+  <div class="groups-grid">
+    {% for item in items %}
+      <a class="card group-card" href="{% url 'conversation' item.group.pk %}">
+        <span class="group-avatar">{% if item.group.avatar %}<img src="{{ item.group.avatar.url }}" alt="">{% else %}{{ item.group.title|slice:":2"|upper }}{% endif %}</span>
+        <span class="group-main">
+          <strong>{{ item.group.title|default:"Groupe sans nom" }}</strong>
+          <span class="meta">{{ item.members_count }} membre{{ item.members_count|pluralize }}</span>
+          <span class="preview">{% if item.last %}{% if item.last.author == user %}Vous : {% endif %}{{ item.last.body|default:"Pièce jointe"|truncatechars:54 }}{% else %}Aucun message{% endif %}</span>
+        </span>
+        {% if item.unread %}<span class="badge green">{{ item.unread }}</span>{% endif %}
+        <span class="group-open">Ouvrir</span>
+      </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty"><h2>Aucun groupe pour le moment</h2><p>Créez un groupe et ajoutez vos amis pour discuter ensemble, comme sur WhatsApp.</p><a class="btn" href="{% url 'create_group' %}">Créer un groupe</a></div>
+{% endif %}
+{% endblock %}

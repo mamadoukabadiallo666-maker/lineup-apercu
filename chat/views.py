@@ -52,6 +52,25 @@ def inbox(request):
 
 
 @login_required
+def groups_home(request):
+    conversations = (
+        Conversation.objects.filter(kind="group", participants__user=request.user)
+        .distinct()
+        .prefetch_related("members__profile", "participants")
+    )
+    items = []
+    for group in conversations:
+        items.append({
+            "group": group,
+            "last": group.last_message(),
+            "unread": group.unread_for(request.user),
+            "members_count": group.participants.count(),
+        })
+    items.sort(key=lambda item: item["group"].last_message_at, reverse=True)
+    return render(request, "chat/groups.html", {"items": items})
+
+
+@login_required
 def start_private(request, username):
     other = get_object_or_404(User, username=username)
     if other == request.user:

@@ -736,3 +736,19 @@ img, video { max-width: 100%; }
 .live-comment-form { display: flex; gap: 6px; margin-top: 10px; }
 .live-comment-form input { flex: 1; min-width: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; color: var(--text); padding: 8px 12px; font: inherit; font-size: .9rem; }
 @media (max-width: 430px) { .reel-card { border-radius: 12px; max-height: 70vh; } .live-head strong { font-size: .95rem; } }
+
+
+/* Souvenirs et Groupes LineUp */
+.memories-intro, .groups-intro { margin-bottom: 10px; }
+.memories-title { font-size: .86rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 4px 7px; }
+.memories-empty { border-radius: var(--radius); padding: 15px 16px; }
+.memories-empty p { margin: 0; color: var(--muted); font-size: .88rem; }
+.groups-grid { display: flex; flex-direction: column; gap: 10px; }
+.group-card { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; border-radius: var(--radius); padding: 12px; margin: 0; }
+.group-avatar { width: 52px; height: 52px; border-radius: 14px; background: var(--accent-2); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none; overflow: hidden; }
+.group-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.group-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.group-main strong { font-size: .95rem; }
+.group-main .preview { color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-open { color: var(--accent); font-size: .78rem; font-weight: 700; flex: none; }
+@media (max-width: 430px) { .group-card { padding: 10px; gap: 10px; } .group-avatar { width: 48px; height: 48px; } }

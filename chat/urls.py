@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("discussions/", views.inbox, name="inbox"),
+    path("groupes/", views.groups_home, name="groups_home"),
     path("discussions/nouveau-groupe/", views.create_group, name="create_group"),
     path("discussions/<int:pk>/", views.conversation, name="conversation"),
     path("discussions/<int:pk>/envoyer/", views.send_message, name="send_message"),
