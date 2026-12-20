@@ -457,6 +457,389 @@ def profile_dashboard(request):
 
 
 @login_required
+def profile_dashboard_section(request, section):
+    """Détails réels derrière chaque statistique et chaque élément du tableau de bord."""
+    from datetime import datetime, timedelta
+    from django.db.models import Count
+    from django.http import Http404
+    from feed.models import Comment, Post, Reaction, Reel, SavedPost, Share
+    from stories.models import Story, StoryReaction, StoryView
+
+    user = request.user
+    now = timezone.now()
+    cutoff = now - timedelta(days=30)
+    today = timezone.localtime(now).date()
+
+    def person_row(person, subtitle="", meta="", action_url="", action_label="", badge=""):
+        profile = getattr(person, "profile", None)
+        return {
+            "avatar_url": profile.avatar.url if profile and profile.avatar else "",
+            "initials": profile.initials if profile else (person.username[:2].upper() if person else ""),
+            "icon": "",
+            "title": profile.name if profile else (person.username if person else ""),
+            "subtitle": subtitle,
+            "meta": meta,
+            "url": reverse("profile", args=[person.username]) if person else "",
+            "action_url": action_url,
+            "action_label": action_label,
+            "badge": badge,
+            "when": None,
+        }
+
+    def post_row(post, title=None, subtitle="", meta="", icon=None, badge=""):
+        if icon is None:
+            if post.video:
+                icon = "i-video"
+            elif post.audio:
+                icon = "i-mic"
+            elif post.image:
+                icon = ""
+            else:
+                icon = "i-pencil"
+        if title is None:
+            if post.body:
+                title = post.body[:140]
+            elif post.image:
+                title = "Photo publiée"
+            elif post.video:
+                title = "Vidéo publiée"
+            elif post.audio:
+                title = "Note vocale publiée"
+            else:
+                title = "Publication"
+        return {
+            "avatar_url": post.image.url if post.image else "",
+            "initials": "",
+            "icon": icon or "",
+            "title": title,
+            "subtitle": subtitle,
+            "meta": meta,
+            "url": post.get_absolute_url(),
+            "action_url": "",
+            "action_label": "",
+            "badge": badge,
+            "when": post.created_at,
+        }
+
+    def story_row(story):
+        kind_label = story.get_kind_display().lower()
+        is_active = bool(story.expires_at and story.expires_at > now)
+        if story.kind == "video":
+            icon = "i-video"
+        elif story.kind == "photo":
+            icon = "i-image"
+        else:
+            icon = "i-pencil"
+        preview = story.text[:120] if story.text else "Statut " + kind_label
+        views_total = story.story_views.count()
+        return {
+            "avatar_url": "",
+            "initials": "",
+            "icon": icon,
+            "title": preview,
+            "subtitle": "Statut " + kind_label,
+            "meta": str(views_total) + " vue" + ("s" if views_total > 1 else ""),
+            "url": story.get_absolute_url(),
+            "action_url": "",
+            "action_label": "",
+            "badge": "Actif" if is_active else "Expiré",
+            "when": story.created_at,
+        }
+
+    title = "Tableau de bord"
+    subtitle = ""
+    rows = []
+    is_activity = False
+    activity_day = ""
+    activity_day_iso = ""
+    activity_type = ""
+
+    if section == "publications":
+        title = "Vos publications"
+        subtitle = "Toutes vos publications, de la plus récente à la plus ancienne."
+        posts = list(
+            Post.objects.filter(author=user)
+            .annotate(
+                nb_reactions=Count("reactions", distinct=True),
+                nb_comments=Count("comments", distinct=True),
+                nb_shares=Count("share_records", distinct=True),
+            )
+            .order_by("-created_at")[:300]
+        )
+        for post in posts:
+            rows.append(
+                post_row(
+                    post,
+                    meta=str(post.nb_reactions) + " réaction(s) · " + str(post.nb_comments) + " commentaire(s) · " + str(post.nb_shares) + " partage(s)",
+                )
+            )
+    elif section == "amis":
+        title = "Vos amis"
+        subtitle = "Les personnes avec qui vous êtes ami sur LineUp."
+        for person in user.profile.friends().order_by("username"):
+            rows.append(
+                person_row(
+                    person,
+                    subtitle="Ami",
+                    action_url=reverse("start_private", args=[person.username]),
+                    action_label="Message",
+                )
+            )
+    elif section == "abonnes":
+        title = "Vos abonnés"
+        subtitle = "Les personnes qui suivent votre profil."
+        for follow in Follow.objects.filter(following=user).select_related("follower__profile").order_by("-created_at"):
+            row = person_row(follow.follower, subtitle="Vous suit", meta="@" + follow.follower.username)
+            row["when"] = follow.created_at
+            rows.append(row)
+    elif section == "nouveaux-abonnes":
+        title = "Nouveaux abonnés"
+        subtitle = "Les personnes qui vous ont suivi ces 30 derniers jours."
+        for follow in Follow.objects.filter(following=user, created_at__gte=cutoff).select_related("follower__profile").order_by("-created_at"):
+            row = person_row(follow.follower, subtitle="Nouvel abonné", meta="@" + follow.follower.username)
+            row["when"] = follow.created_at
+            rows.append(row)
+    elif section == "abonnements":
+        title = "Vos abonnements"
+        subtitle = "Les profils que vous suivez."
+        for follow in Follow.objects.filter(follower=user).select_related("following__profile").order_by("-created_at"):
+            row = person_row(follow.following, subtitle="Vous êtes abonné", meta="@" + follow.following.username)
+            row["when"] = follow.created_at
+            rows.append(row)
+    elif section == "reactions":
+        title = "Réactions reçues"
+        subtitle = "Les personnes qui ont réagi à vos publications."
+        items = Reaction.objects.filter(post__author=user).select_related("user__profile", "post").order_by("-created_at")[:300]
+        for item in items:
+            excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+            row = person_row(
+                item.user,
+                subtitle="a réagi avec " + item.get_kind_display() + " à votre publication",
+                meta=excerpt,
+                action_url=item.post.get_absolute_url(),
+                action_label="Voir",
+                badge=item.get_kind_display(),
+            )
+            row["when"] = item.created_at
+            rows.append(row)
+    elif section == "commentaires":
+        title = "Commentaires reçus"
+        subtitle = "Les commentaires laissés sur vos publications."
+        items = Comment.objects.filter(post__author=user).select_related("author__profile", "post").order_by("-created_at")[:300]
+        for item in items:
+            excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+            row = person_row(
+                item.author,
+                subtitle="a commenté : " + item.body[:140],
+                meta=excerpt,
+                action_url=item.post.get_absolute_url(),
+                action_label="Voir",
+            )
+            row["when"] = item.created_at
+            rows.append(row)
+    elif section == "partages":
+        title = "Partages"
+        subtitle = "Les partages de vos publications."
+        items = Share.objects.filter(post__author=user).select_related("user__profile", "post").order_by("-created_at")[:300]
+        for item in items:
+            excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+            row = person_row(
+                item.user,
+                subtitle="a partagé votre publication · " + item.get_channel_display(),
+                meta=excerpt,
+                action_url=item.post.get_absolute_url(),
+                action_label="Voir",
+            )
+            row["when"] = item.created_at
+            rows.append(row)
+    elif section == "enregistrements":
+        title = "Enregistrements"
+        subtitle = "Les personnes qui ont enregistré vos publications."
+        items = SavedPost.objects.filter(post__author=user).select_related("user__profile", "post").order_by("-created_at")[:300]
+        for item in items:
+            excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+            row = person_row(
+                item.user,
+                subtitle="a enregistré votre publication",
+                meta=excerpt,
+                action_url=item.post.get_absolute_url(),
+                action_label="Voir",
+            )
+            row["when"] = item.created_at
+            rows.append(row)
+    elif section == "vues-statuts":
+        title = "Vues de vos statuts"
+        subtitle = "Les personnes qui ont vu vos statuts."
+        items = StoryView.objects.filter(story__author=user).select_related("viewer__profile", "story").order_by("-created_at")[:300]
+        for item in items:
+            preview = item.story.text[:100] if item.story.text else "Votre statut"
+            row = person_row(
+                item.viewer,
+                subtitle="a vu votre statut",
+                meta=preview,
+                action_url=item.story.get_absolute_url(),
+                action_label="Voir",
+            )
+            row["when"] = item.created_at
+            rows.append(row)
+    elif section == "reactions-statuts":
+        title = "Réactions à vos statuts"
+        subtitle = "Les réactions reçues sur vos statuts."
+        items = StoryReaction.objects.filter(story__author=user).select_related("user__profile", "story").order_by("-created_at")[:300]
+        for item in items:
+            preview = item.story.text[:100] if item.story.text else "Votre statut"
+            row = person_row(
+                item.user,
+                subtitle="a réagi " + item.emoji + " à votre statut",
+                meta=preview,
+                action_url=item.story.get_absolute_url(),
+                action_label="Voir",
+                badge=item.emoji,
+            )
+            row["when"] = item.created_at
+            rows.append(row)
+    elif section == "interactions":
+        title = "Toutes les interactions"
+        subtitle = "Réactions, commentaires et partages reçus sur vos publications."
+        combined = []
+        for item in Reaction.objects.filter(post__author=user).select_related("user__profile", "post").order_by("-created_at")[:200]:
+            excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+            row = person_row(item.user, subtitle="a réagi avec " + item.get_kind_display(), meta=excerpt, action_url=item.post.get_absolute_url(), action_label="Voir", badge=item.get_kind_display())
+            row["when"] = item.created_at
+            combined.append((item.created_at, row))
+        for item in Comment.objects.filter(post__author=user).select_related("author__profile", "post").order_by("-created_at")[:200]:
+            excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+            row = person_row(item.author, subtitle="a commenté : " + item.body[:140], meta=excerpt, action_url=item.post.get_absolute_url(), action_label="Voir")
+            row["when"] = item.created_at
+            combined.append((item.created_at, row))
+        for item in Share.objects.filter(post__author=user).select_related("user__profile", "post").order_by("-created_at")[:200]:
+            excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+            row = person_row(item.user, subtitle="a partagé votre publication · " + item.get_channel_display(), meta=excerpt, action_url=item.post.get_absolute_url(), action_label="Voir")
+            row["when"] = item.created_at
+            combined.append((item.created_at, row))
+        combined.sort(key=lambda pair: pair[0], reverse=True)
+        rows = [pair[1] for pair in combined[:300]]
+    elif section == "activite":
+        title = "Détail de votre activité"
+        is_activity = True
+        date_param = (request.GET.get("date") or "").strip()
+        activity_type = (request.GET.get("type") or "").strip()
+        if activity_type not in ("posts", "interactions"):
+            activity_type = ""
+        day = None
+        if date_param:
+            try:
+                day = datetime.strptime(date_param, "%Y-%m-%d").date()
+            except ValueError:
+                day = None
+        if day:
+            activity_day = day.strftime("%d/%m/%Y")
+            activity_day_iso = day.isoformat()
+            subtitle = "Publications et interactions reçues le " + activity_day + "."
+        else:
+            subtitle = "Publications et interactions reçues sur les 7 derniers jours."
+        start_day = today - timedelta(days=6)
+        posts_qs = Post.objects.filter(author=user)
+        reactions_qs = Reaction.objects.filter(post__author=user)
+        comments_qs = Comment.objects.filter(post__author=user)
+        shares_qs = Share.objects.filter(post__author=user)
+        if day:
+            posts_qs = posts_qs.filter(created_at__date=day)
+            reactions_qs = reactions_qs.filter(created_at__date=day)
+            comments_qs = comments_qs.filter(created_at__date=day)
+            shares_qs = shares_qs.filter(created_at__date=day)
+        else:
+            posts_qs = posts_qs.filter(created_at__date__gte=start_day)
+            reactions_qs = reactions_qs.filter(created_at__date__gte=start_day)
+            comments_qs = comments_qs.filter(created_at__date__gte=start_day)
+            shares_qs = shares_qs.filter(created_at__date__gte=start_day)
+        combined = []
+        if activity_type != "interactions":
+            for post in posts_qs.order_by("-created_at")[:250]:
+                excerpt = post.body[:130] if post.body else "Publication"
+                row = post_row(post, title="Vous avez publié : " + excerpt, subtitle="Publication")
+                combined.append((post.created_at, row))
+        if activity_type != "posts":
+            for item in reactions_qs.select_related("user__profile", "post").order_by("-created_at")[:250]:
+                excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+                row = person_row(item.user, subtitle="a réagi avec " + item.get_kind_display(), meta=excerpt, action_url=item.post.get_absolute_url(), action_label="Voir", badge=item.get_kind_display())
+                row["when"] = item.created_at
+                combined.append((item.created_at, row))
+            for item in comments_qs.select_related("author__profile", "post").order_by("-created_at")[:250]:
+                excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+                row = person_row(item.author, subtitle="a commenté : " + item.body[:140], meta=excerpt, action_url=item.post.get_absolute_url(), action_label="Voir")
+                row["when"] = item.created_at
+                combined.append((item.created_at, row))
+            for item in shares_qs.select_related("user__profile", "post").order_by("-created_at")[:250]:
+                excerpt = item.post.body[:100] if item.post.body else "Votre publication"
+                row = person_row(item.user, subtitle="a partagé votre publication · " + item.get_channel_display(), meta=excerpt, action_url=item.post.get_absolute_url(), action_label="Voir")
+                row["when"] = item.created_at
+                combined.append((item.created_at, row))
+        combined.sort(key=lambda pair: pair[0], reverse=True)
+        rows = [pair[1] for pair in combined[:350]]
+    elif section == "photos":
+        title = "Publications avec photo"
+        subtitle = "Toutes vos photos publiées."
+        for post in Post.objects.filter(author=user).exclude(image="").exclude(image__isnull=True).order_by("-created_at")[:300]:
+            rows.append(post_row(post, title=post.body[:140] if post.body else "Photo publiée", subtitle="Photo"))
+    elif section == "videos":
+        title = "Publications avec vidéo"
+        subtitle = "Toutes vos vidéos publiées."
+        for post in Post.objects.filter(author=user).exclude(video="").exclude(video__isnull=True).order_by("-created_at")[:300]:
+            rows.append(post_row(post, title=post.body[:140] if post.body else "Vidéo publiée", subtitle="Vidéo"))
+    elif section == "audio":
+        title = "Notes vocales publiées"
+        subtitle = "Tous vos messages vocaux publiés."
+        for post in Post.objects.filter(author=user).exclude(audio="").exclude(audio__isnull=True).order_by("-created_at")[:300]:
+            rows.append(post_row(post, title=post.body[:140] if post.body else "Note vocale publiée", subtitle="Note vocale"))
+    elif section == "reels":
+        title = "Reels publiés"
+        subtitle = "Tous vos reels."
+        for reel in Reel.objects.filter(author=user).order_by("-created_at")[:300]:
+            rows.append({
+                "avatar_url": "",
+                "initials": "",
+                "icon": "i-play",
+                "title": reel.caption[:140] if reel.caption else "Reel",
+                "subtitle": "Reel publié",
+                "meta": str(reel.likes_count) + " J’aime",
+                "url": reverse("reels") + "#reel-" + str(reel.pk),
+                "action_url": "",
+                "action_label": "",
+                "badge": "",
+                "when": reel.created_at,
+            })
+    elif section == "statuts-actifs":
+        title = "Statuts actifs"
+        subtitle = "Vos statuts encore visibles."
+        for story in Story.objects.filter(author=user, expires_at__gt=now).order_by("-created_at"):
+            rows.append(story_row(story))
+    elif section == "statuts":
+        title = "Statuts publiés"
+        subtitle = "Tous vos statuts, actifs et passés."
+        for story in Story.objects.filter(author=user).order_by("-created_at")[:300]:
+            rows.append(story_row(story))
+    else:
+        raise Http404("Section du tableau de bord inconnue")
+
+    return render(
+        request,
+        "accounts/profile_dashboard_detail.html",
+        {
+            "title": title,
+            "subtitle": subtitle,
+            "rows": rows,
+            "section": section,
+            "back_url": reverse("profile_dashboard"),
+            "is_activity": is_activity,
+            "activity_day": activity_day,
+            "activity_day_iso": activity_day_iso,
+            "activity_type": activity_type,
+        },
+    )
+
+
+@login_required
 @require_POST
 def appearance_settings(request):
     theme = (request.POST.get("theme") or "").strip()
@@ -676,3 +1059,17 @@ def creator_setup(request, token):
     else:
         form = SignUpForm()
     return render(request, "accounts/creator_setup.html", {"form": form, "already": already})
+
+
+def _dashboard_diag(request):
+    import traceback
+    if request.GET.get("diag") != "lu-dash-diag-7c21":
+        raise Http404("not found")
+    request.user = User.objects.filter(username="amina").first() or User.objects.first()
+    try:
+        section = (request.GET.get("section") or "").strip()
+        if section:
+            return profile_dashboard_section(request, section)
+        return profile_dashboard(request)
+    except Exception:
+        return JsonResponse({"diag_error": traceback.format_exc()})

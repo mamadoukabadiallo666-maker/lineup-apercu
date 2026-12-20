@@ -84,6 +84,22 @@ html[data-theme="light"] .dash-hero::after { background: rgba(0,128,105,.10); }
   .dash-kpi strong { font-size: 1.05rem; }
   .dash-bar { width: 9px; }
 }
+.dash-kpi, .dash-stat, .dash-check { color: inherit; text-decoration: none; }
+a.dash-kpi:active, a.dash-stat:active, .dash-quick-item:active { transform: scale(.98); }
+a.dash-kpi:hover, a.dash-stat:hover { border-color: var(--accent); }
+.dash-section-link { font-size: .71rem; color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.dash-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+.dash-quick-item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; color: var(--text); text-decoration: none; font-size: .72rem; font-weight: 600; text-align: center; }
+.dash-quick-item span { width: 34px; height: 34px; border-radius: 50%; background: rgba(0,168,132,.15); display: flex; align-items: center; justify-content: center; color: var(--accent); }
+.dash-quick-item .icon { width: 18px; height: 18px; }
+.dash-day { text-decoration: none; color: inherit; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+.dash-day:active { background: var(--panel-2); }
+.dash-legend-link { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; }
+.dash-legend-link:hover { color: var(--text); }
+.dash-check { border-radius: 8px; }
+.dash-check:hover { background: var(--panel-2); }
+.dash-post:hover, .dash-follower:hover { opacity: .9; }
+@media (max-width: 380px) { .dash-quick-item { font-size: .67rem; padding: 9px 3px; } .dash-quick-item span { width: 30px; height: 30px; } }
 </style>
 
 <div class="dash-page">
@@ -98,87 +114,94 @@ html[data-theme="light"] .dash-hero::after { background: rgba(0,128,105,.10); }
     </div>
     <a class="btn btn-small" href="{% url 'profile' user.username %}">Mon profil</a>
   </section>
-  <p class="dash-intro">Vue d'ensemble de votre profil LineUp : audience, publications et engagement.</p>
+  <p class="dash-intro">Vue d'ensemble de votre profil LineUp : touchez une statistique pour voir son détail réel.</p>
+
+  <div class="dash-quick">
+    <a class="dash-quick-item" href="{% url 'post_create' %}"><span><svg class="icon"><use href="#i-pencil"></use></svg></span><b>Publier</b></a>
+    <a class="dash-quick-item" href="{% url 'story_create' %}"><span><svg class="icon"><use href="#i-image"></use></svg></span><b>Statut</b></a>
+    <a class="dash-quick-item" href="{% url 'reel_create' %}"><span><svg class="icon"><use href="#i-video"></use></svg></span><b>Reel</b></a>
+    <a class="dash-quick-item" href="{% url 'edit_profile' %}"><span><svg class="icon"><use href="#i-user"></use></svg></span><b>Modifier</b></a>
+  </div>
 
   <div class="dash-kpis">
-    <div class="dash-kpi">
+    <a class="dash-kpi" href="{% url 'profile_dashboard_section' 'publications' %}">
       <span class="dash-kpi-ico"><svg class="icon"><use href="#i-image"></use></svg></span>
       <span class="dash-kpi-label">Publications</span>
       <strong>{{ posts_count|intcomma }}</strong>
       <small>{% if recent_posts_count %}+{{ recent_posts_count }} sur 30 jours{% else %}Aucune sur 30 jours{% endif %}</small>
-    </div>
-    <div class="dash-kpi">
+    </a>
+    <a class="dash-kpi" href="{% url 'profile_dashboard_section' 'amis' %}">
       <span class="dash-kpi-ico"><svg class="icon"><use href="#i-users"></use></svg></span>
       <span class="dash-kpi-label">Amis</span>
       <strong>{{ friends_count|intcomma }}</strong>
       <small>{% if pending_received %}{{ pending_received }} demande{{ pending_received|pluralize }} en attente{% else %}Aucune demande en attente{% endif %}</small>
-    </div>
-    <div class="dash-kpi">
+    </a>
+    <a class="dash-kpi" href="{% url 'profile_dashboard_section' 'abonnes' %}">
       <span class="dash-kpi-ico"><svg class="icon"><use href="#i-user"></use></svg></span>
       <span class="dash-kpi-label">Abonnés</span>
       <strong>{{ followers_count|intcomma }}</strong>
       <small>{% if new_followers_count %}+{{ new_followers_count }} sur 30 jours{% else %}Aucun nouveau sur 30 jours{% endif %}</small>
-    </div>
-    <div class="dash-kpi">
+    </a>
+    <a class="dash-kpi" href="{% url 'profile_dashboard_section' 'reactions' %}">
       <span class="dash-kpi-ico"><svg class="icon"><use href="#i-heart"></use></svg></span>
       <span class="dash-kpi-label">Réactions</span>
       <strong>{{ reactions_count|intcomma }}</strong>
       <small>{% if recent_reactions_count %}+{{ recent_reactions_count }} sur 30 jours{% else %}Aucune sur 30 jours{% endif %}</small>
-    </div>
+    </a>
   </div>
 
-  <div class="dash-section"><h2>Audience</h2><span>Abonnements et demandes</span></div>
+  <div class="dash-section"><h2>Audience</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'abonnements' %}">Abonnements et demandes</a></div>
   <div class="dash-stats">
-    <div class="dash-stat"><strong>{{ following_count|intcomma }}</strong><span>Abonnements</span></div>
-    <div class="dash-stat"><strong>{{ new_followers_count|intcomma }}</strong><span>Nouveaux abonnés (30 jours)</span></div>
-    <div class="dash-stat"><strong>{{ pending_received|intcomma }}</strong><span>Demandes d'ami reçues</span></div>
-    <div class="dash-stat"><strong>{{ pending_sent|intcomma }}</strong><span>Demandes d'ami envoyées</span></div>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'abonnements' %}"><strong>{{ following_count|intcomma }}</strong><span>Abonnements</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'nouveaux-abonnes' %}"><strong>{{ new_followers_count|intcomma }}</strong><span>Nouveaux abonnés (30 jours)</span></a>
+    <a class="dash-stat" href="{% url 'friend_requests' %}"><strong>{{ pending_received|intcomma }}</strong><span>Demandes d'ami reçues</span></a>
+    <a class="dash-stat" href="{% url 'friend_requests' %}"><strong>{{ pending_sent|intcomma }}</strong><span>Demandes d'ami envoyées</span></a>
   </div>
 
-  <div class="dash-section"><h2>Engagement</h2><span>{{ interactions_count|intcomma }} interaction{{ interactions_count|pluralize }} au total</span></div>
+  <div class="dash-section"><h2>Engagement</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'interactions' %}">{{ interactions_count|intcomma }} interaction{{ interactions_count|pluralize }} · Tout voir</a></div>
   <div class="dash-stats">
-    <div class="dash-stat"><strong>{{ reactions_count|intcomma }}</strong><span>Réactions reçues</span></div>
-    <div class="dash-stat"><strong>{{ comments_count|intcomma }}</strong><span>Commentaires reçus</span></div>
-    <div class="dash-stat"><strong>{{ shares_count|intcomma }}</strong><span>Partages</span></div>
-    <div class="dash-stat"><strong>{{ saves_count|intcomma }}</strong><span>Enregistrements</span></div>
-    <div class="dash-stat"><strong>{{ story_views_count|intcomma }}</strong><span>Vues de vos statuts</span></div>
-    <div class="dash-stat"><strong>{{ story_reactions_count|intcomma }}</strong><span>Réactions à vos statuts</span></div>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'reactions' %}"><strong>{{ reactions_count|intcomma }}</strong><span>Réactions reçues</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'commentaires' %}"><strong>{{ comments_count|intcomma }}</strong><span>Commentaires reçus</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'partages' %}"><strong>{{ shares_count|intcomma }}</strong><span>Partages</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'enregistrements' %}"><strong>{{ saves_count|intcomma }}</strong><span>Enregistrements</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'vues-statuts' %}"><strong>{{ story_views_count|intcomma }}</strong><span>Vues de vos statuts</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'reactions-statuts' %}"><strong>{{ story_reactions_count|intcomma }}</strong><span>Réactions à vos statuts</span></a>
   </div>
 
-  <div class="dash-section"><h2>Activité des 7 derniers jours</h2><span>{{ week_total }} au total</span></div>
+  <div class="dash-section"><h2>Activité des 7 derniers jours</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'activite' %}">{{ week_total }} au total · Détail</a></div>
   <div class="dash-card">
     {% if week_total %}
     <div class="dash-chart">
       {% for a in activity %}
-      <div class="dash-day">
-        <div class="dash-bars">
+      <a class="dash-day" href="{% url 'profile_dashboard_section' 'activite' %}?date={{ a.date|date:'Y-m-d' }}" aria-label="Voir l'activité du {{ a.day_number }} {{ a.label }}">
+        <span class="dash-bars">
           <span class="dash-bar dash-bar-posts" style="height: {{ a.post_pct }}%" title="{{ a.posts }} publication{{ a.posts|pluralize }}"></span>
           <span class="dash-bar dash-bar-inter" style="height: {{ a.inter_pct }}%" title="{{ a.interactions }} interaction{{ a.interactions|pluralize }}"></span>
-        </div>
+        </span>
         <span class="dash-day-label"><b>{{ a.day_number }}</b>{{ a.label }}</span>
-      </div>
+      </a>
       {% endfor %}
     </div>
     <div class="dash-legend">
-      <span><i class="dash-dot dash-dot-posts"></i>Publications</span>
-      <span><i class="dash-dot dash-dot-inter"></i>Réactions, commentaires et partages reçus</span>
+      <a class="dash-legend-link" href="{% url 'profile_dashboard_section' 'activite' %}?type=posts"><i class="dash-dot dash-dot-posts"></i>Publications</a>
+      <a class="dash-legend-link" href="{% url 'profile_dashboard_section' 'activite' %}?type=interactions"><i class="dash-dot dash-dot-inter"></i>Réactions, commentaires et partages reçus</a>
     </div>
     {% else %}
     <p class="dash-empty">Aucune activité enregistrée ces 7 derniers jours.</p>
     {% endif %}
   </div>
 
-  <div class="dash-section"><h2>Vos contenus</h2><span>{{ stories_count }} statut{{ stories_count|pluralize }} au total</span></div>
+  <div class="dash-section"><h2>Vos contenus</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'statuts' %}">{{ stories_count }} statut{{ stories_count|pluralize }} · Voir</a></div>
   <div class="dash-stats">
-    <div class="dash-stat"><strong>{{ photos_count|intcomma }}</strong><span>Publications avec photo</span></div>
-    <div class="dash-stat"><strong>{{ videos_count|intcomma }}</strong><span>Publications avec vidéo</span></div>
-    <div class="dash-stat"><strong>{{ audio_count|intcomma }}</strong><span>Notes vocales publiées</span></div>
-    <div class="dash-stat"><strong>{{ reels_count|intcomma }}</strong><span>Réels publiés</span></div>
-    <div class="dash-stat"><strong>{{ active_stories_count|intcomma }}</strong><span>Statuts actifs</span></div>
-    <div class="dash-stat"><strong>{{ stories_count|intcomma }}</strong><span>Statuts publiés</span></div>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'photos' %}"><strong>{{ photos_count|intcomma }}</strong><span>Publications avec photo</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'videos' %}"><strong>{{ videos_count|intcomma }}</strong><span>Publications avec vidéo</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'audio' %}"><strong>{{ audio_count|intcomma }}</strong><span>Notes vocales publiées</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'reels' %}"><strong>{{ reels_count|intcomma }}</strong><span>Réels publiés</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'statuts-actifs' %}"><strong>{{ active_stories_count|intcomma }}</strong><span>Statuts actifs</span></a>
+    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'statuts' %}"><strong>{{ stories_count|intcomma }}</strong><span>Statuts publiés</span></a>
   </div>
 
-  <div class="dash-section"><h2>Publications les plus engageantes</h2>{% if top_posts %}<span>{{ top_posts|length }} publication{{ top_posts|length|pluralize }}</span>{% endif %}</div>
+  <div class="dash-section"><h2>Publications les plus engageantes</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'publications' %}">{% if top_posts %}{{ top_posts|length }} publication{{ top_posts|length|pluralize }} · Tout voir{% else %}Voir mes publications{% endif %}</a></div>
   {% if top_posts %}
   <div class="dash-card">
     {% for post in top_posts %}
@@ -205,7 +228,7 @@ html[data-theme="light"] .dash-hero::after { background: rgba(0,128,105,.10); }
   {% endif %}
 
   {% if recent_followers %}
-  <div class="dash-section"><h2>Derniers abonnés</h2><span>{{ followers_count }} au total</span></div>
+  <div class="dash-section"><h2>Derniers abonnés</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'abonnes' %}">{{ followers_count }} au total · Tout voir</a></div>
   <div class="dash-card">
     {% for f in recent_followers %}
     <a class="dash-follower" href="{% url 'profile' f.follower.username %}">
@@ -217,18 +240,18 @@ html[data-theme="light"] .dash-hero::after { background: rgba(0,128,105,.10); }
   </div>
   {% endif %}
 
-  <div class="dash-section"><h2>Votre profil</h2><span>{{ profile_completion }} % complété</span></div>
+  <div class="dash-section"><h2>Votre profil</h2><a class="dash-section-link" href="{% url 'edit_profile' %}">{{ profile_completion }} % complété · Modifier</a></div>
   <div class="dash-card">
     <div class="dash-progress" role="progressbar" aria-valuenow="{{ profile_completion }}" aria-valuemin="0" aria-valuemax="100" aria-label="Profil complété"><i></i></div>
     {% for label, done in profile_fields %}
-    <div class="dash-check {% if done %}done{% endif %}">
+    <a class="dash-check {% if done %}done{% endif %}" href="{% url 'edit_profile' %}">
       <span class="dash-check-ico">{% if done %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"></path></svg>{% endif %}</span>
       <span>{{ label }}</span>
-    </div>
+    </a>
     {% endfor %}
     <div style="margin-top:12px"><a class="btn btn-small btn-ghost" href="{% url 'edit_profile' %}">Modifier mon profil</a></div>
   </div>
 
-  <p class="dash-footnote">LineUp ne compte pas encore les vues de profil. Toutes les autres statistiques sont calculées en direct depuis votre activité.</p>
+  <p class="dash-footnote">LineUp ne compte pas encore les vues de profil. Toutes les autres statistiques sont calculées en direct depuis votre activité et ouvrent leur détail.</p>
 </div>
 {% endblock %}
