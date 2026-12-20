@@ -16,7 +16,7 @@
   </header>
 
   {% if post.body %}<p class="post-body">{{ post.body|linebreaksbr }}</p>{% endif %}
-  {% if post.image %}<img class="post-image" src="{{ post.image.url }}" alt="">{% endif %}
+  {% if post.image %}<img class="post-image" src="{{ post.image.url }}" alt="" loading="lazy" decoding="async">{% endif %}
 
   <div class="reactions-line">
     <span>👍 {{ post.reactions_count }} réaction{{ post.reactions_count|pluralize }}</span>

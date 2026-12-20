@@ -3,7 +3,7 @@
 {% block content %}
 <div class="narrow live-watch" id="live-watch" data-state-url="{% url 'live_state' stream.pk %}" data-comments-url="{% url 'live_comments' stream.pk %}" data-comment-post-url="{% url 'live_comment' stream.pk %}" data-status="{{ stream.status }}">
   <div class="live-head"><span class="live-badge"><svg class="icon"><use href="#i-live"></use></svg> EN DIRECT</span><strong id="live-title">{{ stream.title }}</strong><span class="meta">{{ stream.host.profile.name }} · 👁 <span id="live-viewers">0</span></span></div>
-  <div class="live-video-wrap"><video id="live-player" autoplay playsinline muted></video></div>
+  <div class="live-video-wrap"><video id="live-player" {% if not user.profile.data_saver %}autoplay preload="metadata"{% else %}preload="none"{% endif %} playsinline muted></video>{% if user.profile.data_saver %}<button class="live-start-btn" type="button" id="live-start-watch"><svg class="icon"><use href="#i-play"></use></svg> Regarder le direct</button>{% endif %}</div>
   <div class="live-mainbar"><span id="live-status-text">Connexion au direct…</span><button class="btn btn-small" type="button" id="live-sound-btn">Activer le son</button></div>
   <div class="card live-comments-box"><h2>Commentaires</h2><div id="live-comments" class="live-comments"></div>
     {% if user.is_authenticated %}
@@ -24,13 +24,24 @@
   var key = '';
   try { key = localStorage.getItem('lineup_live_key') || ''; if (!key) { key = 'v' + Math.random().toString(36).slice(2) + Date.now(); localStorage.setItem('lineup_live_key', key); } } catch (e) { key = 'v' + Math.random().toString(36).slice(2); }
   var lastClip = 0, queue = [], playing = false, ended = root.dataset.status === 'ended', soundOn = false;
+  var saveData = document.documentElement.getAttribute('data-saver') === '1';
+  var startBtn = document.getElementById('live-start-watch');
+  var userStarted = !saveData;
+  function startWatch() {
+    if (userStarted) return;
+    userStarted = true;
+    if (startBtn) startBtn.remove();
+    if (queue.length) playNext();
+  }
+  if (startBtn) startBtn.addEventListener('click', startWatch);
 
   soundBtn.addEventListener('click', function () {
+    startWatch();
     soundOn = !soundOn; player.muted = !soundOn; soundBtn.textContent = soundOn ? 'Couper le son' : 'Activer le son';
     if (player.src) player.play().catch(function () {});
   });
   function playNext() {
-    if (playing || !queue.length) return;
+    if (!userStarted || playing || !queue.length) return;
     var clip = queue.shift(); playing = true; player.muted = !soundOn; player.src = clip.url;
     player.play().catch(function () { player.muted = true; player.play().catch(function () {}); });
   }
@@ -47,10 +58,11 @@
         (j.clips || []).forEach(function (c) { if (c.id > lastClip) { lastClip = c.id; queue.push(c); } });
         if (j.status === 'ended') ended = true;
         if (ended && !playing && !queue.length) statusText.textContent = 'Direct terminé';
+        else if (!userStarted) statusText.textContent = 'Économie de données : appuyez sur Regarder le direct';
         else if (j.status === 'created') statusText.textContent = 'Le direct va commencer…';
         else if (j.status === 'live' && !playing && !queue.length) statusText.textContent = 'En attente du flux…';
         else if (queue.length || playing) statusText.textContent = 'Direct en cours';
-        if (queue.length) playNext();
+        if (queue.length && userStarted) playNext();
       }).catch(function () { statusText.textContent = 'Connexion interrompue, nouvelle tentative…'; });
   }
   function loadComments() {

@@ -10,7 +10,7 @@
 </div>
 {% else %}
 <section class="profile-card">
-  <div class="cover" {% if account_profile.cover %}style="background-image:url('{{ account_profile.cover.url }}')"{% endif %}></div>
+  <div class="cover" {% if account_profile.cover and not user.profile.data_saver %}style="background-image:url('{{ account_profile.cover.url }}')"{% endif %}></div>
   <div class="profile-body">
     <div class="avatar avatar-xl">
       {% if account_profile.avatar %}<img src="{{ account_profile.avatar.url }}" alt="">{% else %}{{ account_profile.initials }}{% endif %}
@@ -113,7 +113,7 @@
   <div class="pf-grid">
     {% for post in photo_posts %}
       <a class="pf-tile" href="{{ post.image.url }}" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ account_profile.name }} — {{ post.created_at|naturalday }}">
-        <img src="{{ post.image.url }}" alt="Photo de {{ account_profile.name }}" loading="lazy">
+        <img src="{{ post.image.url }}" alt="Photo de {{ account_profile.name }}" loading="lazy" decoding="async">
       </a>
     {% endfor %}
   </div>
@@ -131,13 +131,13 @@
   <div class="pf-videos">
     {% for post in video_posts %}
       <article class="card post pf-video-card">
-        <video class="post-image" src="{{ post.video.url }}" controls playsinline preload="metadata"></video>
+        <video class="post-image" src="{{ post.video.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
         <div class="pf-video-meta"><span class="meta">{{ post.created_at|naturalday }}</span>{% if post.body %}<p class="post-body">{{ post.body|truncatechars:160 }}</p>{% endif %}</div>
       </article>
     {% endfor %}
     {% for reel in reels %}
       <article class="card post pf-video-card">
-        <video class="post-image" src="{{ reel.video.url }}" controls playsinline preload="metadata"></video>
+        <video class="post-image" src="{{ reel.video.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
         <div class="pf-video-meta"><span class="meta">Reel · {{ reel.created_at|naturalday }}</span>{% if reel.caption %}<p class="post-body">{{ reel.caption }}</p>{% endif %}</div>
       </article>
     {% endfor %}

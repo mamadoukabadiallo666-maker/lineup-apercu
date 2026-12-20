@@ -84,6 +84,22 @@
     </form>
   </div>
 
+  <h2 class="settings-group-title" id="donnees-mobiles">{% tr "Données mobiles" %}</h2>
+  <div class="card ds-card">
+    <form method="post" action="{% url 'data_saver_settings' %}" class="ds-toggle-row">
+      {% csrf_token %}
+      <span class="ds-ico" aria-hidden="true"><svg class="icon"><use href="#i-data"></use></svg></span>
+      <span class="ds-copy">
+        <strong>{% tr "Économiser les données mobiles" %}</strong>
+        <small>{% if user.profile.data_saver %}{% tr "Activé" %}{% else %}{% tr "Désactivé" %}{% endif %}</small>
+      </span>
+      <button type="submit" name="data_saver" value="{% if user.profile.data_saver %}0{% else %}1{% endif %}" class="ds-switch {% if user.profile.data_saver %}on{% endif %}" role="switch" aria-checked="{% if user.profile.data_saver %}true{% else %}false{% endif %}" aria-label="{% tr "Économiser les données mobiles" %}">
+        <span class="ds-knob" aria-hidden="true"></span>
+      </button>
+    </form>
+    <p class="ds-hint">{% if user.profile.data_saver %}{% tr "Vidéos sans lecture automatique. Photos chargées seulement quand elles s'affichent à l'écran. Les appels ne changent pas." %}{% else %}{% tr "Lecture automatique et chargement normal." %}{% endif %}</p>
+  </div>
+
   <h2 class="settings-group-title" id="confidentialite">{% tr "Confidentialité" %}</h2>
   <div class="card settings-info">
     <p><strong>{% tr "Messages et appels :" %}</strong> {% tr "réservés à vos amis acceptés." %}</p>

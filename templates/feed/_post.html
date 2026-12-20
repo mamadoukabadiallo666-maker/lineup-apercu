@@ -28,13 +28,13 @@
 
   {% if post.body %}<p class="post-body">{{ post.body|linebreaksbr }}</p>{% endif %}
   {% if post.image %}
-    <img class="post-image" src="{{ post.image.url }}" alt="Image de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy">
+    <img class="post-image" src="{{ post.image.url }}" alt="Image de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">
     <div class="media-quick">
       <a class="media-chip" href="{{ post.image.url }}" download aria-label="Télécharger la photo"><svg class="icon"><use href="#i-download"></use></svg></a>
     </div>
   {% endif %}
-  {% if post.video %}<video class="post-image" src="{{ post.video.url }}" controls playsinline preload="metadata"></video>{% endif %}
-  {% if post.audio %}<audio class="post-audio" src="{{ post.audio.url }}" controls preload="metadata"></audio>{% endif %}
+  {% if post.video %}<video class="post-image" src="{{ post.video.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>{% endif %}
+  {% if post.audio %}<audio class="post-audio" src="{{ post.audio.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>{% endif %}
 
   {% if post.shared_from %}
     <div class="shared">
@@ -42,10 +42,10 @@
         <span class="meta">Publication partagée de {{ post.shared_from.author.profile.name }}</span>
         {% if post.shared_from.body %}<div>{{ post.shared_from.body|truncatechars:180 }}</div>{% endif %}
         {% if post.shared_from.image %}
-          <img class="post-image" src="{{ post.shared_from.image.url }}" alt="Photo partagée" data-lightbox="{{ post.shared_from.image.url }}" data-title="Photo de {{ post.shared_from.author.profile.name }}" loading="lazy">
+          <img class="post-image" src="{{ post.shared_from.image.url }}" alt="Photo partagée" data-lightbox="{{ post.shared_from.image.url }}" data-title="Photo de {{ post.shared_from.author.profile.name }}" loading="lazy" decoding="async">
         {% endif %}
-        {% if post.shared_from.video %}<video class="post-image" src="{{ post.shared_from.video.url }}" controls playsinline preload="metadata"></video>{% endif %}
-        {% if post.shared_from.audio %}<audio class="post-audio" src="{{ post.shared_from.audio.url }}" controls preload="metadata"></audio>{% endif %}
+        {% if post.shared_from.video %}<video class="post-image" src="{{ post.shared_from.video.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>{% endif %}
+        {% if post.shared_from.audio %}<audio class="post-audio" src="{{ post.shared_from.audio.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>{% endif %}
       </a>
     </div>
   {% endif %}

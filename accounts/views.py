@@ -484,6 +484,28 @@ def language_settings(request):
 
 
 @login_required
+@require_POST
+def data_saver_settings(request):
+    """Active ou désactive l'économie de données mobiles, comme sur Facebook."""
+    value = (request.POST.get("data_saver") or "").strip().lower()
+    enabled = value in ("1", "true", "on", "yes")
+    Profile.objects.filter(user=request.user).update(data_saver=enabled)
+    from .i18n import translate
+
+    lang = getattr(request, "lineup_language", "fr")
+    messages.success(
+        request,
+        translate(
+            lang,
+            "Économie de données activée."
+            if enabled
+            else "Économie de données désactivée.",
+        ),
+    )
+    return redirect(reverse("settings_hub") + "#donnees-mobiles")
+
+
+@login_required
 def presence_ping(request):
     Profile.objects.filter(user=request.user).update(last_seen=timezone.now())
     return JsonResponse({"ok": True})

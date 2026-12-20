@@ -5,6 +5,7 @@
   var DATA;
   try { DATA = JSON.parse(dataEl.textContent); } catch (e) { return; }
   var items = DATA.items || [];
+  var SAVE = document.documentElement.getAttribute('data-saver') === '1';
   var root = document.getElementById('waStory');
   if (!root) return;
   if (!items.length) { window.location.href = DATA.home || '/statuts/'; return; }
@@ -167,22 +168,46 @@
     if (it.kind === 'video' && it.media) {
       var v = document.createElement('video');
       v.className = 'wa-story-video';
-      v.src = it.media;
       v.setAttribute('playsinline', '');
       v.playsInline = true;
-      v.autoplay = true;
-      v.preload = 'auto';
+      if (SAVE) {
+        v.controls = true;
+        v.autoplay = false;
+        v.preload = 'none';
+      } else {
+        v.src = it.media;
+        v.autoplay = true;
+        v.preload = 'auto';
+      }
       v.addEventListener('ended', function () { if (items[idx] && items[idx].id === it.id && !paused) next(); });
       v.addEventListener('loadedmetadata', function () { if (isFinite(v.duration) && v.duration > 0) duration = v.duration * 1000; });
       v.addEventListener('error', function () { if (items[idx] && items[idx].id === it.id) setTimeout(next, 1200); });
       bodyEl.appendChild(v);
       videoEl = v;
-      try {
-        var pr = v.play();
-        if (pr && pr.catch) {
-          pr.catch(function () { try { v.muted = true; v.play().catch(function () {}); } catch (e) {} });
-        }
-      } catch (e) {}
+      if (SAVE) {
+        var playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'wa-story-loadvideo';
+        playBtn.innerHTML = '<svg class="icon"><use href="#i-play"></use></svg><span>Lire la vidéo</span>';
+        bodyEl.appendChild(playBtn);
+        playBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          playBtn.remove();
+          v.src = it.media;
+          v.preload = 'auto';
+          try {
+            var p2 = v.play();
+            if (p2 && p2.catch) p2.catch(function () { try { v.muted = true; v.play().catch(function () {}); } catch (err) {} });
+          } catch (err) {}
+        });
+      } else {
+        try {
+          var pr = v.play();
+          if (pr && pr.catch) {
+            pr.catch(function () { try { v.muted = true; v.play().catch(function () {}); } catch (e) {} });
+          }
+        } catch (e) {}
+      }
     } else if (it.kind === 'photo' && it.media) {
       var im = document.createElement('img');
       im.className = 'wa-story-photo';

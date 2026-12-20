@@ -6,7 +6,7 @@
 <div class="reels-feed">
 {% for reel in reels %}
   <article class="reel-card" id="reel-{{ reel.pk }}">
-    <video class="reel-video" src="{{ reel.video.url }}" playsinline loop muted controls preload="metadata"></video>
+    <video class="reel-video" src="{{ reel.video.url }}" playsinline loop muted controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
     <div class="reel-overlay">
       <div class="reel-topline"><span class="reel-badge"><svg class="icon"><use href="#i-play"></use></svg> Reel</span></div>
       <div class="reel-bottom">
@@ -36,11 +36,12 @@
 </div>
 <script>
 (function () {
+  var saveData = document.documentElement.getAttribute('data-saver') === '1';
   var videos = document.querySelectorAll('.reel-video');
   videos.forEach(function (v) {
     v.addEventListener('click', function () { v.muted = !v.muted; if (v.paused) v.play(); else v.play(); });
   });
-  if ('IntersectionObserver' in window) {
+  if (!saveData && 'IntersectionObserver' in window) {
     var obs = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
         var v = en.target;
