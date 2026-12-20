@@ -147,6 +147,7 @@ class Call(models.Model):
         ("ringing", "Sonnerie"),
         ("accepted", "En cours"),
         ("declined", "Refusé"),
+        ("missed", "Manqué"),
         ("ended", "Terminé"),
     ]
 
