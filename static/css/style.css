@@ -1037,3 +1037,22 @@ img, video { max-width: 100%; }
 .wa-attach-card .wa-attach-meta { padding-right: 34px; }
 .wa-attach-meta strong { font-size: .86rem; color: #e9edef; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wa-attach-meta span { font-size: .74rem; color: #8696a0; }
+
+/* ===== Menu « Joindre » façon WhatsApp dans la discussion — 20 décembre 2026 ===== */
+.wa-attach-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
+.wa-attach-backdrop[hidden] { display: none !important; }
+.wa-attach-menu { width: 100%; max-width: 560px; background: #233138; border-radius: 16px 16px 0 0; padding: 8px 0 calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.45); animation: waSheetUp .18s ease-out; }
+@keyframes waSheetUp { from { transform: translateY(46px); opacity: .4; } to { transform: none; opacity: 1; } }
+.wa-attach-head { text-align: center; color: #8696a0; font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 8px 0 6px; }
+.wa-attach-opt { display: flex; align-items: center; gap: 14px; width: 100%; background: none; border: 0; color: #e9edef; padding: 10px 20px; font: inherit; text-align: left; cursor: pointer; }
+.wa-attach-opt:active { background: rgba(255,255,255,.06); }
+.wa-opt-ico { width: 42px; height: 42px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; color: #fff; }
+.wa-opt-ico .icon { width: 22px; height: 22px; }
+.wa-opt-photos { background: #8e44ad; }
+.wa-opt-camera { background: #d9455f; }
+.wa-opt-doc { background: #3b82c4; }
+.wa-opt-audio { background: #e08a2e; }
+.wa-opt-txt { display: flex; flex-direction: column; min-width: 0; }
+.wa-opt-txt strong { font-size: .95rem; font-weight: 600; color: #e9edef; }
+.wa-opt-txt small { font-size: .78rem; color: #8696a0; }
+.wa-sheet-cancel { display: block; width: 100%; margin-top: 6px; padding: 14px; border: 0; border-top: 1px solid #2a3942; background: none; color: #00a884; font: inherit; font-weight: 700; cursor: pointer; }

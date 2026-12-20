@@ -124,10 +124,10 @@
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.8v5.4M14 10.8v5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path></svg>
     </button>
   </div>
-  <label class="clip" title="Joindre une photo, une vidéo ou un audio">
+  <button type="button" class="icon-btn clip" id="btn-attach" title="Joindre une photo, une vidéo ou un fichier" aria-label="Joindre un fichier">
     <svg class="icon"><use href="#i-clip"></use></svg>
-    <input type="file" name="attachment" id="attachment" accept="image/*,video/*,audio/*" hidden>
-  </label>
+  </button>
+  <input type="file" name="attachment" id="attachment" accept="image/*,video/*,audio/*" hidden>
   <textarea name="body" id="body" rows="1" placeholder="Message…" maxlength="4000"></textarea>
   <button class="icon-btn clip" type="button" id="mic" title="Enregistrer un message vocal" aria-label="Message vocal">
     <svg class="icon"><use href="#i-mic"></use></svg>
@@ -136,6 +136,29 @@
     <svg class="icon"><use href="#i-send"></use></svg>
   </button>
 </form>
+
+<div class="wa-attach-backdrop" id="attach-sheet" hidden>
+  <div class="wa-attach-menu" role="dialog" aria-modal="true" aria-label="Joindre un fichier">
+    <div class="wa-attach-head">Joindre</div>
+    <button type="button" class="wa-attach-opt" data-accept="image/*,video/*">
+      <span class="wa-opt-ico wa-opt-photos"><svg class="icon"><use href="#i-image"></use></svg></span>
+      <span class="wa-opt-txt"><strong>Photos et vidéos</strong><small>Choisir dans la galerie du téléphone</small></span>
+    </button>
+    <button type="button" class="wa-attach-opt" data-accept="image/*,video/*" data-capture="environment">
+      <span class="wa-opt-ico wa-opt-camera"><svg class="icon"><use href="#i-camera"></use></svg></span>
+      <span class="wa-opt-txt"><strong>Appareil photo</strong><small>Prendre une photo ou une vidéo</small></span>
+    </button>
+    <button type="button" class="wa-attach-opt" data-accept="*/*">
+      <span class="wa-opt-ico wa-opt-doc"><svg class="icon"><use href="#i-clip"></use></svg></span>
+      <span class="wa-opt-txt"><strong>Document</strong><small>Tout type de fichier</small></span>
+    </button>
+    <button type="button" class="wa-attach-opt" data-accept="audio/*">
+      <span class="wa-opt-ico wa-opt-audio"><svg class="icon"><use href="#i-mic"></use></svg></span>
+      <span class="wa-opt-txt"><strong>Audio</strong><small>Fichier audio du téléphone</small></span>
+    </button>
+    <button type="button" class="wa-sheet-cancel">Annuler</button>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -421,6 +444,30 @@
       }
     }).catch(function () {});
   });
+  // Menu « Joindre » façon WhatsApp : ouvre le sélecteur du téléphone
+  const btnAttach = document.getElementById('btn-attach');
+  const attachSheet = document.getElementById('attach-sheet');
+  function closeAttach() { if (attachSheet) attachSheet.hidden = true; }
+  if (btnAttach && attachSheet) {
+    btnAttach.addEventListener('click', function () { attachSheet.hidden = false; });
+    attachSheet.addEventListener('click', function (e) { if (e.target === attachSheet) closeAttach(); });
+    attachSheet.querySelectorAll('.wa-attach-opt').forEach(function (opt) {
+      opt.addEventListener('click', function () {
+        if (fileInput) {
+          fileInput.setAttribute('accept', opt.getAttribute('data-accept') || '');
+          if (opt.getAttribute('data-capture')) fileInput.setAttribute('capture', opt.getAttribute('data-capture'));
+          else fileInput.removeAttribute('capture');
+          fileInput.value = '';
+          fileInput.click();
+        }
+        closeAttach();
+      });
+    });
+    const sheetCancel = attachSheet.querySelector('.wa-sheet-cancel');
+    if (sheetCancel) sheetCancel.addEventListener('click', closeAttach);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAttach(); });
+  }
+
   // Réactions façon WhatsApp : appui long (téléphone) ou double-clic sur un message
   let waPress = null;
   function closeReact() { box.querySelectorAll('.msg.show-react').forEach(function (n) { n.classList.remove('show-react'); }); }
