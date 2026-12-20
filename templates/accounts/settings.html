@@ -32,6 +32,26 @@
     </a>
   </div>
 
+  <h2 class="settings-group-title" id="apparence">Apparence</h2>
+  <div class="card theme-picker">
+    <p class="meta theme-intro">Choisissez le thème de LineUp. Le changement s'applique tout de suite à toute l'application.</p>
+    <form method="post" action="{% url 'appearance_settings' %}" class="theme-options">
+      {% csrf_token %}
+      <button type="submit" name="theme" value="dark" class="theme-option {% if user.profile.theme != 'light' %}active{% endif %}" aria-pressed="{% if user.profile.theme != 'light' %}true{% else %}false{% endif %}">
+        <span class="theme-swatch theme-swatch-dark" aria-hidden="true"><i class="ts-bar"></i><i class="ts-in"></i><i class="ts-out"></i></span>
+        <strong>Sombre</strong>
+        <small>Noir et vert, comme WhatsApp</small>
+        {% if user.profile.theme != 'light' %}<span class="theme-check">Choisi</span>{% endif %}
+      </button>
+      <button type="submit" name="theme" value="light" class="theme-option {% if user.profile.theme == 'light' %}active{% endif %}" aria-pressed="{% if user.profile.theme == 'light' %}true{% else %}false{% endif %}">
+        <span class="theme-swatch theme-swatch-light" aria-hidden="true"><i class="ts-bar"></i><i class="ts-in"></i><i class="ts-out"></i></span>
+        <strong>Clair</strong>
+        <small>Fond clair, texte noir</small>
+        {% if user.profile.theme == 'light' %}<span class="theme-check">Choisi</span>{% endif %}
+      </button>
+    </form>
+  </div>
+
   <h2 class="settings-group-title" id="confidentialite">Confidentialité</h2>
   <div class="card settings-info">
     <p><strong>Messages et appels :</strong> réservés à vos amis acceptés.</p>

@@ -2,14 +2,7 @@
 {% load humanize %}
 {% block title %}Discussions · LineUp{% endblock %}
 {% block content %}
-<style>
-.call-avatar{display:flex;align-items:center;justify-content:center;background:#e7f3ff;color:#1877f2}
-.call-avatar.missed{background:#ffe9e9;color:#d93025}
-.call-avatar .icon{width:20px;height:20px}
-.call-row .preview.missed-text{color:#d93025;font-weight:600}
-.call-badge{background:#d93025;color:#fff;font-size:.7rem;border-radius:999px;padding:2px 8px;font-weight:600;white-space:nowrap}
-.call-title{font-size:1rem;font-weight:700;margin:18px 0 8px;color:#0b3d2c}
-</style>
+
 <div class="section-head">
   <h1>Discussions</h1>
   <div class="head-actions">
@@ -18,12 +11,30 @@
   </div>
 </div>
 
+{% if online_friends %}
+  <section class="online-strip" aria-label="Amis en ligne">
+    <h2 class="online-title">Amis en ligne <span class="online-count">{{ online_friends|length }}</span></h2>
+    <div class="online-row">
+      {% for f in online_friends %}
+        <a class="online-friend" href="{% url 'start_private' f.user.username %}">
+          <span class="online-avatar">
+            <span class="online-ava-in">{% if f.avatar %}<img src="{{ f.avatar.url }}" alt="{{ f.name }}">{% else %}{{ f.name|slice:":2"|upper }}{% endif %}</span>
+            <i class="online-dot" aria-hidden="true"></i>
+          </span>
+          <span class="online-name">{{ f.name|truncatechars:14 }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
 {% if items %}
   <div class="list">
     {% for item in items %}
       <a class="row chat-row" href="{% url 'conversation' item.conversation.pk %}">
         <span class="avatar">
           {% if item.avatar %}<img src="{{ item.avatar.url }}" alt="">{% else %}{{ item.title|slice:":2"|upper }}{% endif %}
+          {% if item.online %}<i class="online-dot avatar-dot" aria-hidden="true"></i>{% endif %}
         </span>
         <div class="row-main">
           <div class="row-top">
@@ -32,7 +43,7 @@
           </div>
           <div class="row-bottom">
             <span class="preview">
-              {% if item.last %}{% if item.last.author == user %}Vous : {% endif %}{{ item.last.body|default:"Pièce jointe"|truncatechars:48 }}{% else %}Aucun message{% endif %}
+              {% if item.last %}{% if item.last.author == user %}Vous : {% endif %}{{ item.last.body|default:"Pièce jointe"|truncatechars:48 }}{% elif item.online %}<span class="online-text">En ligne</span>{% else %}Aucun message{% endif %}
             </span>
             {% if item.unread %}<span class="badge green">{{ item.unread }}</span>{% endif %}
           </div>

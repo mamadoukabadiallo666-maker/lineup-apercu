@@ -9,9 +9,10 @@ from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.contrib.auth.models import User
 from django.db.models import Count, Q
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -22,6 +23,7 @@ from .models import (
     Block,
     Follow,
     Friendship,
+    Profile,
     Report,
     are_friends,
     blocked_user_ids,
@@ -274,6 +276,26 @@ def remove_friend(request, username):
 @login_required
 def settings_hub(request):
     return render(request, "accounts/settings.html")
+
+
+@login_required
+@require_POST
+def appearance_settings(request):
+    theme = (request.POST.get("theme") or "").strip()
+    if theme not in ("dark", "light"):
+        theme = "dark"
+    Profile.objects.filter(user=request.user).update(theme=theme)
+    messages.success(
+        request,
+        "Thème clair activé." if theme == "light" else "Thème sombre activé.",
+    )
+    return redirect("settings_hub")
+
+
+@login_required
+def presence_ping(request):
+    Profile.objects.filter(user=request.user).update(last_seen=timezone.now())
+    return JsonResponse({"ok": True})
 
 
 @login_required

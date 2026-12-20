@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.models import are_friends, blocked_user_ids, is_blocked_between
+from accounts.models import Profile, are_friends, blocked_user_ids, friend_ids, is_blocked_between
 from config.uploads import validate_upload
 from notifications.services import notify, notify_many
 
@@ -107,6 +107,13 @@ def inbox(request):
             member.pk in hidden for member in conversation.members.all()
         ):
             continue
+        other_online = False
+        if conversation.kind == "private":
+            other_online = any(
+                member.pk != request.user.pk
+                and getattr(getattr(member, "profile", None), "is_online", False)
+                for member in conversation.members.all()
+            )
         items.append(
             {
                 "conversation": conversation,
@@ -114,6 +121,7 @@ def inbox(request):
                 "last": conversation.last_message(),
                 "unread": conversation.unread_for(request.user),
                 "avatar": conversation.avatar_source(request.user),
+                "online": other_online,
             }
         )
     items.sort(
@@ -121,8 +129,23 @@ def inbox(request):
     )
     _finalize_stale_calls(request.user)
     recent_calls = _recent_call_entries(request.user, limit=15)
+    cutoff = timezone.now() - timedelta(minutes=2)
+    online_friends = list(
+        Profile.objects.filter(
+            user_id__in=friend_ids(request.user), last_seen__gte=cutoff
+        )
+        .exclude(user_id__in=hidden)
+        .select_related("user")
+        .order_by("-last_seen")[:20]
+    )
     return render(
-        request, "chat/inbox.html", {"items": items, "recent_calls": recent_calls}
+        request,
+        "chat/inbox.html",
+        {
+            "items": items,
+            "recent_calls": recent_calls,
+            "online_friends": online_friends,
+        },
     )
 
 

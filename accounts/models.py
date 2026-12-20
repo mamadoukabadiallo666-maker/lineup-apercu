@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -14,6 +16,8 @@ class Profile(models.Model):
     city = models.CharField("ville", max_length=80, blank=True)
     website = models.URLField("site web", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField("vu pour la dernière fois", null=True, blank=True, editable=False)
+    theme = models.CharField("thème", max_length=10, default="dark")
 
     class Meta:
         verbose_name = "profil"
@@ -21,6 +25,11 @@ class Profile(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_online(self):
+        """En ligne si le compte a donné signe de vie depuis moins de 2 minutes."""
+        return bool(self.last_seen and timezone.now() - self.last_seen <= timedelta(minutes=2))
 
     @property
     def name(self):

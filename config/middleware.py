@@ -65,3 +65,26 @@ class SecurityHeadersMiddleware:
         )
         response.setdefault("X-Permitted-Cross-Domain-Policies", "none")
         return response
+
+
+class PresenceMiddleware:
+    """Met à jour la dernière activité de l'utilisateur connecté (au plus toutes les 25 s)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated and not request.path.startswith("/static/"):
+            import time
+
+            from django.utils import timezone
+
+            from accounts.models import Profile
+
+            now_ts = time.time()
+            last = request.session.get("_lu_presence_at")
+            if not last or now_ts - float(last) > 25:
+                Profile.objects.filter(user_id=user.pk).update(last_seen=timezone.now())
+                request.session["_lu_presence_at"] = now_ts
+        return self.get_response(request)

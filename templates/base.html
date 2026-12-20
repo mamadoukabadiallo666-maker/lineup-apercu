@@ -1,6 +1,6 @@
 {% load static humanize %}
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="{% if user.is_authenticated and user.profile.theme == 'light' %}light{% else %}dark{% endif %}">
 <head>
   <meta charset="utf-8">
   <!-- lineup build 2026-12-16c -->
@@ -10,7 +10,14 @@
   <meta name="theme-color" content="#0b141a">
   <link rel="icon" type="image/png" sizes="64x64" href="{% static 'img/favicon-64.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=15">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=16">
+  <script>
+    (function () {
+      var light = document.documentElement.getAttribute('data-theme') === 'light';
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', light ? '#ffffff' : '#0b141a');
+    })();
+  </script>
 </head>
 <body>
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -321,6 +328,20 @@
   }, true);
 })();
 </script>
+{% if user.is_authenticated %}
+<script>
+  (function () {
+    function ping() {
+      if (document.visibilityState === 'hidden') return;
+      fetch("{% url 'presence_ping' %}", { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(function () {});
+    }
+    setInterval(ping, 25000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') ping();
+    });
+  })();
+</script>
+{% endif %}
 <script src="{% static 'js/uploads.js' %}" defer></script>
 </body>
 </html>
