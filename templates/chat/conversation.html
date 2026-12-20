@@ -575,10 +575,13 @@ window.LINEUP_CALLS = {
 .call-overlay.incall .call-pulse { display: none; }
 .call-top h3 { margin: 0 0 6px; font-size: 1.55rem; font-weight: 600; color: #fff; letter-spacing: -.01em; }
 .call-status { margin: 0; font-size: .95rem; color: #8696a0; }
-.call-controls { position: relative; z-index: 3; display: flex; align-items: flex-start; justify-content: center; gap: 14px; width: 100%; padding: 18px 10px calc(40px + env(safe-area-inset-bottom)); overflow-x: auto; scrollbar-width: none; }
-.call-controls::-webkit-scrollbar { display: none; }
+.call-controls { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-end; justify-content: center; gap: 16px 10px; width: 100%; padding: 14px 8px calc(28px + env(safe-area-inset-bottom)); overflow: visible; }
 .call-overlay.ringing .call-controls { gap: 40px; }
-.call-ctl { flex: 0 0 auto; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* 3 boutons par rangée sur téléphone : tous visibles, le raccrocher au centre en bas. */
+.call-ctl { flex: 0 0 calc((100% - 20px) / 3); max-width: 104px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#call-speaker { order: 1; } #call-video-toggle { order: 2; } #call-mute { order: 3; }
+#call-flip { order: 4; } #call-hangup { order: 5; } #call-add { order: 6; }
+#call-decline { order: 4; } #call-accept { order: 5; }
 .call-round { width: 58px; height: 58px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0, 0, 0, .45); transition: transform .12s ease, background .15s ease; }
 .call-ctl:active .call-round { transform: scale(.92); }
 .call-round .icon { width: 25px; height: 25px; }
@@ -590,7 +593,7 @@ window.LINEUP_CALLS = {
 .call-ctl.on .call-round-dark { background: #ffffff; color: #111b21; }
 .call-ctl.on .call-ctl-label { color: #ffffff; font-weight: 600; }
 .call-ctl.muted .call-round-dark { background: #ffffff; color: #111b21; }
-.call-note { position: absolute; left: 50%; bottom: calc(148px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; background: rgba(17, 27, 33, .96); color: #e9edef; font-size: .82rem; padding: 10px 16px; border-radius: 12px; border: 1px solid #2a3942; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); max-width: 88%; text-align: center; }
+.call-note { position: absolute; left: 50%; bottom: calc(214px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; background: rgba(17, 27, 33, .96); color: #e9edef; font-size: .82rem; padding: 10px 16px; border-radius: 12px; border: 1px solid #2a3942; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); max-width: 88%; text-align: center; }
 .call-note[hidden] { display: none !important; }
 .call-ctl.muted .call-round-dark { background: #ffffff; color: #111b21; }
 /* Appel vidéo : la vidéo de l'ami occupe tout l'écran, la sienne est en petit en haut à droite */
@@ -598,12 +601,12 @@ window.LINEUP_CALLS = {
 .call-overlay.video-call .call-avatar-big { display: none; }
 .call-overlay.video-call .call-top h3 { font-size: 1.12rem; margin-bottom: 2px; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
 .call-overlay.video-call .call-status { color: #e9edef; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
-.call-overlay.video-call .call-controls { background: linear-gradient(transparent, rgba(0, 0, 0, .6)); padding-top: 30px; }
+.call-overlay.video-call .call-controls { background: linear-gradient(transparent, rgba(0, 0, 0, .6)); padding-top: 26px; }
 .call-local.cam-off { opacity: .25; }
 .call-local { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 14px; width: 104px; height: 150px; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255, 255, 255, .8); background: #000; z-index: 5; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
-@media (max-width: 430px) { .call-local { width: 92px; height: 132px; right: 12px; } .call-controls { gap: 28px; } }
+@media (max-width: 430px) { .call-local { width: 92px; height: 132px; right: 12px; } .call-controls { gap: 14px 8px; } }
 
 </style>
-<script src="{% static 'js/calls.js' %}?v=11"></script>
+<script src="{% static 'js/calls.js' %}?v=12"></script>
 {% endif %}
 {% endblock %}
