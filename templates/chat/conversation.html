@@ -108,9 +108,10 @@
   {% endfor %}
 </div>
 
-<form class="composer-bar" id="composer" method="post" action="{% url 'send_message' conversation.pk %}" enctype="multipart/form-data">
+<form class="composer-bar" id="composer" method="post" action="{% url 'send_message' conversation.pk %}" enctype="multipart/form-data" data-upload="chat">
   {% csrf_token %}
   <input type="hidden" name="reply_to" id="reply-to" value="">
+  <div class="wa-attach-preview hidden" id="attach-preview" aria-live="polite"></div>
   <div class="voice-bar hidden" id="voice-bar" aria-live="polite">
     <span class="voice-dot"></span>
     <span class="voice-time" id="voice-time">0:00</span>
@@ -240,6 +241,7 @@
           input.value = '';
           input.style.height = 'auto';
           if (fileInput) fileInput.value = '';
+          if (window.LineupClearChatPreview) window.LineupClearChatPreview();
         }
       })
       .catch(function () { alert("Envoi impossible. Vérifiez votre connexion."); });

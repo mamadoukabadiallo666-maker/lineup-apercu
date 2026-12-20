@@ -6,9 +6,10 @@
   <a class="btn btn-small" href="{% url 'post_create' %}">Publier</a>
 </div>
 
-<form class="card composer" method="post" action="{% url 'post_create' %}" enctype="multipart/form-data">
+<form class="card composer" method="post" action="{% url 'post_create' %}" enctype="multipart/form-data" data-upload="post">
   {% csrf_token %}
   {{ form.body }}
+  <div class="up-preview" hidden></div>
   <div class="composer-actions">
     <label class="audience-select">
       {{ form.audience }}

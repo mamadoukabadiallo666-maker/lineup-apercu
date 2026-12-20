@@ -3,9 +3,20 @@
 {% block content %}
 <div class="narrow">
   <h1>Nouvelle publication</h1>
-  <form class="card form" method="post" enctype="multipart/form-data">
+  <form class="card form fb-post-form" method="post" enctype="multipart/form-data" data-upload="post">
     {% csrf_token %}
-    {{ form.as_p }}
+    {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="fb-post-body">{{ form.body }}{% if form.body.errors %}<div class="form-error">{{ form.body.errors }}</div>{% endif %}</div>
+    <div class="up-preview" hidden></div>
+    <div class="fb-post-toolbar">
+      <label class="fb-post-tool fb-photo" title="Ajouter une photo"><svg class="icon"><use href="#i-image"></use></svg><span>Photo</span>{{ form.image }}</label>
+      <label class="fb-post-tool fb-video" title="Ajouter une vidéo"><svg class="icon"><use href="#i-video"></use></svg><span>Vidéo</span>{{ form.video }}</label>
+      <label class="fb-post-tool fb-audio" title="Ajouter une note vocale"><svg class="icon"><use href="#i-mic"></use></svg><span>Note vocale</span>{{ form.audio }}</label>
+      <label class="fb-post-audience"><span>Visible par</span>{{ form.audience }}</label>
+    </div>
+    {% if form.image.errors %}<div class="form-error">{{ form.image.errors }}</div>{% endif %}
+    {% if form.video.errors %}<div class="form-error">{{ form.video.errors }}</div>{% endif %}
+    {% if form.audio.errors %}<div class="form-error">{{ form.audio.errors }}</div>{% endif %}
     <div class="form-actions">
       <a class="btn btn-ghost" href="{% url 'home' %}">Annuler</a>
       <button class="btn" type="submit">Publier</button>
