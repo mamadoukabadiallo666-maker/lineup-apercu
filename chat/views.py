@@ -617,6 +617,9 @@ def call_state(request, call_id):
         from django.http import Http404
 
         raise Http404("Appel introuvable.")
+    if call.status == "ringing" and call.accepted_at is None and call.created_at < timezone.now() - timedelta(seconds=75):
+        _finalize_stale_calls(call.callee)
+        call.refresh_from_db()
     is_caller = request.user.pk == call.caller_id
     peer = call.callee if is_caller else call.caller
     return JsonResponse(

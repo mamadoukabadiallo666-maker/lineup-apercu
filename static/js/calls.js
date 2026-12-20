@@ -91,20 +91,99 @@
     if (m >= 60) { var h = Math.floor(m / 60); m = m % 60; return h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
-  function vibrate() { if (navigator.vibrate) { try { navigator.vibrate([600, 400, 600, 400]); } catch (e) {} } }
-  var ac = null;
-  function beep() {
+  function vibrate() { if (navigator.vibrate) { try { navigator.vibrate([650, 380, 650, 380]); } catch (e) {} } }
+  var ringCtx = null, ringBuffer = null, ringLoading = null, ringSources = [], ringKind = null, ringRun = 0, ringTimer = null, fallbackTimer = null;
+  function getRingCtx() {
+    var C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    if (!ringCtx) { try { ringCtx = new C(); } catch (e) { return null; } }
+    return ringCtx;
+  }
+  function preloadRingtone() {
+    if (ringBuffer) return Promise.resolve(ringBuffer);
+    if (ringLoading) return ringLoading;
+    if (!cfg.ringtoneUrl) return Promise.resolve(null);
+    var ctx = getRingCtx(); if (!ctx) return Promise.resolve(null);
+    ringLoading = fetch(cfg.ringtoneUrl).then(function (r) { if (!r.ok) throw new Error('Sonnerie indisponible'); return r.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (resolve, reject) { var p = ctx.decodeAudioData(ab, resolve, reject); if (p && p.then) p.then(resolve, reject); }); })
+      .then(function (buf) { ringBuffer = buf; ringLoading = null; return buf; })
+      .catch(function () { ringLoading = null; return null; });
+    return ringLoading;
+  }
+  function unlockRingAudio() {
+    var ctx = getRingCtx(); if (!ctx) return;
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    preloadRingtone();
+  }
+  function stopRingSources() {
+    ringSources.forEach(function (item) { try { item.stop(); } catch (e) {} try { item.disconnect(); } catch (e) {} });
+    ringSources = [];
+  }
+  function stopFallback() { if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; } }
+  function fallbackBeep(high) {
+    var ctx = getRingCtx(); if (!ctx) return;
     try {
-      var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-      ac = ac || new C(); if (ac.state === 'suspended') ac.resume();
-      var o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.value = 880; g.gain.value = 0.06;
-      o.connect(g); g.connect(ac.destination); o.start();
-      setTimeout(function () { try { o.stop(); } catch (e) {} }, 450);
+      if (ctx.state === 'suspended') ctx.resume();
+      var now = ctx.currentTime, dur = high ? 0.34 : 0.24;
+      var freqs = high ? [880, 1108] : [440, 480];
+      freqs.forEach(function (f, idx) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = idx ? 'triangle' : 'sine'; o.frequency.value = f;
+        var st = now + idx * dur, vol = high ? 0.055 : 0.045;
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.exponentialRampToValueAtTime(vol, st + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+        o.connect(g); g.connect(ctx.destination); o.start(st); o.stop(st + dur + 0.02);
+      });
     } catch (e) {}
   }
-  function startRing() { stopRing(); var doRing = function () { vibrate(); beep(); }; doRing(); ringTimer = setInterval(doRing, 2200); }
-  function stopRing() { if (ringTimer) { clearInterval(ringTimer); ringTimer = null; } if (navigator.vibrate) { try { navigator.vibrate(0); } catch (e) {} } }
+  function startFallbackPattern(kindNow) {
+    stopFallback();
+    var high = kindNow === 'incoming';
+    fallbackBeep(high);
+    fallbackTimer = setInterval(function () { if (ringKind === kindNow) fallbackBeep(high); }, high ? 2200 : 3000);
+  }
+  function startRingLoop(kindNow) {
+    stopRing();
+    ringKind = kindNow;
+    var run = ringRun;
+    var volume = kindNow === 'incoming' ? 0.85 : 0.65;
+    var ctx = getRingCtx();
+    if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    function play(buf) {
+      if (run !== ringRun || !ringKind || !buf || !ringCtx) return;
+      try {
+        if (ringCtx.state === 'suspended') { try { ringCtx.resume(); } catch (e) {} }
+        var src = ringCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+        var gain = ringCtx.createGain(); gain.gain.value = volume;
+        src.connect(gain); gain.connect(ringCtx.destination); src.start(0);
+        ringSources.push(src);
+      } catch (e) { startFallbackPattern(kindNow); }
+    }
+    if (ringBuffer) play(ringBuffer);
+    else {
+      fallbackTimer = setTimeout(function () { if (run === ringRun && ringKind === kindNow && !ringBuffer) startFallbackPattern(kindNow); }, 400);
+      preloadRingtone().then(function (buf) {
+        if (run !== ringRun || !ringKind || ringKind !== kindNow) return;
+        stopFallback();
+        if (buf) play(buf); else startFallbackPattern(kindNow);
+      });
+    }
+    if (kindNow === 'incoming') {
+      vibrate();
+      ringTimer = setInterval(function () { if (ringKind === 'incoming') vibrate(); }, 3200);
+    }
+  }
+  function startRing() { startRingLoop('incoming'); }
+  function startOutgoingRing() { startRingLoop('outgoing'); }
+  function stopRing() {
+    ringRun++;
+    ringKind = null;
+    if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+    stopFallback();
+    stopRingSources();
+    if (navigator.vibrate) { try { navigator.vibrate(0); } catch (e) {} }
+  }
   function resetMedia() {
     if (localStream) { localStream.getTracks().forEach(function (t) { t.stop(); }); localStream = null; }
     if (pc) { try { pc.ontrack = null; pc.onicecandidate = null; pc.close(); } catch (e) {} pc = null; }
@@ -139,7 +218,7 @@
     };
     pc.onconnectionstatechange = function () {
       if (!pc || !call) return;
-      if (pc.connectionState === 'connected') { callStart = callStart || Date.now(); setStatus(fmtTime(0)); setScreen('incall'); updateButtons('incall'); }
+      if (pc.connectionState === 'connected') { stopRing(); callStart = callStart || Date.now(); setStatus(fmtTime(0)); setScreen('incall'); updateButtons('incall'); }
       else if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') { setStatus('Connexion perdue'); setTimeout(function () { if (call) finish(); }, 1500); }
     };
   }
@@ -154,13 +233,13 @@
     if (list.length > processed) processed = list.length;
   }
   function startCall(k) {
-    if (call || busy) return; busy = true; kind = k; isCaller = true; stopRing();
+    if (call || busy) return; busy = true; kind = k; isCaller = true; stopRing(); unlockRingAudio();
     showOverlay(); setScreen('ringing'); titleEl.textContent = cfg.peerName;
     setStatus(k === 'video' ? 'Appel vidéo en cours…' : 'Appel audio en cours…'); updateButtons('outgoing');
     getMedia(k).then(function (stream) { localStream = stream; call = { id: null }; createPeer(); return pc.createOffer(); })
       .then(function (offer) { return pc.setLocalDescription(offer).then(function () { return pc.localDescription.sdp; }); })
       .then(function (sdp) { return post(cfg.startUrl, { kind: k, offer: sdp }); })
-      .then(function (data) { call.id = data.call_id; localPending.splice(0).forEach(function (cand) { post(urlFor(cfg.iceUrl, call.id), { candidate: cand }).catch(function () {}); }); setStatus('Sonnerie…'); busy = false; })
+      .then(function (data) { call.id = data.call_id; localPending.splice(0).forEach(function (cand) { post(urlFor(cfg.iceUrl, call.id), { candidate: cand }).catch(function () {}); }); setStatus('Sonnerie…'); startOutgoingRing(); busy = false; })
       .catch(function (err) { busy = false; setStatus(err && err.message ? err.message : 'Appel impossible.'); setTimeout(finish, 2000); });
   }
   function onIncoming(c) {
@@ -186,9 +265,11 @@
     if (!call || !call.id || !pc || pc.__polling) return; pc.__polling = true;
     get('/appels/' + call.id + '/etat/').then(function (state) {
       if (!call) return;
-      if (state.status === 'declined') { callStart = null; setStatus('Appel refusé'); setTimeout(finish, 1300); return; }
-      if (state.status === 'ended') { callStart = null; setStatus('Appel terminé'); setTimeout(finish, 900); return; }
+      if (state.status === 'declined') { stopRing(); callStart = null; setStatus('Appel refusé'); setTimeout(finish, 1300); return; }
+      if (state.status === 'ended') { stopRing(); callStart = null; setStatus('Appel terminé'); setTimeout(finish, 900); return; }
+      if (state.status === 'missed') { stopRing(); callStart = null; setStatus('Appel sans réponse'); setTimeout(finish, 1300); return; }
       if (isCaller && state.status === 'accepted') {
+        stopRing();
         if (!pc.currentRemoteDescription && state.answer) {
           pc.setRemoteDescription({ type: 'answer', sdp: state.answer }).then(function () { flushRemoteIce(); addRemoteCandidates(state.candidates || []); callStart = callStart || Date.now(); setStatus(fmtTime(0)); setScreen('incall'); updateButtons('incall'); }).catch(function () {});
         } else { addRemoteCandidates(state.candidates || []); }
@@ -206,6 +287,8 @@
     if (tick % 2 !== 0) return;
     get(cfg.incomingUrl).then(function (data) { if (data && data.call && !call && !incoming) onIncoming(data.call); }).catch(function () {});
   }
+  document.addEventListener('pointerdown', unlockRingAudio, { passive: true });
+  preloadRingtone();
   setInterval(ticker, 1000);
   if (btnAudio) btnAudio.addEventListener('click', function () { startCall('audio'); });
   if (btnVideo) btnVideo.addEventListener('click', function () { startCall('video'); });

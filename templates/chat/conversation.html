@@ -691,7 +691,8 @@ window.LINEUP_CALLS = {
   stateUrl: "{% url 'call_state' 0 %}",
   responseUrl: "{% url 'call_response' 0 %}",
   endUrl: "{% url 'end_call' 0 %}",
-  iceUrl: "{% url 'call_ice' 0 %}"
+  iceUrl: "{% url 'call_ice' 0 %}",
+  ringtoneUrl: "{% static 'audio/lineup-sonnerie-appel.mp3' %}"
 };
 </script>
 <div id="call-overlay" class="call-overlay hidden" role="dialog" aria-modal="true" aria-label="Appel LineUp">
@@ -798,6 +799,6 @@ window.LINEUP_CALLS = {
 @media (max-width: 430px) { .call-local { width: 92px; height: 132px; right: 12px; } .call-controls { gap: 14px 8px; } }
 
 </style>
-<script src="{% static 'js/calls.js' %}?v=12"></script>
+<script src="{% static 'js/calls.js' %}?v=13"></script>
 {% endif %}
 {% endblock %}
