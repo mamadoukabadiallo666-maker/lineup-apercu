@@ -1,34 +1,172 @@
 {% extends "base.html" %}
 {% block title %}Nouveau statut · LineUp{% endblock %}
 {% block content %}
-<div class="narrow">
-  <h1>Nouveau statut</h1>
-  <form class="card form" method="post" enctype="multipart/form-data">
+<div class="wa-new">
+  <div class="wa-new-top">
+    <a class="wa-new-close" href="{% url 'story_list' %}" aria-label="Fermer"><svg class="icon"><use href="#i-x"></use></svg></a>
+    <div class="wa-new-tabs" role="tablist">
+      <button type="button" class="wa-new-tab{% if start_mode != 'media' %} active{% endif %}" data-mode="text" role="tab">Texte</button>
+      <button type="button" class="wa-new-tab{% if start_mode == 'media' %} active{% endif %}" data-mode="media" role="tab">Photo / Vidéo</button>
+    </div>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" id="waNewForm" class="wa-new-form" novalidate>
     {% csrf_token %}
-    <p>
-      <label for="text">Texte</label>
-      <textarea id="text" name="text" rows="3" maxlength="300" placeholder="Ce que vous voulez partager…"></textarea>
-    </p>
-    <p>
-      <label for="media">Photo ou vidéo</label>
-      <input type="file" id="media" name="media" accept="image/*,video/*">
-    </p>
-    <p>
-      <label for="background">Couleur de fond</label>
-      <input type="color" id="background" name="background" value="#4f8cff">
-    </p>
-    <p>
-      <label for="audience">Visible par</label>
-      <select id="audience" name="audience">
-        <option value="friends">Amis</option>
-        <option value="public">Public</option>
-        <option value="private">Moi seul</option>
-      </select>
-    </p>
-    <div class="form-actions">
-      <a class="btn btn-ghost" href="{% url 'story_list' %}">Annuler</a>
-      <button class="btn" type="submit">Publier</button>
+    <input type="hidden" name="font" id="waFontInput" value="classic">
+    <input type="hidden" name="background" id="waBgInput" value="{{ palette.0.hex }}">
+
+    <div class="wa-new-stage wa-mode-text" id="waStageText">
+      <div class="wa-new-canvas" id="waCanvas" style="background: {{ palette.0.css }};">
+        <textarea name="text" id="waText" rows="3" maxlength="300" placeholder="Tapez un statut" aria-label="Texte du statut"{% if start_mode == 'media' %} disabled{% endif %}></textarea>
+      </div>
+    </div>
+
+    <div class="wa-new-stage wa-mode-media" id="waStageMedia"{% if start_mode != 'media' %} hidden{% endif %}>
+      <div class="wa-new-mediawrap" id="waMediaWrap">
+        <img id="waMediaImg" alt="Aperçu de la photo" hidden>
+        <video id="waMediaVid" playsinline muted hidden></video>
+        <div class="wa-new-nomedia" id="waNoMedia">
+          <svg class="icon"><use href="#i-image"></use></svg>
+          <span>Choisissez une photo ou une vidéo</span>
+        </div>
+      </div>
+      <label class="wa-new-pick" for="waMedia">
+        <svg class="icon"><use href="#i-camera"></use></svg>
+        <span id="waPickLabel">Choisir une photo ou une vidéo</span>
+      </label>
+      <input type="file" name="media" id="waMedia" accept="image/*,video/*" class="wa-new-file">
+      <input type="text" name="text" id="waCaption" class="wa-new-caption" maxlength="300" placeholder="Ajoutez une légende…" aria-label="Légende"{% if start_mode != 'media' %} disabled{% endif %}>
+    </div>
+
+    <div class="wa-new-tools" id="waTextTools"{% if start_mode == 'media' %} hidden{% endif %}>
+      <div class="wa-new-swatches" id="waSwatches">
+        {% for p in palette %}
+        <button type="button" class="wa-swatch{% if forloop.first %} active{% endif %}" data-hex="{{ p.hex }}" data-css="{{ p.css }}" style="background: {{ p.css }};" aria-label="Fond {{ forloop.counter }}"></button>
+        {% endfor %}
+        <label class="wa-swatch wa-swatch-custom" title="Couleur personnalisée" aria-label="Couleur personnalisée">
+          <input type="color" id="waCustomColor" value="#1f7a6c">
+          <svg class="icon"><use href="#i-plus"></use></svg>
+        </label>
+      </div>
+      <div class="wa-new-fonts" id="waFonts">
+        {% for f in fonts %}
+        <button type="button" class="wa-font{% if forloop.first %} active{% endif %}" data-font="{{ f.key }}" data-css="{{ f.css }}" style="font-family: {{ f.css }};">{{ f.label }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="wa-new-bottom">
+      <label class="wa-new-privacy">
+        <svg class="icon"><use href="#i-shield"></use></svg>
+        <select name="audience" id="waAudience" aria-label="Qui peut voir ce statut">
+          <option value="friends">Mes contacts (amis)</option>
+          <option value="public">Public</option>
+          <option value="private">Moi seulement</option>
+        </select>
+      </label>
+      <button type="submit" class="wa-new-send" aria-label="Publier le statut"><svg class="icon"><use href="#i-send"></use></svg></button>
     </div>
   </form>
 </div>
+
+<script>
+(function () {
+  var form = document.getElementById('waNewForm');
+  if (!form) return;
+  var tabs = form.parentNode.querySelectorAll('.wa-new-tab');
+  var stageText = document.getElementById('waStageText');
+  var stageMedia = document.getElementById('waStageMedia');
+  var tools = document.getElementById('waTextTools');
+  var textEl = document.getElementById('waText');
+  var captionEl = document.getElementById('waCaption');
+  var canvas = document.getElementById('waCanvas');
+  var bgInput = document.getElementById('waBgInput');
+  var fontInput = document.getElementById('waFontInput');
+
+  function setMode(mode) {
+    var isMedia = mode === 'media';
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', tabs[i].getAttribute('data-mode') === mode);
+    }
+    stageText.hidden = isMedia;
+    stageMedia.hidden = !isMedia;
+    tools.hidden = isMedia;
+    textEl.disabled = isMedia;
+    captionEl.disabled = !isMedia;
+    if (isMedia) { captionEl.focus(); } else { textEl.focus(); }
+  }
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener('click', function () { setMode(this.getAttribute('data-mode')); });
+  }
+
+  function darken(hex, factor) {
+    var v = hex.replace('#', '');
+    if (v.length !== 6) return '#0b3d36';
+    var r = parseInt(v.substr(0, 2), 16), g = parseInt(v.substr(2, 2), 16), b = parseInt(v.substr(4, 2), 16);
+    function two(n) { var s = Math.round(n * factor).toString(16); return s.length < 2 ? '0' + s : s; }
+    return '#' + two(r) + two(g) + two(b);
+  }
+  function gradient(hex) { return 'linear-gradient(160deg, ' + hex + ' 0%, ' + darken(hex, 0.42) + ' 100%)'; }
+
+  var swatches = document.querySelectorAll('.wa-swatch[data-hex]');
+  for (var s = 0; s < swatches.length; s++) {
+    swatches[s].addEventListener('click', function () {
+      for (var k = 0; k < swatches.length; k++) swatches[k].classList.remove('active');
+      this.classList.add('active');
+      bgInput.value = this.getAttribute('data-hex');
+      canvas.style.background = this.getAttribute('data-css');
+    });
+  }
+  var custom = document.getElementById('waCustomColor');
+  if (custom) {
+    custom.addEventListener('input', function () {
+      for (var k = 0; k < swatches.length; k++) swatches[k].classList.remove('active');
+      bgInput.value = custom.value;
+      canvas.style.background = gradient(custom.value);
+    });
+  }
+
+  var fonts = document.querySelectorAll('.wa-font');
+  for (var f = 0; f < fonts.length; f++) {
+    fonts[f].addEventListener('click', function () {
+      for (var k = 0; k < fonts.length; k++) fonts[k].classList.remove('active');
+      this.classList.add('active');
+      fontInput.value = this.getAttribute('data-font');
+      canvas.style.fontFamily = this.getAttribute('data-css');
+      textEl.style.fontFamily = this.getAttribute('data-css');
+    });
+  }
+
+  var fileInput = document.getElementById('waMedia');
+  var img = document.getElementById('waMediaImg');
+  var vid = document.getElementById('waMediaVid');
+  var noMedia = document.getElementById('waNoMedia');
+  var pickLabel = document.getElementById('waPickLabel');
+  var currentUrl = null;
+  fileInput.addEventListener('change', function () {
+    var file = fileInput.files && fileInput.files[0];
+    if (currentUrl) { try { URL.revokeObjectURL(currentUrl); } catch (e) {} currentUrl = null; }
+    if (!file) { img.hidden = true; vid.hidden = true; noMedia.hidden = false; return; }
+    currentUrl = URL.createObjectURL(file);
+    var isVideo = (file.type || '').indexOf('video/') === 0;
+    noMedia.hidden = true;
+    pickLabel.textContent = 'Changer la photo ou la vidéo';
+    if (isVideo) { img.hidden = true; vid.hidden = false; vid.src = currentUrl; }
+    else { vid.hidden = true; img.hidden = false; img.src = currentUrl; }
+  });
+
+  form.addEventListener('submit', function (e) {
+    var mode = stageMedia.hidden ? 'text' : 'media';
+    if (mode === 'text' && !textEl.value.trim()) {
+      e.preventDefault();
+      textEl.focus();
+      return;
+    }
+    if (mode === 'media' && !(fileInput.files && fileInput.files[0])) {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+})();
+</script>
 {% endblock %}

@@ -1,36 +1,59 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Statut de {{ story.author.profile.name }} · LineUp{% endblock %}
 {% block main_class %}story-main{% endblock %}
 {% block content %}
-<div class="story-view" style="background: {{ safe_background|default:'#4f8cff' }};">
-  <div class="story-top">
-    <a class="avatar avatar-sm" href="{% url 'profile' story.author.username %}">
-      {% if story.author.profile.avatar %}<img src="{{ story.author.profile.avatar.url }}" alt="">{% else %}{{ story.author.profile.initials }}{% endif %}
-    </a>
-    <div>
-      <strong>{{ story.author.profile.name }}</strong>
-      <div class="meta">il y a {{ story.created_at|timesince }}</div>
+<div class="wa-story" id="waStory" hidden>
+  <div class="wa-story-bg" id="waBg"></div>
+
+  <div class="wa-story-top">
+    <div class="wa-story-bars" id="waBars"></div>
+    <div class="wa-story-head">
+      <span class="wa-story-pic" id="waPic"></span>
+      <span class="wa-story-who"><strong id="waName"></strong><small id="waWhen"></small></span>
+      <button type="button" class="wa-story-ico" id="waPause" aria-label="Mettre en pause ou reprendre"><svg class="icon"><use href="#i-pause"></use></svg></button>
+      <button type="button" class="wa-story-ico" id="waClose" aria-label="Fermer"><svg class="icon"><use href="#i-x"></use></svg></button>
     </div>
-    <a class="story-close" href="{% url 'story_list' %}">✕</a>
   </div>
 
-  <div class="story-content">
-    {% if story.media %}
-      {% if story.kind == "video" %}
-        <video src="{{ story.media.url }}" controls autoplay playsinline></video>
-      {% else %}
-        <img src="{{ story.media.url }}" alt="">
-      {% endif %}
-    {% endif %}
-    {% if story.text %}<p class="story-text">{{ story.text|linebreaksbr }}</p>{% endif %}
+  <div class="wa-story-body" id="waBody"></div>
+  <button type="button" class="wa-story-zone wa-story-prev" id="waPrevBtn" aria-label="Statut précédent"></button>
+  <button type="button" class="wa-story-zone wa-story-next" id="waNextBtn" aria-label="Statut suivant"></button>
+
+  <div class="wa-story-foot">
+    <div class="wa-story-own" id="waOwn" hidden>
+      <button type="button" class="wa-story-viewersbtn" id="waViewersBtn"><svg class="icon"><use href="#i-eye"></use></svg><span id="waViewsLabel">0 vue</span></button>
+      <button type="button" class="wa-story-ico" id="waDelete" aria-label="Supprimer le statut"><svg class="icon"><use href="#i-trash"></use></svg></button>
+    </div>
+    <div class="wa-story-send" id="waSend" hidden>
+      <div class="wa-story-reacts" id="waReacts"></div>
+      <form class="wa-story-reply" id="waReplyForm" autocomplete="off">
+        {% csrf_token %}
+        <input type="text" id="waReplyInput" placeholder="Répondre…" maxlength="500" aria-label="Répondre au statut">
+        <button type="submit" class="wa-story-sendbtn" aria-label="Envoyer la réponse"><svg class="icon"><use href="#i-send"></use></svg></button>
+      </form>
+    </div>
   </div>
 
-  <div class="story-bottom">
-    {% if story.author == user %}
-      <a class="btn btn-ghost btn-small" href="{% url 'story_viewers' story.pk %}">👁 {{ story.views_count }} vue{{ story.views_count|pluralize }}</a>
-    {% else %}
-      <a class="btn btn-ghost btn-small" href="{% url 'start_private' story.author.username %}">Répondre en privé</a>
-    {% endif %}
+  <div class="wa-sheet" id="waSheet" hidden>
+    <div class="wa-sheet-card">
+      <div class="wa-sheet-head"><strong id="waSheetTitle">Vus par</strong><button type="button" class="wa-sheet-close" id="waSheetClose" aria-label="Fermer">&times;</button></div>
+      <div class="wa-sheet-list" id="waSheetList"></div>
+    </div>
   </div>
+
+  <div class="wa-story-toast" id="waToast" hidden></div>
 </div>
+
+<noscript>
+  <div class="card" style="padding:16px">
+    <p><strong>{{ story.author.profile.name }}</strong> · {{ story.created_at|timesince }}</p>
+    {% if story.media %}<p><a href="{{ story.media.url }}">Ouvrir le média du statut</a></p>{% endif %}
+    <p>{{ story.text }}</p>
+    <p><a href="{% url 'story_list' %}">Retour aux statuts</a></p>
+  </div>
+</noscript>
+
+{{ viewer_data|json_script:"waStoryData" }}
+<script src="{% static 'js/stories.js' %}?v=1"></script>
 {% endblock %}

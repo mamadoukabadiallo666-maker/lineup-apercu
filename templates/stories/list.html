@@ -1,25 +1,86 @@
 {% extends "base.html" %}
 {% block title %}Statuts · LineUp{% endblock %}
 {% block content %}
-<div class="section-head">
-  <h1>Statuts</h1>
-  <a class="btn btn-small" href="{% url 'story_create' %}">Nouveau statut</a>
-</div>
-<div class="story-grid">
-  <a class="story-card add" href="{% url 'story_create' %}">
-    <span class="story-avatar">＋</span>
-    <span>Mon statut</span>
-  </a>
-  {% for card in cards %}
-    <a class="story-card {% if card.all_seen %}seen{% endif %}" href="{% url 'story_detail' card.stories.0.pk %}">
-      <span class="story-avatar">
-        {% if card.author.profile.avatar %}<img src="{{ card.author.profile.avatar.url }}" alt="">{% else %}{{ card.author.profile.initials }}{% endif %}
+<div class="wa-updates">
+  <header class="wa-up-head">
+    <h1>Statuts</h1>
+    <div class="wa-up-actions">
+      <a class="wa-up-icon" href="{% url 'story_create' %}?type=text" title="Statut texte" aria-label="Nouveau statut texte"><svg class="icon"><use href="#i-pencil"></use></svg></a>
+      <a class="wa-up-icon" href="{% url 'story_create' %}?type=media" title="Photo ou vidéo" aria-label="Nouveau statut photo ou vidéo"><svg class="icon"><use href="#i-camera"></use></svg></a>
+    </div>
+  </header>
+
+  {% if my_card %}
+  <a class="wa-up-me" href="{% url 'story_detail' my_card.start_pk %}">
+    <span class="wa-ring">
+      <span class="wa-ring-in">
+        {% if user.profile.avatar %}<img src="{{ user.profile.avatar.url }}" alt="">{% else %}{{ user.profile.initials }}{% endif %}
       </span>
-      <span>{{ card.author.profile.name }}</span>
-      <span class="meta">{{ card.stories|length }} statut{{ card.stories|length|pluralize }}</span>
+    </span>
+    <span class="wa-up-main">
+      <strong>Mon statut</strong>
+      <small>{{ my_card.when }} · {{ my_card.views }} vue{{ my_card.views|pluralize }}</small>
+    </span>
+  </a>
+  {% else %}
+  <a class="wa-up-me" href="{% url 'story_create' %}?type=text">
+    <span class="wa-ring wa-ring-empty">
+      <span class="wa-ring-in">
+        {% if user.profile.avatar %}<img src="{{ user.profile.avatar.url }}" alt="">{% else %}{{ user.profile.initials }}{% endif %}
+      </span>
+      <span class="wa-plus"><svg class="icon"><use href="#i-plus"></use></svg></span>
+    </span>
+    <span class="wa-up-main">
+      <strong>Mon statut</strong>
+      <small>Ajoutez un statut</small>
+    </span>
+  </a>
+  {% endif %}
+
+  {% if recent %}
+  <p class="wa-up-title">Statuts récents</p>
+  <div class="wa-up-list">
+    {% for card in recent %}
+    <a class="wa-up-row" href="{% url 'story_detail' card.start_pk %}">
+      <span class="wa-ring">
+        <span class="wa-ring-in">
+          {% if card.author.profile.avatar %}<img src="{{ card.author.profile.avatar.url }}" alt="">{% else %}{{ card.author.profile.initials }}{% endif %}
+        </span>
+      </span>
+      <span class="wa-up-main">
+        <strong>{{ card.author.profile.name }}</strong>
+        <small>{{ card.when }}</small>
+      </span>
     </a>
-  {% empty %}
-    <div class="card empty"><p>Aucun statut actif. Publiez le premier.</p></div>
-  {% endfor %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if viewed %}
+  <p class="wa-up-title">Statuts vus</p>
+  <div class="wa-up-list">
+    {% for card in viewed %}
+    <a class="wa-up-row seen" href="{% url 'story_detail' card.start_pk %}">
+      <span class="wa-ring">
+        <span class="wa-ring-in">
+          {% if card.author.profile.avatar %}<img src="{{ card.author.profile.avatar.url }}" alt="">{% else %}{{ card.author.profile.initials }}{% endif %}
+        </span>
+      </span>
+      <span class="wa-up-main">
+        <strong>{{ card.author.profile.name }}</strong>
+        <small>{{ card.when }}</small>
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if not recent and not viewed and not my_card %}
+  <div class="wa-up-empty">
+    <svg class="icon"><use href="#i-status"></use></svg>
+    <p>Aucun statut récent</p>
+    <span>Partagez une photo, une vidéo ou un texte. Vos contacts le verront pendant 24 heures.</span>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

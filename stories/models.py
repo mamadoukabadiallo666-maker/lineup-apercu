@@ -6,6 +6,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 KIND_CHOICES = [("text", "Texte"), ("photo", "Photo"), ("video", "Vidéo")]
+FONT_CHOICES = [
+    ("classic", "Classique"),
+    ("serif", "Serif"),
+    ("hand", "Manuscrite"),
+    ("mono", "Machine"),
+]
 
 
 class Story(models.Model):
@@ -15,7 +21,10 @@ class Story(models.Model):
     kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="text")
     text = models.CharField("texte", max_length=300, blank=True)
     media = models.FileField("média", upload_to="stories/", blank=True)
-    background = models.CharField("couleur de fond", max_length=9, default="#4f8cff")
+    background = models.CharField("couleur de fond", max_length=9, default="#1f7a6c")
+    font = models.CharField(
+        "police", max_length=12, choices=FONT_CHOICES, default="classic"
+    )
     audience = models.CharField(
         "audience",
         max_length=10,
@@ -62,3 +71,17 @@ class StoryView(models.Model):
 
     class Meta:
         unique_together = ("story", "viewer")
+
+
+class StoryReaction(models.Model):
+    """Réaction emoji d'un ami à un statut, comme dans WhatsApp."""
+
+    story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="story_reactions"
+    )
+    emoji = models.CharField(max_length=8, default="❤️")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("story", "user")

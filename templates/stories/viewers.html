@@ -1,15 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Spectateurs · LineUp{% endblock %}
+{% block title %}Vus par {{ count }} · LineUp{% endblock %}
 {% block content %}
-<div class="section-head"><h1>Spectateurs</h1></div>
-<div class="list">
-  {% for view in viewers %}
-    <a class="row" href="{% url 'profile' view.viewer.username %}">
-      <span class="avatar">{% if view.viewer.profile.avatar %}<img src="{{ view.viewer.profile.avatar.url }}" alt="">{% else %}{{ view.viewer.profile.initials }}{% endif %}</span>
-      <span class="row-main"><span class="name">{{ view.viewer.profile.name }}</span><span class="meta">il y a {{ view.created_at|timesince }}</span></span>
+<div class="wa-viewers-page">
+  <div class="wa-viewers-head">
+    <a class="wa-story-ico dark" href="{% url 'story_detail' story.pk %}" aria-label="Retour au statut"><svg class="icon"><use href="#i-back"></use></svg></a>
+    <div class="wa-viewers-title">
+      <strong>Vus par {{ count }}</strong>
+      <small>{{ story.get_kind_display }} · il y a {{ story.created_at|timesince }}</small>
+    </div>
+  </div>
+  <div class="wa-up-list">
+    {% for row in rows %}
+    <a class="wa-up-row" href="{% url 'profile' row.viewer.username %}">
+      <span class="avatar">{% if row.viewer.profile.avatar %}<img src="{{ row.viewer.profile.avatar.url }}" alt="">{% else %}{{ row.viewer.profile.initials }}{% endif %}</span>
+      <span class="wa-up-main"><strong>{{ row.viewer.profile.name }}</strong><small>{{ row.when }}</small></span>
+      {% if row.emoji %}<span class="wa-sheet-emoji">{{ row.emoji }}</span>{% endif %}
     </a>
-  {% empty %}
-    <div class="card empty"><p>Personne n'a encore vu ce statut.</p></div>
-  {% endfor %}
+    {% empty %}
+    <div class="wa-sheet-empty">Personne n'a encore vu ce statut.</div>
+    {% endfor %}
+  </div>
 </div>
 {% endblock %}

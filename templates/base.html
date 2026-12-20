@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#0b141a">
   <link rel="icon" type="image/png" sizes="64x64" href="{% static 'img/favicon-64.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=10">
 </head>
 <body>
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -48,6 +48,12 @@
   <symbol id="i-play" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10.5 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M6.8 6.8a7.3 7.3 0 0 0 0 10.4"/><path d="M17.2 6.8a7.3 7.3 0 0 1 0 10.4"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5h3l1.6-2.2h6.8L17 8.5h3a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5z"/><circle cx="12" cy="13.8" r="3.4"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4.2L16.8 4a2.1 2.1 0 0 1 3 3L8 18.8 4 20z"/><path d="M14.5 6.3l3.2 3.2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4.8h6V7"/><path d="M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14"/><path d="M15 5v14"/></symbol>
 </svg>
 <header class="topbar">
   <div class="topbar-inner">
@@ -86,7 +92,7 @@
   {% block content %}{% endblock %}
 </main>
 
-{% if user.is_authenticated and request.resolver_match.url_name != 'conversation' %}
+{% if user.is_authenticated and request.resolver_match.url_name != 'conversation' and request.resolver_match.url_name != 'story_detail' %}
 <nav class="tabbar">
   <a href="{% url 'inbox' %}" class="tab {% if request.resolver_match.url_name == 'inbox' %}active{% endif %}">
     <svg class="icon"><use href="#i-chat"></use></svg><span>Discussions</span>
@@ -99,7 +105,7 @@
     <svg class="icon"><use href="#i-status"></use></svg><span>Statuts</span>
   </a>
   <a href="{% url 'explore' %}" class="tab {% if request.resolver_match.url_name == 'explore' %}active{% endif %}">
-    <svg class="icon"><use href="#i-compass"></use></svg><span>Découvrir</span>
+    <svg class="icon"><use href="#i-compass"></use></svg><span>DÃ©couvrir</span>
   </a>
   <a href="{% url 'profile' user.username %}" class="tab {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
     <svg class="icon"><use href="#i-user"></use></svg><span>Profil</span>
@@ -128,45 +134,45 @@
       <a class="lu-item" href="{% url 'people' %}"><svg class="icon"><use href="#i-users"></use></svg><span>Amis</span></a>
       <a class="lu-item" href="{% url 'friend_requests' %}"><svg class="icon"><use href="#i-plus"></use></svg><span>Demandes d'ami</span></a>
       <a class="lu-item" href="{% url 'inbox' %}"><svg class="icon"><use href="#i-chat"></use></svg><span>Discussions</span>{% if unread_messages %}<span class="lu-count">{{ unread_messages }}</span>{% endif %}</a>
-      <a class="lu-item" href="{% url 'home' %}"><svg class="icon"><use href="#i-home"></use></svg><span>Fil d'actualité</span></a>
+      <a class="lu-item" href="{% url 'home' %}"><svg class="icon"><use href="#i-home"></use></svg><span>Fil d'actualitÃ©</span></a>
       <a class="lu-item" href="{% url 'story_list' %}"><svg class="icon"><use href="#i-status"></use></svg><span>Statuts</span></a>
       <a class="lu-item" href="{% url 'saved_posts' %}"><svg class="icon"><use href="#i-bookmark"></use></svg><span>Enregistrements</span></a>
     </nav>
 
     <nav class="lu-group">
-      <p class="lu-group-title">Communautés</p>
+      <p class="lu-group-title">CommunautÃ©s</p>
       <a class="lu-item" href="{% url 'page_list' %}"><svg class="icon"><use href="#i-flag"></use></svg><span>Pages</span></a>
-      <a class="lu-item" href="{% url 'event_list' %}"><svg class="icon"><use href="#i-calendar"></use></svg><span>Événements</span></a>
+      <a class="lu-item" href="{% url 'event_list' %}"><svg class="icon"><use href="#i-calendar"></use></svg><span>ÃvÃ©nements</span></a>
       <a class="lu-item" href="{% url 'listing_list' %}"><svg class="icon"><use href="#i-tag"></use></svg><span>Marketplace</span></a>
-      <a class="lu-item" href="{% url 'explore' %}"><svg class="icon"><use href="#i-compass"></use></svg><span>Découvrir</span></a>
+      <a class="lu-item" href="{% url 'explore' %}"><svg class="icon"><use href="#i-compass"></use></svg><span>DÃ©couvrir</span></a>
       <a class="lu-item" href="{% url 'search' %}"><svg class="icon"><use href="#i-search"></use></svg><span>Rechercher</span></a>
       <a class="lu-item" href="{% url 'groups_home' %}"><svg class="icon"><use href="#i-users"></use></svg><span>Groupes</span></a>
-      <a class="lu-item" href="{% url 'reels' %}"><svg class="icon"><use href="#i-play"></use></svg><span>Vidéos et Reels</span></a>
+      <a class="lu-item" href="{% url 'reels' %}"><svg class="icon"><use href="#i-play"></use></svg><span>VidÃ©os et Reels</span></a>
       <a class="lu-item" href="{% url 'live_list' %}"><svg class="icon"><use href="#i-live"></use></svg><span>Direct</span></a>
       <a class="lu-item" href="{% url 'memories' %}"><svg class="icon"><use href="#i-clock"></use></svg><span>Souvenirs</span></a>
     </nav>
 
     <nav class="lu-group">
-      <p class="lu-group-title">Créer</p>
+      <p class="lu-group-title">CrÃ©er</p>
       <a class="lu-item" href="{% url 'post_create' %}"><svg class="icon"><use href="#i-image"></use></svg><span>Publication</span></a>
       <a class="lu-item" href="{% url 'story_create' %}"><svg class="icon"><use href="#i-status"></use></svg><span>Statut</span></a>
       <a class="lu-item" href="{% url 'page_create' %}"><svg class="icon"><use href="#i-flag"></use></svg><span>Page</span></a>
-      <a class="lu-item" href="{% url 'event_create' %}"><svg class="icon"><use href="#i-calendar"></use></svg><span>Événement</span></a>
+      <a class="lu-item" href="{% url 'event_create' %}"><svg class="icon"><use href="#i-calendar"></use></svg><span>ÃvÃ©nement</span></a>
       <a class="lu-item" href="{% url 'listing_create' %}"><svg class="icon"><use href="#i-tag"></use></svg><span>Annonce</span></a>
       <a class="lu-item" href="{% url 'create_group' %}"><svg class="icon"><use href="#i-users"></use></svg><span>Groupe de discussion</span></a>
     </nav>
 
     <nav class="lu-group">
-      <p class="lu-group-title">Réglages</p>
+      <p class="lu-group-title">RÃ©glages</p>
       <a class="lu-item" href="{% url 'edit_profile' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>Modifier mon profil</span></a>
       <a class="lu-item" href="{% url 'notifications' %}"><svg class="icon"><use href="#i-bell"></use></svg><span>Notifications</span></a>
-      <a class="lu-item" href="{% url 'settings_hub' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>Paramètres</span></a>
-      <a class="lu-item" href="{% url 'settings_hub' %}#confidentialite"><svg class="icon"><use href="#i-shield"></use></svg><span>Confidentialité</span></a>
+      <a class="lu-item" href="{% url 'settings_hub' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>ParamÃ¨tres</span></a>
+      <a class="lu-item" href="{% url 'settings_hub' %}#confidentialite"><svg class="icon"><use href="#i-shield"></use></svg><span>ConfidentialitÃ©</span></a>
       <a class="lu-item" href="{% url 'settings_hub' %}#aide"><svg class="icon"><use href="#i-help"></use></svg><span>Aide et assistance</span></a>
       {% if user.is_staff %}<a class="lu-item" href="/admin/"><svg class="icon"><use href="#i-shield"></use></svg><span>Administration</span></a>{% endif %}
       <form method="post" action="{% url 'logout' %}" class="lu-logout-form">
         {% csrf_token %}
-        <button class="lu-item lu-danger" type="submit"><svg class="icon"><use href="#i-logout"></use></svg><span>Se déconnecter</span></button>
+        <button class="lu-item lu-danger" type="submit"><svg class="icon"><use href="#i-logout"></use></svg><span>Se dÃ©connecter</span></button>
       </form>
     </nav>
   </div>
@@ -201,7 +207,7 @@
   var soon = drawer.querySelectorAll('[data-soon]');
   for (var i = 0; i < soon.length; i++) {
     soon[i].addEventListener('click', function () {
-      toast.textContent = this.getAttribute('data-soon') + ' : disponible très bientôt.';
+      toast.textContent = this.getAttribute('data-soon') + ' : disponible trÃ¨s bientÃ´t.';
       toast.classList.add('show');
       setTimeout(function () { toast.classList.remove('show'); }, 2200);
     });
@@ -223,11 +229,11 @@
 <div class="lu-lb" id="luLightbox" hidden role="dialog" aria-modal="true" aria-label="Visionneuse de photo">
   <div class="lu-lb-top">
     <span class="lu-lb-title" id="luLbTitle">Photo</span>
-    <a class="lu-lb-icon" id="luLbDownload" href="#" download aria-label="Télécharger"><svg class="icon"><use href="#i-download"></use></svg></a>
-    <button type="button" class="lu-lb-close" id="luLbClose" aria-label="Fermer">✕</button>
+    <a class="lu-lb-icon" id="luLbDownload" href="#" download aria-label="TÃ©lÃ©charger"><svg class="icon"><use href="#i-download"></use></svg></a>
+    <button type="button" class="lu-lb-close" id="luLbClose" aria-label="Fermer">â</button>
   </div>
   <div class="lu-lb-stage" id="luLbStage">
-    <img id="luLbImg" alt="Photo en plein écran">
+    <img id="luLbImg" alt="Photo en plein Ã©cran">
   </div>
 </div>
 <script>
