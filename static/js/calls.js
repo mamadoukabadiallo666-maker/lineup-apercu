@@ -92,7 +92,7 @@
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
   function vibrate() { if (navigator.vibrate) { try { navigator.vibrate([650, 380, 650, 380]); } catch (e) {} } }
-  var ringCtx = null, ringBuffer = null, ringLoading = null, ringSources = [], ringKind = null, ringRun = 0, ringTimer = null, fallbackTimer = null;
+  var ringCtx = null, ringBuffer = null, ringLoading = null, ringSources = [], ringKind = null, ringRun = 0, ringTimer = null, fallbackTimer = null, outToneTimer = null;
   function getRingCtx() {
     var C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
@@ -143,7 +143,40 @@
     fallbackBeep(high);
     fallbackTimer = setInterval(function () { if (ringKind === kindNow) fallbackBeep(high); }, high ? 2200 : 3000);
   }
+  function playOutgoingPulse(startAt, dur, vol) {
+    var ctx = getRingCtx(); if (!ctx) return;
+    try {
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, startAt);
+      g.gain.exponentialRampToValueAtTime(vol, startAt + 0.03);
+      g.gain.setValueAtTime(vol, startAt + Math.max(0.05, dur - 0.10));
+      g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+      g.connect(ctx.destination);
+      [440, 480].forEach(function (f) {
+        var o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+        o.connect(g); o.start(startAt); o.stop(startAt + dur + 0.03); ringSources.push(o);
+      });
+    } catch (e) {}
+  }
+  function startOutgoingTone() {
+    stopRing();
+    ringKind = 'outgoing';
+    var run = ringRun;
+    var cycle = function () {
+      if (run !== ringRun || ringKind !== 'outgoing') return;
+      var ctx = getRingCtx(); if (!ctx) return;
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+      var t = ctx.currentTime + 0.03;
+      playOutgoingPulse(t, 0.46, 0.16);
+      playOutgoingPulse(t + 0.66, 0.46, 0.16);
+    };
+    var ctx = getRingCtx();
+    if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    cycle();
+    outToneTimer = setInterval(cycle, 3400);
+  }
   function startRingLoop(kindNow) {
+    if (kindNow === 'outgoing') { startOutgoingTone(); return; }
     stopRing();
     ringKind = kindNow;
     var run = ringRun;
@@ -175,11 +208,12 @@
     }
   }
   function startRing() { startRingLoop('incoming'); }
-  function startOutgoingRing() { startRingLoop('outgoing'); }
+  function startOutgoingRing() { startOutgoingTone(); }
   function stopRing() {
     ringRun++;
     ringKind = null;
     if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+    if (outToneTimer) { clearInterval(outToneTimer); outToneTimer = null; }
     stopFallback();
     stopRingSources();
     if (navigator.vibrate) { try { navigator.vibrate(0); } catch (e) {} }
