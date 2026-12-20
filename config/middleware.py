@@ -1,12 +1,10 @@
 """Middlewares propres à LineUp."""
+from django.core.cache import cache
+from django.http import HttpResponse
 
 
 class CloudflareRealIPMiddleware:
-    """Restaure l'adresse réelle du visiteur quand le site est derrière Cloudflare.
-
-    Cloudflare renseigne CF-Connecting-IP ; sans cela, Django ne verrait que
-    l'adresse du proxy et la limitation par IP deviendrait inutile.
-    """
+    """Restaure l'adresse réelle du visiteur quand le site est derrière Cloudflare."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -16,3 +14,51 @@ class CloudflareRealIPMiddleware:
         if real_ip:
             request.META["REMOTE_ADDR"] = real_ip.strip()
         return self.get_response(request)
+
+
+class AdminLoginThrottleMiddleware:
+    """Limite les essais de connexion à l'administration Django."""
+
+    MAX_ATTEMPTS = 10
+    LOCK_SECONDS = 900
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path.rstrip("/") == "/admin/login" and request.method == "POST":
+            username = (request.POST.get("username") or "").strip().lower()[:150]
+            ip = request.META.get("REMOTE_ADDR", "")[:64]
+            key = f"lu-admin-fail:{ip}:{username}"
+            if cache.get(key, 0) >= self.MAX_ATTEMPTS:
+                return HttpResponse(
+                    "Trop de tentatives. Réessayez dans 15 minutes.",
+                    status=429,
+                    content_type="text/plain; charset=utf-8",
+                )
+            response = self.get_response(request)
+            if response.status_code == 200:
+                try:
+                    cache.set(key, cache.get(key, 0) + 1, self.LOCK_SECONDS)
+                except Exception:
+                    pass
+            elif response.status_code in (302, 303):
+                cache.delete(key)
+            return response
+        return self.get_response(request)
+
+
+class SecurityHeadersMiddleware:
+    """Ajoute des en-têtes de protection navigateur sans casser les appels."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response.setdefault(
+            "Permissions-Policy",
+            "camera=(self), microphone=(self), geolocation=(), payment=()",
+        )
+        response.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        return response
