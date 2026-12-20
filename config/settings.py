@@ -85,6 +85,12 @@ WSGI_APPLICATION = "config.wsgi.application"
 # ---------------------------------------------------------------------------
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 
+# Base permanente de LineUp : si Render ne fournit pas DATABASE_URL,
+# la base PostgreSQL Neon est utilisee directement.
+NEON_DATABASE_URL = "postgresql://neondb_owner:npg_KiG34NoDSgnQ@ep-flat-poetry-avr4983c.c-11.us-east-1.aws.neon.tech/neondb?sslmode=require"
+if not DATABASE_URL:
+    DATABASE_URL = NEON_DATABASE_URL
+
 
 def _database_from_url(url):
     parsed = urlparse(url)
