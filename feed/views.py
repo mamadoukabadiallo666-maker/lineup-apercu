@@ -53,7 +53,6 @@ def _decorate(posts, user):
             if post.reactions_grouped.get(kind)
         ]
         post.my_reaction_kind = post.my_reaction(user)
-        post.shares_count = post.share_records.count()
         post.top_comments = [c for c in post.comments.all() if c.parent_id is None]
     return posts
 
