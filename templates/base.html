@@ -29,6 +29,7 @@
   <symbol id="i-comment" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H8l-4 3v-4.9A8.5 8.5 0 1 1 21 11.5z"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7.5h16V12"/><path d="M12 16V3"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/></symbol>
   <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3.5h12V21l-6-4.2L6 21z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4-1-6z"/><path d="M12 13v8"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
 
@@ -205,5 +206,147 @@
 })();
 </script>
 {% endif %}
+<style>
+.lu-lb{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.96);display:flex;flex-direction:column;color:#fff}
+.lu-lb[hidden]{display:none}
+.lu-lb-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;font-weight:600;font-size:14px}
+.lu-lb-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lu-lb-close{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:50%;width:38px;height:38px;font-size:22px;line-height:1;flex:0 0 auto}
+.lu-lb-stage{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative;min-height:0}
+.lu-lb-stage img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;will-change:transform}
+.lu-lb-zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
+.lu-lb-zoom button{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:22px;font-weight:600;line-height:1}
+.lu-lb-actions{display:flex;gap:10px;justify-content:center;padding:12px 12px calc(16px + env(safe-area-inset-bottom));flex-wrap:wrap}
+.lu-lb-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#1877f2;color:#fff!important;border:0;border-radius:999px;padding:12px 20px;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+.lu-lb-btn.sec{background:rgba(255,255,255,.18)}
+.lu-lb-btn .icon{width:18px;height:18px}
+</style>
+<div class="lu-lb" id="luLightbox" hidden role="dialog" aria-modal="true" aria-label="Visionneuse de photo">
+  <div class="lu-lb-top">
+    <span class="lu-lb-title" id="luLbTitle">Photo</span>
+    <button type="button" class="lu-lb-close" id="luLbClose" aria-label="Fermer">✕</button>
+  </div>
+  <div class="lu-lb-stage" id="luLbStage">
+    <img id="luLbImg" alt="Photo en plein écran">
+    <div class="lu-lb-zoom">
+      <button type="button" id="luLbMinus" aria-label="Zoom arrière">−</button>
+      <button type="button" id="luLbPlus" aria-label="Zoom avant">＋</button>
+    </div>
+  </div>
+  <div class="lu-lb-actions">
+    <a class="lu-lb-btn" id="luLbDownload" href="#" download><svg class="icon"><use href="#i-download"></use></svg> Télécharger</a>
+    <button type="button" class="lu-lb-btn sec" id="luLbShare"><svg class="icon"><use href="#i-share"></use></svg> Partager</button>
+  </div>
+</div>
+<script>
+(function () {
+  var lb = document.getElementById('luLightbox');
+  if (!lb) return;
+  var img = document.getElementById('luLbImg');
+  var stage = document.getElementById('luLbStage');
+  var titleEl = document.getElementById('luLbTitle');
+  var dl = document.getElementById('luLbDownload');
+  var shareBtn = document.getElementById('luLbShare');
+  var scale = 1, tx = 0, ty = 0, pinchStart = 0, panStart = null;
+  function apply() { img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')'; }
+  function reset() { scale = 1; tx = 0; ty = 0; apply(); }
+  function toast(text) {
+    var t = document.getElementById('luToast');
+    if (t) { t.textContent = text; t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 2400); }
+    else { alert(text); }
+  }
+  function openLb(url, title) {
+    if (!url) return;
+    var clean = url.split('?')[0];
+    var parts = clean.split('/');
+    var filename = decodeURIComponent(parts[parts.length - 1] || 'lineup-photo.jpg');
+    img.src = url;
+    titleEl.textContent = title || 'Photo';
+    dl.href = url;
+    dl.setAttribute('download', filename);
+    reset();
+    lb.hidden = false;
+    document.body.classList.add('lu-locked');
+  }
+  function closeLb() { lb.hidden = true; img.removeAttribute('src'); document.body.classList.remove('lu-locked'); }
+  window.LineupMedia = { open: openLb, close: closeLb };
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-lightbox]') : null;
+    if (!t) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openLb(t.getAttribute('data-lightbox'), t.getAttribute('data-title') || 'Photo');
+  }, true);
+  document.getElementById('luLbClose').addEventListener('click', closeLb);
+  stage.addEventListener('click', function (e) { if (e.target === stage) closeLb(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !lb.hidden) closeLb();
+    if (lb.hidden) return;
+    if (e.key === '+' || e.key === '=') { scale = Math.min(5, scale + 0.4); apply(); }
+    if (e.key === '-') { scale = Math.max(1, scale - 0.4); if (scale === 1) { tx = 0; ty = 0; } apply(); }
+  });
+  document.getElementById('luLbPlus').addEventListener('click', function () { scale = Math.min(5, scale + 0.5); apply(); });
+  document.getElementById('luLbMinus').addEventListener('click', function () { scale = Math.max(1, scale - 0.5); if (scale === 1) { tx = 0; ty = 0; } apply(); });
+  img.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    scale = Math.max(1, Math.min(5, scale + (e.deltaY < 0 ? 0.25 : -0.25)));
+    if (scale === 1) { tx = 0; ty = 0; }
+    apply();
+  }, { passive: false });
+  img.addEventListener('dblclick', function () {
+    if (scale > 1) { reset(); } else { scale = 2; apply(); }
+  });
+  function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
+  img.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 2) { pinchStart = dist(e.touches); panStart = null; }
+    else if (e.touches.length === 1 && scale > 1) { panStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, tx: tx, ty: ty }; }
+  }, { passive: true });
+  img.addEventListener('touchmove', function (e) {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      var d = dist(e.touches);
+      if (pinchStart > 0) { scale = Math.max(1, Math.min(5, scale * (d / pinchStart))); if (scale === 1) { tx = 0; ty = 0; } apply(); }
+      pinchStart = d;
+    } else if (e.touches.length === 1 && scale > 1 && panStart) {
+      e.preventDefault();
+      tx = panStart.tx + (e.touches[0].clientX - panStart.x);
+      ty = panStart.ty + (e.touches[0].clientY - panStart.y);
+      apply();
+    }
+  }, { passive: false });
+  img.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinchStart = 0; if (e.touches.length === 0) panStart = null; }, { passive: true });
+  shareBtn.addEventListener('click', async function () {
+    var url = img.getAttribute('src');
+    if (!url) return;
+    var absolute = new URL(url, location.href).href;
+    var filename = dl.getAttribute('download') || 'lineup-photo.jpg';
+    try {
+      if (navigator.share) {
+        try {
+          if (navigator.canShare && window.File && window.Blob) {
+            var r = await fetch(absolute, { credentials: 'same-origin' });
+            var b = await r.blob();
+            var f = new File([b], filename, { type: b.type || 'image/jpeg' });
+            if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Photo LineUp' }); return; }
+          }
+        } catch (err) {}
+        await navigator.share({ title: 'Photo LineUp', url: absolute });
+        return;
+      }
+      if (navigator.clipboard) { await navigator.clipboard.writeText(absolute); toast('Lien de la photo copié.'); return; }
+      window.open(absolute, '_blank');
+    } catch (err) {}
+  });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('a[download], .attach-download') : null;
+    if (!a || !window.LineupAndroid || !window.LineupAndroid.download) return;
+    var href = a.getAttribute('href');
+    if (!href) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window.LineupAndroid.download(new URL(href, location.href).href, a.getAttribute('download') || '', a.getAttribute('data-mime') || '');
+  }, true);
+})();
+</script>
 </body>
 </html>
