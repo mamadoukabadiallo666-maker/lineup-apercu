@@ -127,7 +127,11 @@
   <button type="button" class="icon-btn clip" id="btn-attach" title="Joindre une photo, une vidéo ou un fichier" aria-label="Joindre un fichier">
     <svg class="icon"><use href="#i-clip"></use></svg>
   </button>
-  <input type="file" name="attachment" id="attachment" accept="image/*,video/*,audio/*" hidden>
+  <input type="file" name="attachment" id="att-photos" accept="image/*" hidden>
+  <input type="file" name="attachment" id="att-videos" accept="video/*" hidden>
+  <input type="file" name="attachment" id="att-camera" accept="image/*" capture="environment" hidden>
+  <input type="file" name="attachment" id="att-doc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.zip,.rar,.7z,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,application/rtf,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,application/zip,application/x-zip-compressed,application/x-rar-compressed,application/vnd.rar,application/x-7z-compressed" hidden>
+  <input type="file" name="attachment" id="att-audio" accept="audio/*" hidden>
   <textarea name="body" id="body" rows="1" placeholder="Message…" maxlength="4000"></textarea>
   <button class="icon-btn clip" type="button" id="mic" title="Enregistrer un message vocal" aria-label="Message vocal">
     <svg class="icon"><use href="#i-mic"></use></svg>
@@ -140,21 +144,25 @@
 <div class="wa-attach-backdrop" id="attach-sheet" hidden>
   <div class="wa-attach-menu" role="dialog" aria-modal="true" aria-label="Joindre un fichier">
     <div class="wa-attach-head">Joindre</div>
-    <button type="button" class="wa-attach-opt" data-accept="image/*,video/*">
+    <button type="button" class="wa-attach-opt" data-target="#att-photos">
       <span class="wa-opt-ico wa-opt-photos"><svg class="icon"><use href="#i-image"></use></svg></span>
-      <span class="wa-opt-txt"><strong>Photos et vidéos</strong><small>Choisir dans la galerie du téléphone</small></span>
+      <span class="wa-opt-txt"><strong>Photos</strong><small>Uniquement les photos de la galerie</small></span>
     </button>
-    <button type="button" class="wa-attach-opt" data-accept="image/*,video/*" data-capture="environment">
+    <button type="button" class="wa-attach-opt" data-target="#att-videos">
+      <span class="wa-opt-ico wa-opt-videos"><svg class="icon"><use href="#i-video"></use></svg></span>
+      <span class="wa-opt-txt"><strong>Vidéos</strong><small>Uniquement les vidéos du téléphone</small></span>
+    </button>
+    <button type="button" class="wa-attach-opt" data-target="#att-camera">
       <span class="wa-opt-ico wa-opt-camera"><svg class="icon"><use href="#i-camera"></use></svg></span>
-      <span class="wa-opt-txt"><strong>Appareil photo</strong><small>Prendre une photo ou une vidéo</small></span>
+      <span class="wa-opt-txt"><strong>Appareil photo</strong><small>Prendre une photo maintenant</small></span>
     </button>
-    <button type="button" class="wa-attach-opt" data-accept="*/*">
+    <button type="button" class="wa-attach-opt" data-target="#att-doc">
       <span class="wa-opt-ico wa-opt-doc"><svg class="icon"><use href="#i-clip"></use></svg></span>
-      <span class="wa-opt-txt"><strong>Document</strong><small>Tout type de fichier</small></span>
+      <span class="wa-opt-txt"><strong>Document</strong><small>PDF, Word, Excel, PowerPoint, texte, archive</small></span>
     </button>
-    <button type="button" class="wa-attach-opt" data-accept="audio/*">
+    <button type="button" class="wa-attach-opt" data-target="#att-audio">
       <span class="wa-opt-ico wa-opt-audio"><svg class="icon"><use href="#i-mic"></use></svg></span>
-      <span class="wa-opt-txt"><strong>Audio</strong><small>Fichier audio du téléphone</small></span>
+      <span class="wa-opt-txt"><strong>Audio</strong><small>Uniquement les fichiers audio</small></span>
     </button>
     <button type="button" class="wa-sheet-cancel">Annuler</button>
   </div>
@@ -165,7 +173,8 @@
   const box = document.getElementById('messages');
   const form = document.getElementById('composer');
   const input = document.getElementById('body');
-  const fileInput = document.getElementById('attachment');
+  const fileInputs = Array.prototype.slice.call(form.querySelectorAll('input[type="file"][name="attachment"]'));
+  const fileInput = fileInputs[0] || null;
   const micBtn = document.getElementById('mic');
   const presenceEl = document.getElementById('chat-presence');
   const basePresence = presenceEl ? presenceEl.textContent : '';
@@ -263,7 +272,7 @@
           appendMessage(payload.message);
           input.value = '';
           input.style.height = 'auto';
-          if (fileInput) fileInput.value = '';
+          fileInputs.forEach(function (i) { i.value = ''; });
           if (window.LineupClearChatPreview) window.LineupClearChatPreview();
         }
       })
@@ -453,13 +462,8 @@
     attachSheet.addEventListener('click', function (e) { if (e.target === attachSheet) closeAttach(); });
     attachSheet.querySelectorAll('.wa-attach-opt').forEach(function (opt) {
       opt.addEventListener('click', function () {
-        if (fileInput) {
-          fileInput.setAttribute('accept', opt.getAttribute('data-accept') || '');
-          if (opt.getAttribute('data-capture')) fileInput.setAttribute('capture', opt.getAttribute('data-capture'));
-          else fileInput.removeAttribute('capture');
-          fileInput.value = '';
-          fileInput.click();
-        }
+        var target = document.querySelector(opt.getAttribute('data-target'));
+        if (target) { target.value = ''; target.click(); }
         closeAttach();
       });
     });

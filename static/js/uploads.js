@@ -71,8 +71,8 @@
   /* ---------- Discussion : aperçu de la pièce jointe avant l'envoi ---------- */
   document.querySelectorAll('form[data-upload="chat"]').forEach(function (form) {
     var box = form.querySelector('.wa-attach-preview');
-    var input = form.querySelector('input[type="file"][name="attachment"]');
-    if (!box || !input) return;
+    var inputs = Array.prototype.slice.call(form.querySelectorAll('input[type="file"][name="attachment"]'));
+    if (!box || !inputs.length) return;
     var url = null;
     function clear() {
       if (url) { try { URL.revokeObjectURL(url); } catch (e) {} url = null; }
@@ -81,37 +81,46 @@
       form.classList.remove('has-attachment');
     }
     window.LineupClearChatPreview = clear;
-    input.addEventListener('change', function () {
-      clear();
-      var f = input.files && input.files[0];
-      if (!f) return;
-      url = URL.createObjectURL(f);
-      var t = (f.type || '').toLowerCase();
-      var card = document.createElement('div');
-      card.className = 'wa-attach-card';
-      if (t.indexOf('image/') === 0) {
-        var img = document.createElement('img'); img.src = url; img.alt = 'Aperçu de la photo'; card.appendChild(img);
-      } else if (t.indexOf('video/') === 0) {
-        var vid = document.createElement('video'); vid.src = url; vid.controls = true; vid.muted = true; vid.playsInline = true; vid.preload = 'metadata'; card.appendChild(vid);
-      } else {
-        var ic = document.createElement('span');
-        ic.className = 'wa-attach-ico';
-        ic.innerHTML = svgIcon(t.indexOf('audio/') === 0 ? 'i-mic' : 'i-clip');
-        var meta = document.createElement('span');
-        meta.className = 'wa-attach-meta';
-        var strong = document.createElement('strong'); strong.textContent = f.name;
-        var sub = document.createElement('span');
-        sub.textContent = (t.indexOf('audio/') === 0 ? 'Audio' : 'Pièce jointe') + ' · ' + humanSize(f.size);
-        meta.appendChild(strong); meta.appendChild(sub);
-        card.appendChild(ic); card.appendChild(meta);
-        if (t.indexOf('audio/') === 0) { var au = document.createElement('audio'); au.src = url; au.controls = true; au.preload = 'metadata'; card.appendChild(au); }
-      }
-      var rm = closeButton('Retirer la pièce jointe');
-      rm.addEventListener('click', function () { input.value = ''; clear(); });
-      card.appendChild(rm);
-      box.appendChild(card);
-      box.classList.remove('hidden');
-      form.classList.add('has-attachment');
+    inputs.forEach(function (input) {
+      input.addEventListener('change', function () {
+        clear();
+        inputs.forEach(function (other) { if (other !== input) other.value = ''; });
+        var f = input.files && input.files[0];
+        if (!f) return;
+        url = URL.createObjectURL(f);
+        var t = (f.type || '').toLowerCase();
+        var card = document.createElement('div');
+        card.className = 'wa-attach-card';
+        var rm = closeButton('Retirer la pièce jointe');
+        rm.addEventListener('click', function () { input.value = ''; clear(); });
+        if (t.indexOf('image/') === 0) {
+          var img = document.createElement('img'); img.src = url; img.alt = 'Aperçu de la photo'; card.appendChild(img);
+          card.appendChild(rm);
+        } else if (t.indexOf('video/') === 0) {
+          var vid = document.createElement('video'); vid.src = url; vid.controls = true; vid.muted = true; vid.playsInline = true; vid.preload = 'metadata'; card.appendChild(vid);
+          card.appendChild(rm);
+        } else if (t.indexOf('audio/') === 0) {
+          var ic = document.createElement('span'); ic.className = 'wa-attach-ico'; ic.innerHTML = svgIcon('i-mic');
+          var meta = document.createElement('span'); meta.className = 'wa-attach-meta';
+          var strong = document.createElement('strong'); strong.textContent = f.name;
+          var sub = document.createElement('span'); sub.textContent = 'Audio · ' + humanSize(f.size);
+          meta.appendChild(strong); meta.appendChild(sub);
+          card.appendChild(ic); card.appendChild(meta);
+          var au = document.createElement('audio'); au.src = url; au.controls = true; au.preload = 'metadata'; card.appendChild(au);
+          card.appendChild(rm);
+        } else {
+          var ic2 = document.createElement('span'); ic2.className = 'wa-attach-ico'; ic2.innerHTML = svgIcon('i-clip');
+          var meta2 = document.createElement('span'); meta2.className = 'wa-attach-meta';
+          var strong2 = document.createElement('strong'); strong2.textContent = f.name;
+          var sub2 = document.createElement('span'); sub2.textContent = 'Document · ' + humanSize(f.size);
+          meta2.appendChild(strong2); meta2.appendChild(sub2);
+          card.appendChild(ic2); card.appendChild(meta2);
+          card.appendChild(rm);
+        }
+        box.appendChild(card);
+        box.classList.remove('hidden');
+        form.classList.add('has-attachment');
+      });
     });
     form.addEventListener('reset', function () { setTimeout(clear, 0); });
   });

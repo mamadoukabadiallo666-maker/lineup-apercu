@@ -1,12 +1,34 @@
 from django.core.exceptions import ValidationError
 
-MAX_SIZES = {"image": 8 * 1024 * 1024, "video": 60 * 1024 * 1024, "audio": 15 * 1024 * 1024}
+MAX_SIZES = {"image": 8 * 1024 * 1024, "video": 60 * 1024 * 1024, "audio": 15 * 1024 * 1024, "document": 20 * 1024 * 1024}
 MIME_TYPES = {
     "image": {"image/jpeg", "image/png", "image/gif", "image/webp"},
     "video": {"video/mp4", "video/webm", "video/quicktime", "video/3gpp"},
     "audio": {"audio/mpeg", "audio/mp4", "audio/ogg", "audio/webm", "audio/wav", "audio/x-wav", "audio/aac", "audio/3gpp"},
+    "document": {
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-powerpoint",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.oasis.opendocument.text",
+        "application/vnd.oasis.opendocument.spreadsheet",
+        "application/vnd.oasis.opendocument.presentation",
+        "text/plain",
+        "text/csv",
+        "application/rtf",
+        "text/rtf",
+        "application/zip",
+        "application/x-zip-compressed",
+        "application/x-rar-compressed",
+        "application/vnd.rar",
+        "application/x-7z-compressed",
+        "application/octet-stream",
+    },
 }
-MIME_LABELS = {"image": "photo", "video": "vidéo", "audio": "note vocale"}
+MIME_LABELS = {"image": "photo", "video": "vidéo", "audio": "note vocale", "document": "document"}
 
 
 def validate_upload(upload, kind):

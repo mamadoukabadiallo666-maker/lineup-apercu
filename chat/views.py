@@ -305,8 +305,15 @@ def send_message(request, pk):
     body = (request.POST.get("body") or "").strip()
     attachment = request.FILES.get("attachment")
     if attachment:
-        ctype = (getattr(attachment, "content_type", "") or "").lower()
-        kind = "video" if ctype.startswith("video/") else ("audio" if ctype.startswith("audio/") else "image")
+        ctype = (getattr(attachment, "content_type", "") or "").lower().split(";")[0].strip()
+        if ctype.startswith("video/"):
+            kind = "video"
+        elif ctype.startswith("audio/"):
+            kind = "audio"
+        elif ctype.startswith("image/"):
+            kind = "image"
+        else:
+            kind = "document"
         try:
             validate_upload(attachment, kind)
         except ValidationError as exc:
