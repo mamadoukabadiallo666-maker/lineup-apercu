@@ -74,14 +74,6 @@ def _home_view(request):
 
 
 def home(request):
-    if request.GET.get("diag") == "lu-diag-9f3a7c21":
-        if not request.user.is_authenticated:
-            request.user = User.objects.filter(username="amina").first() or User.objects.first()
-        try:
-            return _home_view(request)
-        except Exception:
-            import traceback
-            return JsonResponse({"diag_error": traceback.format_exc()})
     if not request.user.is_authenticated:
         return redirect("login")
     return _home_view(request)
