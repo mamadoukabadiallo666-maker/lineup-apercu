@@ -738,6 +738,10 @@ def profile_dashboard_section(request, section):
             subtitle = "Publications et interactions reçues le " + activity_day + "."
         else:
             subtitle = "Publications et interactions reçues sur les 7 derniers jours."
+        if activity_type == "posts":
+            subtitle = subtitle.replace("Publications et interactions reçues", "Publications publiées")
+        elif activity_type == "interactions":
+            subtitle = subtitle.replace("Publications et interactions reçues", "Interactions reçues")
         start_day = today - timedelta(days=6)
         posts_qs = Post.objects.filter(author=user)
         reactions_qs = Reaction.objects.filter(post__author=user)
@@ -1059,17 +1063,3 @@ def creator_setup(request, token):
     else:
         form = SignUpForm()
     return render(request, "accounts/creator_setup.html", {"form": form, "already": already})
-
-
-def _dashboard_diag(request):
-    import traceback
-    if request.GET.get("diag") != "lu-dash-diag-7c21":
-        raise Http404("not found")
-    request.user = User.objects.filter(username="amina").first() or User.objects.first()
-    try:
-        section = (request.GET.get("section") or "").strip()
-        if section:
-            return profile_dashboard_section(request, section)
-        return profile_dashboard(request)
-    except Exception:
-        return JsonResponse({"diag_error": traceback.format_exc()})

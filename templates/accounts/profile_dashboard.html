@@ -150,7 +150,7 @@ a.dash-kpi:hover, a.dash-stat:hover { border-color: var(--accent); }
     </a>
   </div>
 
-  <div class="dash-section"><h2>Audience</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'abonnements' %}">Abonnements et demandes</a></div>
+  <div class="dash-section"><h2>Audience</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'abonnements' %}">Voir les abonnements</a></div>
   <div class="dash-stats">
     <a class="dash-stat" href="{% url 'profile_dashboard_section' 'abonnements' %}"><strong>{{ following_count|intcomma }}</strong><span>Abonnements</span></a>
     <a class="dash-stat" href="{% url 'profile_dashboard_section' 'nouveaux-abonnes' %}"><strong>{{ new_followers_count|intcomma }}</strong><span>Nouveaux abonnés (30 jours)</span></a>
