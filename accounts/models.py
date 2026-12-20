@@ -18,6 +18,7 @@ class Profile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     last_seen = models.DateTimeField("vu pour la dernière fois", null=True, blank=True, editable=False)
     theme = models.CharField("thème", max_length=10, default="dark")
+    language = models.CharField("langue de l'interface", max_length=12, default="fr")
 
     class Meta:
         verbose_name = "profil"

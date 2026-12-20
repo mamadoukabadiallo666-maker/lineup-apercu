@@ -28,6 +28,7 @@ urlpatterns = [
     path("parametres/", views.settings_hub, name="settings_hub"),
     path("parametres/compte/", views.account_settings, name="account_settings"),
     path("parametres/apparence/", views.appearance_settings, name="appearance_settings"),
+    path("parametres/langue/", views.language_settings, name="language_settings"),
     path("en-ligne/", views.presence_ping, name="presence_ping"),
     path("parametres/securite/", views.password_change, name="password_change"),
     path("profil/modifier/", views.edit_profile, name="edit_profile"),

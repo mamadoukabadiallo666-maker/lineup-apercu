@@ -457,11 +457,30 @@ def appearance_settings(request):
     if theme not in ("dark", "light"):
         theme = "dark"
     Profile.objects.filter(user=request.user).update(theme=theme)
+    from .i18n import translate
+
+    lang = getattr(request, "lineup_language", "fr")
     messages.success(
         request,
-        "Thème clair activé." if theme == "light" else "Thème sombre activé.",
+        translate(
+            lang, "Thème clair activé." if theme == "light" else "Thème sombre activé."
+        ),
     )
     return redirect("settings_hub")
+
+
+@login_required
+@require_POST
+def language_settings(request):
+    language = (request.POST.get("language") or "").strip()
+    from .i18n import SUPPORTED_CODES, translate
+
+    if language not in SUPPORTED_CODES:
+        messages.error(request, "Langue non prise en charge.")
+        return redirect("settings_hub")
+    Profile.objects.filter(user=request.user).update(language=language)
+    messages.success(request, translate(language, "Langue enregistrée."))
+    return redirect(reverse("settings_hub") + "#langue")
 
 
 @login_required

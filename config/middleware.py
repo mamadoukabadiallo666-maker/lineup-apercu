@@ -72,6 +72,35 @@ class SecurityHeadersMiddleware:
         return response
 
 
+
+class InterfaceLanguageMiddleware:
+    """Active la langue d'interface enregistrée dans le profil de l'utilisateur."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.utils import translation
+
+        from accounts.i18n import DEFAULT_LANGUAGE, SUPPORTED_CODES
+
+        code = DEFAULT_LANGUAGE
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            try:
+                code = getattr(user.profile, "language", DEFAULT_LANGUAGE) or DEFAULT_LANGUAGE
+            except Exception:
+                code = DEFAULT_LANGUAGE
+        if code not in SUPPORTED_CODES:
+            code = DEFAULT_LANGUAGE
+        request.lineup_language = code
+        try:
+            translation.activate(code)
+        except Exception:
+            translation.activate("fr")
+        return self.get_response(request)
+
+
 class PresenceMiddleware:
     """Met à jour la dernière activité de l'utilisateur connecté (au plus toutes les 25 s)."""
 

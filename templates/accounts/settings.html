@@ -1,8 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Paramètres · LineUp{% endblock %}
+{% load lineup_i18n %}
+{% block title %}{% tr "Paramètres" %} · LineUp{% endblock %}
 {% block content %}
+<style>
+.lang-picker { padding: 14px; }
+.lang-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lang-option { position: relative; display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.lang-option.active { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,168,132,.16); }
+.lang-code { width: 34px; height: 34px; border-radius: 50%; background: var(--panel); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-size: .66rem; font-weight: 800; letter-spacing: .03em; flex: none; }
+.lang-option.active .lang-code { background: var(--accent); color: #fff; }
+.lang-name { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; flex: 1; }
+.lang-name strong { font-size: .86rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lang-name small { font-size: .66rem; color: var(--muted); }
+@media (max-width: 360px) { .lang-options { gap: 6px; } .lang-option { padding: 8px 7px; gap: 7px; } .lang-code { width: 30px; height: 30px; font-size: .6rem; } .lang-name strong { font-size: .8rem; } }
+</style>
 <div class="narrow settings-page">
-  <h1>Paramètres</h1>
+  <h1>{% tr "Paramètres" %}</h1>
 
   <div class="card settings-hero">
     {% if user.profile.avatar %}<img class="avatar settings-avatar" src="{{ user.profile.avatar.url }}" alt="">{% else %}<span class="avatar settings-avatar">{{ user.profile.initials }}</span>{% endif %}
@@ -10,75 +23,89 @@
       <strong>{{ user.profile.name }}</strong>
       <span class="meta">@{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</span>
     </div>
-    <a class="btn btn-small" href="{% url 'edit_profile' %}">Modifier</a>
+    <a class="btn btn-small" href="{% url 'edit_profile' %}">{% tr "Modifier" %}</a>
   </div>
 
-  <h2 class="settings-group-title">Compte</h2>
+  <h2 class="settings-group-title">{% tr "Compte" %}</h2>
   <div class="list settings-list">
     <a class="row settings-row" href="{% url 'profile_dashboard' %}">
       <span class="settings-ico"><svg class="icon"><use href="#i-chart"></use></svg></span>
-      <span class="row-main"><span class="name">Tableau de bord du profil</span><span class="meta">Audience, publications et engagement</span></span>
+      <span class="row-main"><span class="name">{% tr "Tableau de bord du profil" %}</span><span class="meta">{% tr "Audience, publications et engagement" %}</span></span>
       <span class="settings-chev">›</span>
     </a>
     <a class="row settings-row" href="{% url 'account_settings' %}">
       <span class="settings-ico"><svg class="icon"><use href="#i-user"></use></svg></span>
-      <span class="row-main"><span class="name">Informations personnelles</span><span class="meta">Nom, nom d'utilisateur et adresse e-mail</span></span>
+      <span class="row-main"><span class="name">{% tr "Informations personnelles" %}</span><span class="meta">{% tr "Nom, nom d'utilisateur et adresse e-mail" %}</span></span>
       <span class="settings-chev">›</span>
     </a>
     <a class="row settings-row" href="{% url 'edit_profile' %}">
       <span class="settings-ico"><svg class="icon"><use href="#i-image"></use></svg></span>
-      <span class="row-main"><span class="name">Profil public</span><span class="meta">Photo, bio, ville et site web</span></span>
+      <span class="row-main"><span class="name">{% tr "Profil public" %}</span><span class="meta">{% tr "Photo, bio, ville et site web" %}</span></span>
       <span class="settings-chev">›</span>
     </a>
     <a class="row settings-row" href="{% url 'password_change' %}">
       <span class="settings-ico"><svg class="icon"><use href="#i-shield"></use></svg></span>
-      <span class="row-main"><span class="name">Mot de passe et sécurité</span><span class="meta">Modifier votre mot de passe</span></span>
+      <span class="row-main"><span class="name">{% tr "Mot de passe et sécurité" %}</span><span class="meta">{% tr "Modifier votre mot de passe" %}</span></span>
       <span class="settings-chev">›</span>
     </a>
   </div>
 
-  <h2 class="settings-group-title" id="apparence">Apparence</h2>
+  <h2 class="settings-group-title" id="apparence">{% tr "Apparence" %}</h2>
   <div class="card theme-picker">
-    <p class="meta theme-intro">Choisissez le thème de LineUp. Le changement s'applique tout de suite à toute l'application.</p>
+    <p class="meta theme-intro">{% tr "Choisissez le thème de LineUp. Le changement s'applique tout de suite à toute l'application." %}</p>
     <form method="post" action="{% url 'appearance_settings' %}" class="theme-options">
       {% csrf_token %}
       <button type="submit" name="theme" value="dark" class="theme-option {% if user.profile.theme != 'light' %}active{% endif %}" aria-pressed="{% if user.profile.theme != 'light' %}true{% else %}false{% endif %}">
         <span class="theme-swatch theme-swatch-dark" aria-hidden="true"><i class="ts-bar"></i><i class="ts-in"></i><i class="ts-out"></i></span>
-        <strong>Sombre</strong>
-        <small>Noir et vert, comme WhatsApp</small>
-        {% if user.profile.theme != 'light' %}<span class="theme-check">Choisi</span>{% endif %}
+        <strong>{% tr "Sombre" %}</strong>
+        <small>{% tr "Noir et vert, comme WhatsApp" %}</small>
+        {% if user.profile.theme != 'light' %}<span class="theme-check">{% tr "Choisi" %}</span>{% endif %}
       </button>
       <button type="submit" name="theme" value="light" class="theme-option {% if user.profile.theme == 'light' %}active{% endif %}" aria-pressed="{% if user.profile.theme == 'light' %}true{% else %}false{% endif %}">
         <span class="theme-swatch theme-swatch-light" aria-hidden="true"><i class="ts-bar"></i><i class="ts-in"></i><i class="ts-out"></i></span>
-        <strong>Clair</strong>
-        <small>Fond clair, texte noir</small>
-        {% if user.profile.theme == 'light' %}<span class="theme-check">Choisi</span>{% endif %}
+        <strong>{% tr "Clair" %}</strong>
+        <small>{% tr "Fond clair, texte noir" %}</small>
+        {% if user.profile.theme == 'light' %}<span class="theme-check">{% tr "Choisi" %}</span>{% endif %}
       </button>
     </form>
   </div>
 
-  <h2 class="settings-group-title" id="confidentialite">Confidentialité</h2>
-  <div class="card settings-info">
-    <p><strong>Messages et appels :</strong> réservés à vos amis acceptés.</p>
-    <p><strong>Publications :</strong> vous choisissez l'audience à chaque publication (Public, Amis ou Privé).</p>
-    <p><strong>E-mail :</strong> jamais affiché sur votre profil public.</p>
-    <p><strong>Utilisateurs bloqués :</strong> une personne bloquée ne peut plus vous écrire, vous appeler ni voir vos publications.</p>
-    <div class="settings-info-actions"><a class="btn btn-small btn-ghost" href="{% url 'friend_requests' %}">Gérer mes amis</a> <a class="btn btn-small btn-ghost" href="{% url 'blocked_users' %}">Utilisateurs bloqués</a></div>
+  <h2 class="settings-group-title" id="langue">{% tr "Langue" %}</h2>
+  <div class="card lang-picker">
+    <p class="meta theme-intro">{% tr "Choisissez la langue de l'interface LineUp. Le changement s'applique immédiatement." %}</p>
+    <form method="post" action="{% url 'language_settings' %}" class="lang-options">
+      {% csrf_token %}
+      {% for lang in ui_languages %}
+      <button type="submit" name="language" value="{{ lang.code }}" class="lang-option {% if user.profile.language == lang.code %}active{% endif %}" aria-pressed="{% if user.profile.language == lang.code %}true{% else %}false{% endif %}" lang="{{ lang.code }}" dir="{% if lang.rtl %}rtl{% else %}ltr{% endif %}">
+        <span class="lang-code">{{ lang.short }}</span>
+        <span class="lang-name"><strong>{{ lang.native }}</strong><small>{% if lang.rtl %}RTL{% else %}LTR{% endif %} · {{ lang.code }}</small></span>
+      </button>
+      {% endfor %}
+    </form>
   </div>
 
-  <h2 class="settings-group-title" id="aide">Aide et assistance</h2>
+  <h2 class="settings-group-title" id="confidentialite">{% tr "Confidentialité" %}</h2>
   <div class="card settings-info">
-    <p>LineUp regroupe vos discussions, vos statuts et votre fil d'actualité dans un seul espace.</p>
-    <p>Pour toute question sur votre compte, commencez par vérifier vos informations personnelles et votre adresse e-mail ci-dessus.</p>
+    <p><strong>{% tr "Messages et appels :" %}</strong> {% tr "réservés à vos amis acceptés." %}</p>
+    <p><strong>{% tr "Publications :" %}</strong> {% tr "vous choisissez l'audience à chaque publication (Public, Amis ou Privé)." %}</p>
+    <p><strong>{% tr "E-mail :" %}</strong> {% tr "jamais affiché sur votre profil public." %}</p>
+    <p><strong>{% tr "Utilisateurs bloqués :" %}</strong> {% tr "une personne bloquée ne peut plus vous écrire, vous appeler ni voir vos publications." %}</p>
+    <div class="settings-info-actions"><a class="btn btn-small btn-ghost" href="{% url 'friend_requests' %}">{% tr "Gérer mes amis" %}</a> <a class="btn btn-small btn-ghost" href="{% url 'blocked_users' %}">{% tr "Utilisateurs bloqués" %}</a></div>
   </div>
 
-  <h2 class="settings-group-title">Session</h2>
+  <h2 class="settings-group-title" id="aide">{% tr "Aide et assistance" %}</h2>
+  <div class="card settings-info">
+    <p>{% tr "LineUp regroupe vos discussions, vos statuts et votre fil d'actualité dans un seul espace." %}</p>
+    <p>{% tr "Pour toute question sur votre compte, commencez par vérifier vos informations personnelles et votre adresse e-mail ci-dessus." %}</p>
+  </div>
+
+  <h2 class="settings-group-title">{% tr "Session" %}</h2>
   <div class="list settings-list">
     <form method="post" action="{% url 'logout' %}" class="settings-logout-form">
       {% csrf_token %}
       <button class="row settings-row settings-logout" type="submit">
         <span class="settings-ico danger"><svg class="icon"><use href="#i-logout"></use></svg></span>
-        <span class="row-main"><span class="name">Se déconnecter</span><span class="meta">Fermer votre session sur cet appareil</span></span>
+        <span class="row-main"><span class="name">{% tr "Se déconnecter" %}</span><span class="meta">{% tr "Fermer votre session sur cet appareil" %}</span></span>
       </button>
     </form>
   </div>

@@ -1,6 +1,6 @@
-{% load static humanize %}
+{% load static humanize lineup_i18n %}
 <!doctype html>
-<html lang="fr" data-theme="{% if user.is_authenticated and user.profile.theme == 'light' %}light{% else %}dark{% endif %}">
+<html lang="{{ ui_language }}" dir="{{ ui_language_dir }}" data-theme="{% if user.is_authenticated and user.profile.theme == 'light' %}light{% else %}dark{% endif %}">
 <head>
   <meta charset="utf-8">
   <!-- lineup build 2026-12-16c -->
@@ -108,20 +108,20 @@
 {% if user.is_authenticated and request.resolver_match.url_name != 'conversation' and request.resolver_match.url_name != 'story_detail' %}
 <nav class="tabbar">
   <a href="{% url 'inbox' %}" class="tab {% if request.resolver_match.url_name == 'inbox' %}active{% endif %}">
-    <svg class="icon"><use href="#i-chat"></use></svg><span>Discussions</span>
+    <svg class="icon"><use href="#i-chat"></use></svg><span>{% tr "Discussions" %}</span>
     {% if unread_messages %}<span class="badge">{{ unread_messages }}</span>{% endif %}
   </a>
   <a href="{% url 'home' %}" class="tab {% if request.resolver_match.url_name == 'home' %}active{% endif %}">
-    <svg class="icon"><use href="#i-home"></use></svg><span>Fil</span>
+    <svg class="icon"><use href="#i-home"></use></svg><span>{% tr "Fil" %}</span>
   </a>
   <a href="{% url 'story_list' %}" class="tab {% if request.resolver_match.url_name == 'story_list' %}active{% endif %}">
-    <svg class="icon"><use href="#i-status"></use></svg><span>Statuts</span>
+    <svg class="icon"><use href="#i-status"></use></svg><span>{% tr "Statuts" %}</span>
   </a>
   <a href="{% url 'explore' %}" class="tab {% if request.resolver_match.url_name == 'explore' %}active{% endif %}">
-    <svg class="icon"><use href="#i-compass"></use></svg><span>Découvrir</span>
+    <svg class="icon"><use href="#i-compass"></use></svg><span>{% tr "Découvrir" %}</span>
   </a>
   <a href="{% url 'profile' user.username %}" class="tab {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
-    <svg class="icon"><use href="#i-user"></use></svg><span>Profil</span>
+    <svg class="icon"><use href="#i-user"></use></svg><span>{% tr "Profil" %}</span>
   </a>
 </nav>
 {% endif %}
@@ -134,7 +134,7 @@
       {% if user.profile.avatar %}<img class="avatar lu-drawer-avatar" src="{{ user.profile.avatar.url }}" alt="">{% else %}<span class="avatar lu-drawer-avatar">{{ user.profile.initials }}</span>{% endif %}
       <span class="lu-drawer-id">
         <strong>{{ user.get_full_name|default:user.username }}</strong>
-        <small>Voir mon profil</small>
+        <small>{% tr "Voir mon profil" %}</small>
       </span>
     </a>
     <button class="lu-drawer-close" id="luClose" type="button" aria-label="Fermer le menu">&times;</button>
@@ -142,51 +142,51 @@
 
   <div class="lu-drawer-scroll">
     <nav class="lu-group">
-      <p class="lu-group-title">Mon espace</p>
-      <a class="lu-item" href="{% url 'profile' user.username %}"><svg class="icon"><use href="#i-user"></use></svg><span>Mon profil</span></a>
-      <a class="lu-item" href="{% url 'people' %}"><svg class="icon"><use href="#i-users"></use></svg><span>Amis</span></a>
-      <a class="lu-item" href="{% url 'friend_requests' %}"><svg class="icon"><use href="#i-plus"></use></svg><span>Demandes d'ami</span></a>
-      <a class="lu-item" href="{% url 'inbox' %}"><svg class="icon"><use href="#i-chat"></use></svg><span>Discussions</span>{% if unread_messages %}<span class="lu-count">{{ unread_messages }}</span>{% endif %}</a>
-      <a class="lu-item" href="{% url 'home' %}"><svg class="icon"><use href="#i-home"></use></svg><span>Fil d'actualité</span></a>
-      <a class="lu-item" href="{% url 'story_list' %}"><svg class="icon"><use href="#i-status"></use></svg><span>Statuts</span></a>
-      <a class="lu-item" href="{% url 'saved_posts' %}"><svg class="icon"><use href="#i-bookmark"></use></svg><span>Enregistrements</span></a>
+      <p class="lu-group-title">{% tr "Mon espace" %}</p>
+      <a class="lu-item" href="{% url 'profile' user.username %}"><svg class="icon"><use href="#i-user"></use></svg><span>{% tr "Mon profil" %}</span></a>
+      <a class="lu-item" href="{% url 'people' %}"><svg class="icon"><use href="#i-users"></use></svg><span>{% tr "Amis" %}</span></a>
+      <a class="lu-item" href="{% url 'friend_requests' %}"><svg class="icon"><use href="#i-plus"></use></svg><span>{% tr "Demandes d'ami" %}</span></a>
+      <a class="lu-item" href="{% url 'inbox' %}"><svg class="icon"><use href="#i-chat"></use></svg><span>{% tr "Discussions" %}</span>{% if unread_messages %}<span class="lu-count">{{ unread_messages }}</span>{% endif %}</a>
+      <a class="lu-item" href="{% url 'home' %}"><svg class="icon"><use href="#i-home"></use></svg><span>{% tr "Fil d'actualité" %}</span></a>
+      <a class="lu-item" href="{% url 'story_list' %}"><svg class="icon"><use href="#i-status"></use></svg><span>{% tr "Statuts" %}</span></a>
+      <a class="lu-item" href="{% url 'saved_posts' %}"><svg class="icon"><use href="#i-bookmark"></use></svg><span>{% tr "Enregistrements" %}</span></a>
     </nav>
 
     <nav class="lu-group">
-      <p class="lu-group-title">Communautés</p>
-      <a class="lu-item" href="{% url 'page_list' %}"><svg class="icon"><use href="#i-flag"></use></svg><span>Pages</span></a>
-      <a class="lu-item" href="{% url 'event_list' %}"><svg class="icon"><use href="#i-calendar"></use></svg><span>Événements</span></a>
-      <a class="lu-item" href="{% url 'listing_list' %}"><svg class="icon"><use href="#i-tag"></use></svg><span>Marketplace</span></a>
-      <a class="lu-item" href="{% url 'explore' %}"><svg class="icon"><use href="#i-compass"></use></svg><span>Découvrir</span></a>
-      <a class="lu-item" href="{% url 'search' %}"><svg class="icon"><use href="#i-search"></use></svg><span>Rechercher</span></a>
-      <a class="lu-item" href="{% url 'groups_home' %}"><svg class="icon"><use href="#i-users"></use></svg><span>Groupes</span></a>
-      <a class="lu-item" href="{% url 'reels' %}"><svg class="icon"><use href="#i-play"></use></svg><span>Vidéos et Reels</span></a>
-      <a class="lu-item" href="{% url 'live_list' %}"><svg class="icon"><use href="#i-live"></use></svg><span>Direct</span></a>
-      <a class="lu-item" href="{% url 'memories' %}"><svg class="icon"><use href="#i-clock"></use></svg><span>Souvenirs</span></a>
+      <p class="lu-group-title">{% tr "Communautés" %}</p>
+      <a class="lu-item" href="{% url 'page_list' %}"><svg class="icon"><use href="#i-flag"></use></svg><span>{% tr "Pages" %}</span></a>
+      <a class="lu-item" href="{% url 'event_list' %}"><svg class="icon"><use href="#i-calendar"></use></svg><span>{% tr "Événements" %}</span></a>
+      <a class="lu-item" href="{% url 'listing_list' %}"><svg class="icon"><use href="#i-tag"></use></svg><span>{% tr "Marketplace" %}</span></a>
+      <a class="lu-item" href="{% url 'explore' %}"><svg class="icon"><use href="#i-compass"></use></svg><span>{% tr "Découvrir" %}</span></a>
+      <a class="lu-item" href="{% url 'search' %}"><svg class="icon"><use href="#i-search"></use></svg><span>{% tr "Rechercher" %}</span></a>
+      <a class="lu-item" href="{% url 'groups_home' %}"><svg class="icon"><use href="#i-users"></use></svg><span>{% tr "Groupes" %}</span></a>
+      <a class="lu-item" href="{% url 'reels' %}"><svg class="icon"><use href="#i-play"></use></svg><span>{% tr "Vidéos et Reels" %}</span></a>
+      <a class="lu-item" href="{% url 'live_list' %}"><svg class="icon"><use href="#i-live"></use></svg><span>{% tr "Direct" %}</span></a>
+      <a class="lu-item" href="{% url 'memories' %}"><svg class="icon"><use href="#i-clock"></use></svg><span>{% tr "Souvenirs" %}</span></a>
     </nav>
 
     <nav class="lu-group">
-      <p class="lu-group-title">Créer</p>
-      <a class="lu-item" href="{% url 'post_create' %}"><svg class="icon"><use href="#i-image"></use></svg><span>Publication</span></a>
-      <a class="lu-item" href="{% url 'story_create' %}"><svg class="icon"><use href="#i-status"></use></svg><span>Statut</span></a>
-      <a class="lu-item" href="{% url 'page_create' %}"><svg class="icon"><use href="#i-flag"></use></svg><span>Page</span></a>
-      <a class="lu-item" href="{% url 'event_create' %}"><svg class="icon"><use href="#i-calendar"></use></svg><span>Événement</span></a>
-      <a class="lu-item" href="{% url 'listing_create' %}"><svg class="icon"><use href="#i-tag"></use></svg><span>Annonce</span></a>
-      <a class="lu-item" href="{% url 'create_group' %}"><svg class="icon"><use href="#i-users"></use></svg><span>Groupe de discussion</span></a>
+      <p class="lu-group-title">{% tr "Créer" %}</p>
+      <a class="lu-item" href="{% url 'post_create' %}"><svg class="icon"><use href="#i-image"></use></svg><span>{% tr "Publication" %}</span></a>
+      <a class="lu-item" href="{% url 'story_create' %}"><svg class="icon"><use href="#i-status"></use></svg><span>{% tr "Statut" %}</span></a>
+      <a class="lu-item" href="{% url 'page_create' %}"><svg class="icon"><use href="#i-flag"></use></svg><span>{% tr "Page" %}</span></a>
+      <a class="lu-item" href="{% url 'event_create' %}"><svg class="icon"><use href="#i-calendar"></use></svg><span>{% tr "Événement" %}</span></a>
+      <a class="lu-item" href="{% url 'listing_create' %}"><svg class="icon"><use href="#i-tag"></use></svg><span>{% tr "Annonce" %}</span></a>
+      <a class="lu-item" href="{% url 'create_group' %}"><svg class="icon"><use href="#i-users"></use></svg><span>{% tr "Groupe de discussion" %}</span></a>
     </nav>
 
     <nav class="lu-group">
-      <p class="lu-group-title">Réglages</p>
-      <a class="lu-item" href="{% url 'edit_profile' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>Modifier mon profil</span></a>
-      <a class="lu-item" href="{% url 'notifications' %}"><svg class="icon"><use href="#i-bell"></use></svg><span>Notifications</span></a>
-      <a class="lu-item" href="{% url 'profile_dashboard' %}"><svg class="icon"><use href="#i-chart"></use></svg><span>Tableau de bord</span></a>
-      <a class="lu-item" href="{% url 'settings_hub' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>Paramètres</span></a>
-      <a class="lu-item" href="{% url 'settings_hub' %}#confidentialite"><svg class="icon"><use href="#i-shield"></use></svg><span>Confidentialité</span></a>
-      <a class="lu-item" href="{% url 'settings_hub' %}#aide"><svg class="icon"><use href="#i-help"></use></svg><span>Aide et assistance</span></a>
-      {% if user.is_staff %}<a class="lu-item" href="/admin/"><svg class="icon"><use href="#i-shield"></use></svg><span>Administration</span></a>{% endif %}
+      <p class="lu-group-title">{% tr "Réglages" %}</p>
+      <a class="lu-item" href="{% url 'edit_profile' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>{% tr "Modifier mon profil" %}</span></a>
+      <a class="lu-item" href="{% url 'notifications' %}"><svg class="icon"><use href="#i-bell"></use></svg><span>{% tr "Notifications" %}</span></a>
+      <a class="lu-item" href="{% url 'profile_dashboard' %}"><svg class="icon"><use href="#i-chart"></use></svg><span>{% tr "Tableau de bord" %}</span></a>
+      <a class="lu-item" href="{% url 'settings_hub' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>{% tr "Paramètres" %}</span></a>
+      <a class="lu-item" href="{% url 'settings_hub' %}#confidentialite"><svg class="icon"><use href="#i-shield"></use></svg><span>{% tr "Confidentialité" %}</span></a>
+      <a class="lu-item" href="{% url 'settings_hub' %}#aide"><svg class="icon"><use href="#i-help"></use></svg><span>{% tr "Aide et assistance" %}</span></a>
+      {% if user.is_staff %}<a class="lu-item" href="/admin/"><svg class="icon"><use href="#i-shield"></use></svg><span>{% tr "Administration" %}</span></a>{% endif %}
       <form method="post" action="{% url 'logout' %}" class="lu-logout-form">
         {% csrf_token %}
-        <button class="lu-item lu-danger" type="submit"><svg class="icon"><use href="#i-logout"></use></svg><span>Se déconnecter</span></button>
+        <button class="lu-item lu-danger" type="submit"><svg class="icon"><use href="#i-logout"></use></svg><span>{% tr "Se déconnecter" %}</span></button>
       </form>
     </nav>
   </div>
