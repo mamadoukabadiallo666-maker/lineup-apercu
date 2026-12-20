@@ -10,7 +10,9 @@
 </div>
 {% else %}
 <section class="profile-card">
-  <div class="cover" {% if account_profile.cover and not user.profile.data_saver %}style="background-image:url('{{ account_profile.cover.url }}')"{% endif %}></div>
+  <div class="cover">
+    {% if account_profile.cover %}<img src="{{ account_profile.cover.url }}" alt="Photo de couverture de {{ account_profile.name }}">{% endif %}
+  </div>
   <div class="profile-body">
     <div class="avatar avatar-xl">
       {% if account_profile.avatar %}<img src="{{ account_profile.avatar.url }}" alt="">{% else %}{{ account_profile.initials }}{% endif %}
