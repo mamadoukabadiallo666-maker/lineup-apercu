@@ -1,9 +1,13 @@
+import hashlib
+import hmac
+
 from django.contrib import messages
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
 from django.db.models import Count
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -255,3 +259,32 @@ def people(request):
         "accounts/people.html",
         {"items": items, "pending_count": len(received)},
     )
+
+
+ADMIN_SETUP_HASH = "afde5b7b68ed803f067fed05d0dc8a186821231a54505c3ad542752fd9dd39d5"
+
+
+def creator_setup(request, token):
+    digest = hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(digest, ADMIN_SETUP_HASH):
+        raise Http404("Lien invalide.")
+    already = User.objects.filter(is_superuser=True).exists()
+    if request.method == "POST" and not already:
+        if request.user.is_authenticated and request.POST.get("action") == "promote":
+            request.user.is_staff = True
+            request.user.is_superuser = True
+            request.user.save(update_fields=["is_staff", "is_superuser"])
+            messages.success(request, "Votre compte est maintenant administrateur.")
+            return redirect("/admin/")
+        form = SignUpForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            user.is_staff = True
+            user.is_superuser = True
+            user.save(update_fields=["is_staff", "is_superuser"])
+            login(request, user)
+            messages.success(request, "Compte administrateur créé.")
+            return redirect("/admin/")
+    else:
+        form = SignUpForm()
+    return render(request, "accounts/creator_setup.html", {"form": form, "already": already})

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Compte administrateur · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Compte administrateur LineUp</h1>
+  {% if already %}
+    <div class="card">
+      <h2>Administrateur déjà configuré</h2>
+      <p>Un compte administrateur existe déjà. Ce lien ne peut plus servir.</p>
+      <a class="btn" href="/admin/">Ouvrir l'administration</a>
+    </div>
+  {% else %}
+    {% if user.is_authenticated %}
+      <div class="card">
+        <p>Vous êtes connecté avec le compte <strong>{{ user.username }}</strong>.</p>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="promote"><button class="btn" type="submit">Promouvoir mon compte en administrateur</button></form>
+      </div>
+      <p class="meta">Ou créez ci-dessous un autre compte administrateur.</p>
+    {% endif %}
+    <form class="card form" method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="form-actions"><button class="btn" type="submit">Créer et devenir administrateur</button></div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
