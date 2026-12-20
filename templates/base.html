@@ -7,7 +7,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}LineUp{% endblock %}</title>
   <meta name="theme-color" content="#0b141a">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=8">
+  <link rel="icon" type="image/png" sizes="64x64" href="{% static 'img/favicon-64.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=9">
 </head>
 <body>
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -49,9 +51,9 @@
 <header class="topbar">
   <div class="topbar-inner">
     {% if user.is_authenticated %}
-      <a class="brand" href="{% url 'inbox' %}">LineUp</a>
+      <a class="brand" href="{% url 'inbox' %}" aria-label="LineUp"><img src="{% static 'img/logo-lineup.png' %}" alt="LineUp"></a>
     {% else %}
-      <a class="brand" href="{% url 'login' %}">LineUp</a>
+      <a class="brand" href="{% url 'login' %}" aria-label="LineUp"><img src="{% static 'img/logo-lineup.png' %}" alt="LineUp"></a>
     {% endif %}
     <div class="top-actions">
       <a class="icon-btn" href="{% url 'search' %}" title="Rechercher" aria-label="Rechercher">
