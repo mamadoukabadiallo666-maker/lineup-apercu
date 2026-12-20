@@ -1347,3 +1347,13 @@ html[data-theme="light"] .msg .wa-voice-time { color: #667781; }
   .wa-voice-time { min-width: 38px; font-size: .62rem; }
   .wa-voice-wave { gap: 1.5px; }
 }
+
+
+/* ===== Publication : enregistreur vocal LineUp ===== */
+.post-voice-bar { display: flex; align-items: center; gap: 8px; width: 100%; margin: 8px 0 2px; padding: 6px 8px 6px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; color: var(--text); box-sizing: border-box; }
+.post-voice-bar[hidden] { display: none !important; }
+.post-voice-bar .voice-hint { white-space: normal; line-height: 1.25; }
+button.file-btn.post-voice-btn { border: 0; background: transparent; padding: 2px; font: inherit; font-size: 1.1rem; }
+.fb-post-tool.post-voice-btn { border: 0; font-family: inherit; color: var(--text); }
+.post-voice-btn.recording { color: #ff5c5c !important; background: rgba(255,92,92,.12) !important; }
+html[data-theme="light"] .post-voice-bar { background: #f0f2f5; }

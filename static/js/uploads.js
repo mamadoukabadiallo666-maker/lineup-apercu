@@ -68,6 +68,98 @@
     form.addEventListener('reset', function () { setTimeout(refresh, 0); });
   });
 
+  /* ---------- Publication : enregistrement d'une vraie note vocale ---------- */
+  document.querySelectorAll('form[data-upload="post"]').forEach(function (form) {
+    var micBtn = form.querySelector('.post-voice-btn');
+    var audioInput = form.querySelector('input[type="file"][name="audio"]');
+    if (!micBtn || !audioInput) return;
+    var previewBox = form.querySelector('.up-preview');
+    var bar = document.createElement('div');
+    bar.className = 'post-voice-bar';
+    bar.hidden = true;
+    bar.innerHTML = '<span class="voice-dot"></span><span class="voice-time">0:00</span><span class="voice-hint">Enregistrement… Appuyez sur le micro pour arrêter</span><button type="button" class="voice-ctl post-voice-cancel" title="Effacer l\'enregistrement" aria-label="Effacer l\'enregistrement"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg></button>';
+    if (previewBox && previewBox.parentNode === form) form.insertBefore(bar, previewBox); else form.appendChild(bar);
+    var barTime = bar.querySelector('.voice-time');
+    var barHint = bar.querySelector('.voice-hint');
+    var cancelBtn = bar.querySelector('.post-voice-cancel');
+    var labelSpan = micBtn.querySelector('span');
+    var baseLabel = labelSpan ? labelSpan.textContent : '';
+    var recorder = null, streamRef = null, chunks = [], recording = false, discardOnStop = false, pendingSubmit = false;
+    var timer = null, seconds = 0, recordingStart = 0, currentMime = 'audio/webm';
+    function fmt(n) { var m = Math.floor(n / 60), s = n % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+    function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+    function tick() { if (!recording) return; seconds = Math.floor((Date.now() - recordingStart) / 1000); barTime.textContent = fmt(seconds); if (seconds >= 120) stopRecording(false); }
+    function startTimer() { stopTimer(); recordingStart = Date.now() - seconds * 1000; timer = setInterval(tick, 250); tick(); }
+    function resetUI() {
+      recording = false; stopTimer(); bar.hidden = true; bar.classList.remove('paused');
+      form.classList.remove('post-voice-recording'); micBtn.classList.remove('recording');
+      micBtn.setAttribute('aria-pressed', 'false'); micBtn.title = 'Enregistrer une note vocale'; micBtn.setAttribute('aria-label', 'Enregistrer une note vocale');
+      if (labelSpan) labelSpan.textContent = baseLabel;
+    }
+    function stopRecording(discard) {
+      discardOnStop = !!discard;
+      if (!discard) pendingSubmit = pendingSubmit || false;
+      if (!recorder || recorder.state === 'inactive') { resetUI(); return; }
+      try { recorder.stop(); } catch (e) { resetUI(); }
+    }
+    micBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      if (recording) { stopRecording(false); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+        try { audioInput.click(); } catch (e) {}
+        return;
+      }
+      if (audioInput.value) { try { audioInput.value = ''; audioInput.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {} }
+      micBtn.disabled = true;
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        micBtn.disabled = false;
+        streamRef = stream;
+        var mime = '';
+        if (MediaRecorder.isTypeSupported) {
+          if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mime = 'audio/webm;codecs=opus';
+          else if (MediaRecorder.isTypeSupported('audio/webm')) mime = 'audio/webm';
+          else if (MediaRecorder.isTypeSupported('audio/mp4')) mime = 'audio/mp4';
+          else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) mime = 'audio/ogg;codecs=opus';
+        }
+        try { recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+        catch (e) { recorder = new MediaRecorder(stream); mime = recorder.mimeType || 'audio/webm'; }
+        currentMime = recorder.mimeType || mime || 'audio/webm';
+        chunks = []; seconds = 0; discardOnStop = false; pendingSubmit = false; recording = true;
+        recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        recorder.onstop = function () {
+          stopTimer();
+          if (streamRef) { streamRef.getTracks().forEach(function (t) { t.stop(); }); streamRef = null; }
+          var wasDiscard = discardOnStop, shouldSubmit = pendingSubmit, collected = chunks.slice();
+          resetUI(); recorder = null; chunks = []; discardOnStop = false; pendingSubmit = false;
+          if (wasDiscard || !collected.length) return;
+          var blob = new Blob(collected, { type: currentMime || 'audio/webm' });
+          if (blob.size < 200) { alert("L'enregistrement est vide. Réessayez en parlant plus près du micro."); return; }
+          var ext = currentMime.indexOf('mp4') !== -1 ? 'm4a' : (currentMime.indexOf('ogg') !== -1 ? 'ogg' : 'webm');
+          var file = new File([blob], 'note-vocale-' + Date.now() + '.' + ext, { type: currentMime || 'audio/webm' });
+          try {
+            var dt = new DataTransfer(); dt.items.add(file); audioInput.files = dt.files;
+            audioInput.dispatchEvent(new Event('change', { bubbles: true }));
+          } catch (e) { alert("Impossible d'ajouter la note vocale."); return; }
+          if (shouldSubmit) { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }
+        };
+        recorder.start(250);
+        barTime.textContent = '0:00'; barHint.textContent = 'Enregistrement… Appuyez sur le micro pour arrêter';
+        bar.hidden = false; form.classList.add('post-voice-recording');
+        micBtn.classList.add('recording'); micBtn.setAttribute('aria-pressed', 'true');
+        micBtn.title = "Arrêter l'enregistrement"; micBtn.setAttribute('aria-label', "Arrêter l'enregistrement");
+        if (labelSpan) labelSpan.textContent = 'Arrêter'; startTimer();
+      }).catch(function () {
+        micBtn.disabled = false;
+        alert("Micro refusé. Autorisez le microphone dans les réglages du téléphone.");
+      });
+    });
+    cancelBtn.addEventListener('click', function () { if (recording) { pendingSubmit = false; stopRecording(true); } });
+    form.addEventListener('submit', function (event) {
+      if (!recording) return;
+      event.preventDefault(); event.stopImmediatePropagation(); pendingSubmit = true; stopRecording(false);
+    }, true);
+  });
+
   /* ---------- Discussion : aperçu de la pièce jointe avant l'envoi ---------- */
   document.querySelectorAll('form[data-upload="chat"]').forEach(function (form) {
     var box = form.querySelector('.wa-attach-preview');
