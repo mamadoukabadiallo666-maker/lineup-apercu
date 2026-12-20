@@ -9,12 +9,12 @@
 .meta.typing { color: #25d366; font-style: italic; }
 .attachment-image { cursor: zoom-in; }
 .attach-actions { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
-.attach-download { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: #0b5d3b !important; background: #eef7f1; border-radius: 50%; text-decoration: none; }
+.attach-download { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: #00a884 !important; background: rgba(0,0,0,.28); border-radius: 50%; text-decoration: none; }
 .attach-download .icon { width: 17px; height: 17px; }
-.call-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px; background: #f7f9f8; border-bottom: 1px solid #e5ebe8; }
-.call-chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: .75rem; font-weight: 600; color: #43534b; background: #fff; border: 1px solid #e1e9e4; border-radius: 999px; padding: 5px 10px; }
+.call-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px; background: #111b21; border-bottom: 1px solid #2a3942; }
+.call-chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: .75rem; font-weight: 600; color: #aebac1; background: #202c33; border: 1px solid #2a3942; border-radius: 999px; padding: 5px 10px; }
 .call-chip .icon { width: 14px; height: 14px; }
-.call-chip.missed { color: #c5221f; background: #fff1f0; border-color: #ffd6d3; }
+.call-chip.missed { color: #f28b82; background: #2a1f22; border-color: #4a2a2a; }
 </style>
 <div class="chat-head">
   <a class="back" href="{% url 'inbox' %}" aria-label="Retour">
@@ -58,6 +58,7 @@
 
 <div class="messages" id="messages" data-conversation="{{ conversation.pk }}">
   {% for message in messages_list %}
+    {% ifchanged message.created_at|date:"Y-m-d" %}<div class="wa-date"><span>{{ message.created_at|naturalday:"l j F Y" }}</span></div>{% endifchanged %}
     <div class="msg {% if message.author == user %}mine{% endif %}" data-id="{{ message.pk }}" data-ts="{{ message.created_at.isoformat }}">
       {% if conversation.kind == "group" and message.author != user %}
         <div class="msg-author">{{ message.author.profile.name }}</div>
@@ -88,7 +89,7 @@
       {% endif %}
       <div class="msg-meta">
         <span>{{ message.created_at|date:"H:i" }}</span>
-        {% if message.author == user %}<span class="msg-status">{% if message.is_read %}✓✓ Vu{% else %}✓{% endif %}</span>{% endif %}
+        {% if message.author == user %}<span class="msg-status{% if message.is_read %} read{% endif %}">{% if message.is_read %}✓✓{% else %}✓{% endif %}</span>{% endif %}
         {% if message.reactions.all %}
           <span class="msg-reactions">{% for reaction in message.reactions.all %}{{ reaction.emoji }}{% endfor %}</span>
         {% endif %}
@@ -216,8 +217,8 @@
     meta.appendChild(timeSpan);
     if (m.mine) {
       const statusSpan = document.createElement('span');
-      statusSpan.className = 'msg-status';
-      statusSpan.textContent = m.read ? '✓✓ Vu' : '✓';
+      statusSpan.className = 'msg-status' + (m.read ? ' read' : '');
+      statusSpan.textContent = m.read ? '✓✓' : '✓';
       meta.appendChild(statusSpan);
     }
     wrap.appendChild(meta);
@@ -368,7 +369,7 @@
       const t = new Date(node.dataset.ts).getTime();
       if (!isNaN(t) && t <= readTime) {
         const status = node.querySelector('.msg-status');
-        if (status) status.textContent = '✓✓ Vu';
+        if (status) { status.textContent = '✓✓'; status.classList.add('read'); }
       }
     });
   }
@@ -418,6 +419,21 @@
       }
     }).catch(function () {});
   });
+  // Réactions façon WhatsApp : appui long (téléphone) ou double-clic sur un message
+  let waPress = null;
+  function closeReact() { box.querySelectorAll('.msg.show-react').forEach(function (n) { n.classList.remove('show-react'); }); }
+  box.addEventListener('touchstart', function (e) {
+    const m = e.target.closest('.msg');
+    if (!m) return;
+    clearTimeout(waPress);
+    waPress = setTimeout(function () { closeReact(); m.classList.add('show-react'); if (navigator.vibrate) navigator.vibrate(12); }, 420);
+  }, { passive: true });
+  box.addEventListener('touchmove', function () { clearTimeout(waPress); }, { passive: true });
+  box.addEventListener('touchend', function () { clearTimeout(waPress); }, { passive: true });
+  box.addEventListener('dblclick', function (e) { const m = e.target.closest('.msg'); if (!m) return; closeReact(); m.classList.add('show-react'); });
+  document.addEventListener('click', function (e) { if (e.target.closest('.msg.show-react')) return; closeReact(); });
+  document.addEventListener('scroll', closeReact, true);
+
 })();
 </script>
 
