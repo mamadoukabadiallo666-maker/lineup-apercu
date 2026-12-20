@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Signaler {{ target_user.profile.name }} · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Signaler {{ target_user.profile.name }}</h1>
+  <div class="card">
+    <p class="muted">Votre signalement est confidentiel. Il est transmis à l'administration de LineUp.</p>
+    <form method="post">
+      {% csrf_token %}
+      <p>
+        <label for="reason">Motif du signalement</label><br>
+        <select name="reason" id="reason" required>
+          {% for value, label in reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </p>
+      <p>
+        <label for="details">Détails (facultatif)</label><br>
+        <textarea name="details" id="details" rows="4" maxlength="1000" placeholder="Expliquez ce qui s'est passé…"></textarea>
+      </p>
+      <button class="btn" type="submit">Envoyer le signalement</button>
+      <a class="btn btn-ghost" href="{% url 'profile' target_user.username %}">Annuler</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

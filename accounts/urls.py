@@ -32,4 +32,7 @@ urlpatterns = [
     path("u/<str:username>/suivre/", views.toggle_follow, name="toggle_follow"),
     path("u/<str:username>/ami/", views.send_friend_request, name="send_friend_request"),
     path("u/<str:username>/retirer-ami/", views.remove_friend, name="remove_friend"),
+    path("u/<str:username>/bloquer/", views.toggle_block, name="toggle_block"),
+    path("u/<str:username>/signaler/", views.report_user, name="report_user"),
+    path("parametres/bloques/", views.blocked_users, name="blocked_users"),
 ]

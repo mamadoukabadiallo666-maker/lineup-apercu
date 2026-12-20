@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.models import are_friends
+from accounts.models import are_friends, blocked_user_ids, is_blocked_between
 from notifications.services import notify, notify_many
 
 from .forms import GroupForm
@@ -34,8 +34,13 @@ def inbox(request):
         .distinct()
         .prefetch_related("members__profile")
     )
+    hidden = blocked_user_ids(request.user)
     items = []
     for conversation in conversations:
+        if conversation.kind == "private" and any(
+            member.pk in hidden for member in conversation.members.all()
+        ):
+            continue
         items.append(
             {
                 "conversation": conversation,
@@ -75,6 +80,9 @@ def start_private(request, username):
     other = get_object_or_404(User, username=username)
     if other == request.user:
         return redirect("inbox")
+    if is_blocked_between(request.user, other):
+        flash.warning(request, "Cette discussion est indisponible : l'un de vous a bloqué l'autre.")
+        return redirect("profile", username=other.username)
     if not are_friends(request.user, other):
         flash.warning(
             request,
@@ -140,13 +148,48 @@ def conversation(request, pk):
     messages_list = list(queryset.order_by("-created_at")[:60])
     messages_list.reverse()
 
-    Participant.objects.filter(pk=participant.pk).update(last_read_at=timezone.now())
+    if conversation.kind == "private":
+        other = conversation.members.exclude(pk=request.user.pk).first()
+        if other and is_blocked_between(request.user, other):
+            flash.warning(request, "Cette discussion est indisponible : l'un de vous a bloqué l'autre.")
+            return redirect("inbox")
+
+    now = timezone.now()
+    Participant.objects.filter(pk=participant.pk).update(last_read_at=now, typing_at=None)
+    participant.last_read_at = now
+
+    others = list(
+        conversation.participants.exclude(user=request.user).select_related("user__profile")
+    )
+    for message in messages_list:
+        message.is_read = False
+    if conversation.kind == "private":
+        peer_read = others[0].last_read_at if others else None
+        for message in messages_list:
+            message.is_read = bool(
+                message.author_id == request.user.pk
+                and peer_read is not None
+                and message.created_at <= peer_read
+            )
+    else:
+        reads = [p.last_read_at for p in others]
+        if reads and all(value is not None for value in reads):
+            for message in messages_list:
+                if message.author_id == request.user.pk:
+                    message.is_read = all(value >= message.created_at for value in reads)
+
+    typing_names = [
+        p.user.profile.name
+        for p in others
+        if p.typing_at and p.typing_at >= now - timedelta(seconds=6)
+    ]
 
     context = {
         "conversation": conversation,
         "title": conversation.title_for(request.user),
         "messages_list": messages_list,
         "participant": participant,
+        "typing_names": typing_names,
         "members": conversation.participants.select_related("user", "user__profile"),
         "pinned": conversation.messages.filter(pinned=True).last(),
         "call_peer": (
@@ -158,7 +201,7 @@ def conversation(request, pk):
     return render(request, "chat/conversation.html", context)
 
 
-def _serialize(message, user):
+def _serialize(message, user, read=False):
     return {
         "id": message.pk,
         "author": message.author.profile.name,
@@ -168,6 +211,8 @@ def _serialize(message, user):
         "attachment": message.attachment.url if message.attachment else "",
         "reply_to": message.reply_to.body[:80] if message.reply_to else "",
         "created_at": timezone.localtime(message.created_at).strftime("%H:%M"),
+        "created_iso": message.created_at.isoformat(),
+        "read": bool(read),
     }
 
 
@@ -176,6 +221,13 @@ def _serialize(message, user):
 def send_message(request, pk):
     conversation = get_object_or_404(Conversation, pk=pk)
     _membership_or_404(conversation, request.user)
+    if conversation.kind == "private":
+        other = conversation.members.exclude(pk=request.user.pk).first()
+        if other and is_blocked_between(request.user, other):
+            return JsonResponse(
+                {"ok": False, "error": "Impossible d'envoyer : cette personne est bloquée."},
+                status=403,
+            )
 
     body = (request.POST.get("body") or "").strip()
     attachment = request.FILES.get("attachment")
@@ -194,6 +246,9 @@ def send_message(request, pk):
         reply_to=reply_to,
     )
     Conversation.objects.filter(pk=conversation.pk).update(last_message_at=message.created_at)
+    Participant.objects.filter(conversation=conversation, user=request.user).update(
+        typing_at=None, last_read_at=message.created_at
+    )
 
     others = conversation.members.exclude(pk=request.user.pk)
     notify_many(
@@ -212,18 +267,57 @@ def send_message(request, pk):
 @login_required
 def poll_messages(request, pk):
     conversation = get_object_or_404(Conversation, pk=pk)
-    _membership_or_404(conversation, request.user)
+    participant = _membership_or_404(conversation, request.user)
+    now = timezone.now()
+    if conversation.kind == "private":
+        other = conversation.members.exclude(pk=request.user.pk).first()
+        if other and is_blocked_between(request.user, other):
+            return JsonResponse({"messages": [], "blocked": True, "typing_names": []})
     try:
         after = int(request.GET.get("after", 0))
     except (TypeError, ValueError):
         after = 0
+    Participant.objects.filter(pk=participant.pk).update(last_read_at=now)
+    others = list(
+        conversation.participants.exclude(user=request.user).select_related("user__profile")
+    )
+    typing_names = [
+        p.user.profile.name
+        for p in others
+        if p.typing_at and p.typing_at >= now - timedelta(seconds=6)
+    ]
+    if conversation.kind == "private":
+        peer_read_iso = (
+            others[0].last_read_at.isoformat()
+            if others and others[0].last_read_at
+            else ""
+        )
+    else:
+        reads = [p.last_read_at for p in others]
+        peer_read_iso = min(reads).isoformat() if reads and all(reads) else ""
     new_messages = conversation.messages.filter(pk__gt=after).select_related(
         "author", "author__profile", "reply_to"
     )[:50]
     return JsonResponse(
-        {"messages": [_serialize(message, request.user) for message in new_messages]}
+        {
+            "messages": [_serialize(message, request.user) for message in new_messages],
+            "peer_read_iso": peer_read_iso,
+            "typing_names": typing_names,
+        }
     )
 
+
+@login_required
+@require_POST
+def typing_ping(request, pk):
+    conversation = get_object_or_404(Conversation, pk=pk)
+    participant = _membership_or_404(conversation, request.user)
+    if conversation.kind == "private":
+        other = conversation.members.exclude(pk=request.user.pk).first()
+        if other and is_blocked_between(request.user, other):
+            return JsonResponse({"ok": False}, status=403)
+    Participant.objects.filter(pk=participant.pk).update(typing_at=timezone.now())
+    return JsonResponse({"ok": True})
 
 @login_required
 @require_POST
@@ -322,6 +416,8 @@ def start_call(request, pk):
         return JsonResponse(
             {"ok": False, "error": "Vous devez être amis pour vous appeler."}, status=403
         )
+    if is_blocked_between(request.user, callee):
+        return JsonResponse({"ok": False, "error": "Cette personne est bloquée."}, status=403)
     now = timezone.now()
     Call.objects.filter(conversation=conversation, status__in=["ringing", "accepted"]).filter(
         Q(caller=request.user) | Q(callee=request.user)

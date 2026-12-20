@@ -4,6 +4,10 @@
 {% block title %}{{ title }} · LineUp{% endblock %}
 {% block main_class %}chat-main{% endblock %}
 {% block content %}
+<style>
+.msg-status { opacity: .72; font-size: .72rem; margin-left: 4px; white-space: nowrap; }
+.meta.typing { color: #25d366; font-style: italic; }
+</style>
 <div class="chat-head">
   <a class="back" href="{% url 'inbox' %}" aria-label="Retour">
     <svg class="icon"><use href="#i-back"></use></svg>
@@ -11,7 +15,7 @@
   <span class="avatar avatar-sm">{{ title|slice:":2"|upper }}</span>
   <div class="chat-head-main">
     <strong>{{ title }}</strong>
-    <span class="meta">{% if conversation.kind == "group" %}{{ members|length }} membres{% else %}Discussion privée{% endif %}</span>
+    <span class="meta" id="chat-presence">{% if typing_names %}{% for name in typing_names %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if typing_names|length > 1 %} écrivent…{% else %} écrit…{% endif %}{% elif conversation.kind == "group" %}{{ members|length }} membres{% else %}Discussion privée{% endif %}</span>
   </div>
   {% if conversation.kind == "private" and call_peer %}
     <div class="call-actions">
@@ -37,7 +41,7 @@
 
 <div class="messages" id="messages" data-conversation="{{ conversation.pk }}">
   {% for message in messages_list %}
-    <div class="msg {% if message.author == user %}mine{% endif %}" data-id="{{ message.pk }}">
+    <div class="msg {% if message.author == user %}mine{% endif %}" data-id="{{ message.pk }}" data-ts="{{ message.created_at.isoformat }}">
       {% if conversation.kind == "group" and message.author != user %}
         <div class="msg-author">{{ message.author.profile.name }}</div>
       {% endif %}
@@ -60,6 +64,7 @@
       {% endif %}
       <div class="msg-meta">
         <span>{{ message.created_at|date:"H:i" }}</span>
+        {% if message.author == user %}<span class="msg-status">{% if message.is_read %}✓✓ Vu{% else %}✓{% endif %}</span>{% endif %}
         {% if message.reactions.all %}
           <span class="msg-reactions">{% for reaction in message.reactions.all %}{{ reaction.emoji }}{% endfor %}</span>
         {% endif %}
@@ -113,6 +118,8 @@
   const input = document.getElementById('body');
   const fileInput = document.getElementById('attachment');
   const micBtn = document.getElementById('mic');
+  const presenceEl = document.getElementById('chat-presence');
+  const basePresence = presenceEl ? presenceEl.textContent : '';
   let lastId = 0;
   box.querySelectorAll('.msg').forEach(function (node) {
     lastId = Math.max(lastId, parseInt(node.dataset.id, 10) || 0);
@@ -165,8 +172,17 @@
     }
     const meta = document.createElement('div');
     meta.className = 'msg-meta';
-    meta.textContent = m.created_at;
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = m.created_at;
+    meta.appendChild(timeSpan);
+    if (m.mine) {
+      const statusSpan = document.createElement('span');
+      statusSpan.className = 'msg-status';
+      statusSpan.textContent = m.read ? '✓✓ Vu' : '✓';
+      meta.appendChild(statusSpan);
+    }
     wrap.appendChild(meta);
+    wrap.dataset.ts = m.created_iso || '';
     box.appendChild(wrap);
     lastId = Math.max(lastId, m.id);
     scrollDown();
@@ -304,12 +320,39 @@
     } catch (e) { resetVoiceUI(); }
   });
 
+  function markRead(iso) {
+    if (!iso) return;
+    const readTime = new Date(iso).getTime();
+    if (isNaN(readTime)) return;
+    box.querySelectorAll('.msg.mine').forEach(function (node) {
+      if (!node.dataset.ts) return;
+      const t = new Date(node.dataset.ts).getTime();
+      if (!isNaN(t) && t <= readTime) {
+        const status = node.querySelector('.msg-status');
+        if (status) status.textContent = '✓✓ Vu';
+      }
+    });
+  }
+
+  function setPresence(names) {
+    if (!presenceEl) return;
+    if (names && names.length) {
+      presenceEl.textContent = names.length === 1 ? names[0] + ' écrit…' : names.join(', ') + ' écrivent…';
+      presenceEl.classList.add('typing');
+    } else {
+      presenceEl.textContent = basePresence;
+      presenceEl.classList.remove('typing');
+    }
+  }
+
   function poll() {
     fetch('{% url "poll_messages" conversation.pk %}?after=' + lastId, {
       headers: { 'X-Requested-With': 'XMLHttpRequest' }
     }).then(function (r) { return r.json(); })
       .then(function (payload) {
         (payload.messages || []).forEach(appendMessage);
+        if (payload.peer_read_iso) markRead(payload.peer_read_iso);
+        setPresence(payload.typing_names || []);
       })
       .catch(function () {});
   }
@@ -320,6 +363,21 @@
       event.preventDefault();
       form.dispatchEvent(new Event('submit'));
     }
+  });
+
+  let lastTypingPing = 0;
+  input.addEventListener('input', function () {
+    const now = Date.now();
+    if (now - lastTypingPing < 2500) return;
+    lastTypingPing = now;
+    const tokenEl = form.querySelector('[name=csrfmiddlewaretoken]');
+    fetch('{% url "typing_ping" conversation.pk %}', {
+      method: 'POST',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRFToken': tokenEl ? tokenEl.value : ''
+      }
+    }).catch(function () {});
   });
 })();
 </script>

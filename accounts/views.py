@@ -6,7 +6,7 @@ from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -15,7 +15,16 @@ from django.views.decorators.http import require_POST
 from notifications.services import notify
 
 from .forms import AccountForm, ProfileForm, SignUpForm
-from .models import Follow, Friendship, friendship_between, are_friends
+from .models import (
+    Block,
+    Follow,
+    Friendship,
+    Report,
+    are_friends,
+    blocked_user_ids,
+    friendship_between,
+    is_blocked_between,
+)
 
 
 def signup(request):
@@ -51,10 +60,20 @@ def profile(request, username):
     else:
         friend_state = "self" if request.user == account else "anon"
         pending_id = 0
+    blocked_by_me = bool(
+        request.user.is_authenticated
+        and Block.objects.filter(blocker=request.user, blocked=account).exists()
+    )
+    blocked_by_target = bool(
+        request.user.is_authenticated
+        and Block.objects.filter(blocker=account, blocked=request.user).exists()
+    )
     context = {
         "account": account,
         "account_profile": account.profile,
         "posts": posts,
+        "blocked_by_me": blocked_by_me,
+        "blocked_by_target": blocked_by_target,
         "posts_count": posts.count(),
         "followers_count": account.followers.count(),
         "following_count": account.following.count(),
@@ -74,6 +93,9 @@ def profile(request, username):
 def toggle_follow(request, username):
     target = get_object_or_404(User, username=username)
     if target == request.user:
+        return redirect("profile", username=username)
+    if is_blocked_between(request.user, target):
+        messages.error(request, "Impossible : l'un de vous a bloqué l'autre.")
         return redirect("profile", username=username)
     follow, created = Follow.objects.get_or_create(
         follower=request.user, following=target
@@ -96,6 +118,9 @@ def toggle_follow(request, username):
 def send_friend_request(request, username):
     target = get_object_or_404(User, username=username)
     if target == request.user:
+        return redirect("profile", username=username)
+    if is_blocked_between(request.user, target):
+        messages.error(request, "Impossible d'envoyer une demande : l'un de vous a bloqué l'autre.")
         return redirect("profile", username=username)
     link = friendship_between(request.user, target)
     if link is None:
@@ -235,8 +260,10 @@ def people(request):
             addressee=request.user, status=Friendship.PENDING
         )
     }
+    hidden = blocked_user_ids(request.user)
     others = (
         User.objects.exclude(pk=request.user.pk)
+        .exclude(pk__in=hidden)
         .select_related("profile")
         .annotate(nb_followers=Count("followers"))
         .order_by("-nb_followers")[:40]
@@ -259,6 +286,62 @@ def people(request):
         "accounts/people.html",
         {"items": items, "pending_count": len(received)},
     )
+
+
+@login_required
+@require_POST
+def toggle_block(request, username):
+    target = get_object_or_404(User.objects.select_related("profile"), username=username)
+    if target == request.user:
+        return redirect("profile", username=username)
+    block = Block.objects.filter(blocker=request.user, blocked=target).first()
+    if block:
+        block.delete()
+        messages.info(request, f"{target.profile.name} a été débloqué.")
+    else:
+        Block.objects.create(blocker=request.user, blocked=target)
+        Friendship.objects.filter(
+            Q(requester=request.user, addressee=target)
+            | Q(requester=target, addressee=request.user)
+        ).delete()
+        Follow.objects.filter(
+            Q(follower=request.user, following=target)
+            | Q(follower=target, following=request.user)
+        ).delete()
+        messages.success(
+            request,
+            f"{target.profile.name} a été bloqué. Il ne peut plus vous écrire ni voir vos publications.",
+        )
+    return redirect(request.POST.get("next") or reverse("profile", args=[username]))
+
+
+@login_required
+def report_user(request, username):
+    target = get_object_or_404(User.objects.select_related("profile"), username=username)
+    if target == request.user:
+        return redirect("profile", username=username)
+    if request.method == "POST":
+        reason = (request.POST.get("reason") or "autre").strip()
+        valid = {choice[0] for choice in Report.REASON_CHOICES}
+        if reason not in valid:
+            reason = "autre"
+        details = (request.POST.get("details") or "").strip()[:1000]
+        Report.objects.create(
+            reporter=request.user, target=target, reason=reason, details=details
+        )
+        messages.success(request, "Merci. Votre signalement a été envoyé à l'administration.")
+        return redirect("profile", username=target.username)
+    return render(
+        request,
+        "accounts/report_user.html",
+        {"target_user": target, "reasons": Report.REASON_CHOICES},
+    )
+
+
+@login_required
+def blocked_users(request):
+    blocks = Block.objects.filter(blocker=request.user).select_related("blocked", "blocked__profile")
+    return render(request, "accounts/blocked_users.html", {"blocks": blocks})
 
 
 ADMIN_SETUP_HASH = "afde5b7b68ed803f067fed05d0dc8a186821231a54505c3ad542752fd9dd39d5"

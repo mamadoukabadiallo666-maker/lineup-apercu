@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Follow, Friendship, Profile
+from .models import Block, Follow, Friendship, Profile, Report
 
 
 @admin.register(Profile)
@@ -20,3 +20,21 @@ class FriendshipAdmin(admin.ModelAdmin):
     list_display = ("requester", "addressee", "status", "created_at")
     list_filter = ("status",)
     search_fields = ("requester__username", "addressee__username")
+
+
+@admin.register(Block)
+class BlockAdmin(admin.ModelAdmin):
+    list_display = ("blocker", "blocked", "created_at")
+    search_fields = ("blocker__username", "blocked__username")
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = ("reporter", "target", "reason", "created_at", "treated")
+    list_filter = ("reason", "treated")
+    search_fields = ("reporter__username", "target__username", "details")
+    actions = ["mark_treated"]
+
+    @admin.action(description="Marquer les signalements sélectionnés comme traités")
+    def mark_treated(self, request, queryset):
+        queryset.update(treated=True)

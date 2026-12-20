@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Utilisateurs bloqués · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Utilisateurs bloqués</h1>
+  {% if blocks %}
+    <div class="list">
+      {% for block in blocks %}
+        <div class="row">
+          <a class="avatar" href="{% url 'profile' block.blocked.username %}">
+            {% if block.blocked.profile.avatar %}<img src="{{ block.blocked.profile.avatar.url }}" alt="">{% else %}{{ block.blocked.profile.initials }}{% endif %}
+          </a>
+          <div class="row-main">
+            <a class="name" href="{% url 'profile' block.blocked.username %}">{{ block.blocked.profile.name }}</a>
+            <span class="meta">Bloqué le {{ block.created_at|date:"d/m/Y" }}</span>
+          </div>
+          <form method="post" action="{% url 'toggle_block' block.blocked.username %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'blocked_users' %}">
+            <button class="btn btn-small btn-ghost" type="submit">Débloquer</button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card empty">
+      <h2>Aucun utilisateur bloqué</h2>
+      <p>Vous n'avez bloqué personne pour le moment.</p>
+    </div>
+  {% endif %}
+  <p><a class="btn btn-ghost" href="{% url 'settings_hub' %}">Retour aux paramètres</a></p>
+</div>
+{% endblock %}

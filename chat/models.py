@@ -71,6 +71,7 @@ class Participant(models.Model):
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default="member")
     joined_at = models.DateTimeField(auto_now_add=True)
     last_read_at = models.DateTimeField(null=True, blank=True)
+    typing_at = models.DateTimeField("en train d'écrire", null=True, blank=True)
 
     class Meta:
         verbose_name = "participant"

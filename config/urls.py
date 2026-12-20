@@ -3,6 +3,7 @@ from django.views.static import serve
 from django.contrib import admin
 from django.urls import include, path, re_path
 
+from config.db_storage import db_media
 from config.views import health
 
 urlpatterns = [
@@ -18,9 +19,5 @@ urlpatterns = [
 ]
 
 urlpatterns += [
-    re_path(
-        r"^media/(?P<path>.*)$",
-        serve,
-        {"document_root": settings.MEDIA_ROOT},
-    )
+    re_path(r"^media/(?P<path>.*)$", db_media, name="db_media"),
 ]

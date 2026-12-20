@@ -2,6 +2,13 @@
 {% load humanize %}
 {% block title %}{{ account.profile.name }} · LineUp{% endblock %}
 {% block content %}
+{% if blocked_by_target %}
+<div class="card empty">
+  <h2>Profil indisponible</h2>
+  <p>Ce profil n'est pas disponible pour le moment.</p>
+  <a class="btn" href="{% url 'inbox' %}">Retour aux discussions</a>
+</div>
+{% else %}
 <section class="profile-card">
   <div class="cover" {% if account_profile.cover %}style="background-image:url('{{ account_profile.cover.url }}')"{% endif %}></div>
   <div class="profile-body">
@@ -29,6 +36,17 @@
           <button class="btn btn-ghost" type="submit">Déconnexion</button>
         </form>
       {% elif user.is_authenticated %}
+        {% if blocked_by_me %}
+          <span class="meta">Vous avez bloqué cette personne.</span>
+          <form method="post" action="{% url 'toggle_block' account.username %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn btn-ghost" type="submit">Débloquer</button>
+          </form>
+          <a class="btn btn-ghost" href="{% url 'report_user' account.username %}">Signaler</a>
+        {% elif blocked_by_target %}
+          <span class="meta">Ce profil n'est pas disponible.</span>
+        {% else %}
         {% if friend_state == "friends" %}
           <a class="btn" href="{% url 'start_private' account.username %}">Message</a>
           <form method="post" action="{% url 'remove_friend' account.username %}">
@@ -55,6 +73,13 @@
             <button class="btn" type="submit">Ajouter en ami</button>
           </form>
         {% endif %}
+          <form method="post" action="{% url 'toggle_block' account.username %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn btn-ghost" type="submit">Bloquer</button>
+          </form>
+          <a class="btn btn-ghost" href="{% url 'report_user' account.username %}">Signaler</a>
+        {% endif %}
       {% else %}
         <a class="btn" href="{% url 'login' %}">Se connecter</a>
       {% endif %}
@@ -73,4 +98,5 @@
     </div>
   {% endfor %}
 </section>
+{% endif %}
 {% endblock %}

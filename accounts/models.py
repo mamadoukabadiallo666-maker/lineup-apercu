@@ -151,3 +151,106 @@ def friend_ids(user):
         addressee=user, status=Friendship.ACCEPTED
     ).values_list("requester_id", flat=True)
     return list(set(list(sent) + list(received)))
+
+
+class Block(models.Model):
+    """Blocage : la personne bloquee ne peut plus ecrire, appeler ni voir le profil."""
+
+    blocker = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="blocks_made",
+        verbose_name="bloqueur",
+    )
+    blocked = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="blocks_received",
+        verbose_name="personne bloquee",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "blocage"
+        verbose_name_plural = "blocages"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["blocker", "blocked"], name="unique_block"),
+            models.CheckConstraint(
+                check=~models.Q(blocker=models.F("blocked")), name="no_self_block"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.blocker} bloque {self.blocked}"
+
+
+class Report(models.Model):
+    REASON_CHOICES = [
+        ("harcelement", "Harcelement ou intimidation"),
+        ("spam", "Spam ou arnaque"),
+        ("faux_compte", "Faux compte ou usurpation d'identite"),
+        ("contenu", "Contenu inapproprie"),
+        ("autre", "Autre"),
+    ]
+
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reports_made",
+        verbose_name="auteur du signalement",
+    )
+    target = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reports_received",
+        verbose_name="personne signalee",
+    )
+    reason = models.CharField("motif", max_length=20, choices=REASON_CHOICES, default="autre")
+    details = models.TextField("details", blank=True, max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    treated = models.BooleanField("traite", default=False)
+
+    class Meta:
+        verbose_name = "signalement"
+        verbose_name_plural = "signalements"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.reporter} signale {self.target} ({self.get_reason_display()})"
+
+
+def blocked_user_ids(user):
+    """Tous les comptes bloques par l'utilisateur ou qui l'ont bloque."""
+    if not getattr(user, "is_authenticated", False):
+        return set()
+    made = set(Block.objects.filter(blocker=user).values_list("blocked_id", flat=True))
+    received = set(Block.objects.filter(blocked=user).values_list("blocker_id", flat=True))
+    return made | received
+
+
+def is_blocked_between(user_a, user_b):
+    if not getattr(user_a, "is_authenticated", False) or not user_b:
+        return False
+    if user_a.pk == user_b.pk:
+        return False
+    return Block.objects.filter(
+        models.Q(blocker=user_a, blocked=user_b) | models.Q(blocker=user_b, blocked=user_a)
+    ).exists()
+
+
+class StoredFile(models.Model):
+    """Fichier media conserve dans la base PostgreSQL (photos, videos, audios)."""
+
+    name = models.CharField("chemin", max_length=500, unique=True)
+    content = models.BinaryField("contenu")
+    content_type = models.CharField("type", max_length=120, blank=True)
+    size = models.PositiveBigIntegerField("taille", default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "fichier media"
+        verbose_name_plural = "fichiers media"
+
+    def __str__(self):
+        return self.name
