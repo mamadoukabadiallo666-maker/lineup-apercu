@@ -413,6 +413,16 @@
   })();
 </script>
 {% endif %}
+{% if user.is_authenticated %}
+<script>
+  window.LINEUP_NOTIF = {
+    soundUrl: "{% static 'audio/lineup-notification.mp3' %}?v=1",
+    pollUrl: "/notifications/sondage/",
+    initialUnread: {{ unread_notifications|default:0 }}
+  };
+</script>
+<script src="{% static 'js/notifsound.js' %}?v=1" defer></script>
+{% endif %}
 {% if user.is_authenticated and user.profile.data_saver %}
 <script>
 (function () {
