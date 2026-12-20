@@ -14,7 +14,7 @@
   var btnVideo = document.getElementById('btn-call-video');
   if (!overlay) return;
   var pc = null, localStream = null, call = null, isCaller = false, kind = 'audio';
-  var processed = 0, pendingRemote = [], tick = 0, busy = false, incoming = null, ringTimer = null;
+  var processed = 0, pendingRemote = [], localPending = [], tick = 0, busy = false, incoming = null, ringTimer = null;
   var ICE = { iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -58,7 +58,7 @@
     if (remoteVideo) remoteVideo.srcObject = null;
     if (localVideo) { localVideo.srcObject = null; localVideo.classList.add('hidden'); }
     if (remoteWrap) remoteWrap.classList.remove('video-on');
-    processed = 0; pendingRemote = [];
+    processed = 0; pendingRemote = []; localPending = [];
   }
   function finish() { stopRing(); resetMedia(); call = null; isCaller = false; incoming = null; busy = false; setScreen(''); hideOverlay(); updateButtons('none'); }
   function getMedia(k) {
@@ -78,7 +78,10 @@
       if (remoteWrap && kind === 'video') remoteWrap.classList.add('video-on');
     };
     pc.onicecandidate = function (e) {
-      if (e.candidate && call && call.id) post(urlFor(cfg.iceUrl, call.id), { candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }).catch(function () {});
+      if (!e.candidate) return;
+      var cand = e.candidate.toJSON ? e.candidate.toJSON() : e.candidate;
+      if (call && call.id) post(urlFor(cfg.iceUrl, call.id), { candidate: cand }).catch(function () {});
+      else localPending.push(cand);
     };
     pc.onconnectionstatechange = function () {
       if (!pc || !call) return;
@@ -103,7 +106,7 @@
     getMedia(k).then(function (stream) { localStream = stream; call = { id: null }; createPeer(); return pc.createOffer(); })
       .then(function (offer) { return pc.setLocalDescription(offer).then(function () { return pc.localDescription.sdp; }); })
       .then(function (sdp) { return post(cfg.startUrl, { kind: k, offer: sdp }); })
-      .then(function (data) { call.id = data.call_id; setStatus('Sonnerie…'); busy = false; })
+      .then(function (data) { call.id = data.call_id; localPending.splice(0).forEach(function (cand) { post(urlFor(cfg.iceUrl, call.id), { candidate: cand }).catch(function () {}); }); setStatus('Sonnerie…'); busy = false; })
       .catch(function (err) { busy = false; setStatus(err && err.message ? err.message : 'Appel impossible.'); setTimeout(finish, 2000); });
   }
   function onIncoming(c) {
