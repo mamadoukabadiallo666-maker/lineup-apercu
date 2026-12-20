@@ -68,24 +68,34 @@
       {% endif %}
       {% if message.body %}<div class="bubble">{{ message.body|linebreaksbr }}</div>{% endif %}
       {% if message.attachment %}
-        {% if ".mp3" in message.attachment.name or ".ogg" in message.attachment.name or ".wav" in message.attachment.name or ".m4a" in message.attachment.name or ".webm" in message.attachment.name %}
-          <audio class="attachment-audio" src="{{ message.attachment.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>
-        {% elif ".mp4" in message.attachment.name or ".mov" in message.attachment.name or ".mkv" in message.attachment.name %}
+        {% with aname=message.attachment.name|lower %}
+        {% if ".mp3" in aname or ".ogg" in aname or ".wav" in aname or ".m4a" in aname or ".webm" in aname or ".aac" in aname or ".opus" in aname %}
+          <div class="wa-voice" data-voice>
+            <audio class="wa-voice-audio" src="{{ message.attachment.url }}" preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>
+            <button type="button" class="wa-voice-btn" aria-label="Lire la note vocale" title="Note vocale">
+              <svg class="wa-voice-ico wa-voice-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.53.85l10.8-6.8a1 1 0 0 0 0-1.7L9.53 4.35A1 1 0 0 0 8 5.2z"/></svg>
+              <svg class="wa-voice-ico wa-voice-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="4.5" width="4" height="15" rx="1.4"/><rect x="13.5" y="4.5" width="4" height="15" rx="1.4"/></svg>
+            </button>
+            <div class="wa-voice-wave" role="slider" tabindex="0" aria-label="Position de lecture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+            <span class="wa-voice-time">0:00</span>
+          </div>
+        {% elif ".mp4" in aname or ".mov" in aname or ".mkv" in aname %}
           <video class="attachment-video" src="{{ message.attachment.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
-        {% elif ".jpg" in message.attachment.name or ".jpeg" in message.attachment.name or ".jpe" in message.attachment.name or ".jfif" in message.attachment.name or ".png" in message.attachment.name or ".apng" in message.attachment.name or ".gif" in message.attachment.name or ".webp" in message.attachment.name or ".bmp" in message.attachment.name or ".tif" in message.attachment.name or ".tiff" in message.attachment.name or ".heic" in message.attachment.name or ".heif" in message.attachment.name or ".avif" in message.attachment.name or ".jxl" in message.attachment.name or ".svg" in message.attachment.name or ".ico" in message.attachment.name or ".psd" in message.attachment.name or ".dng" in message.attachment.name or ".cr2" in message.attachment.name or ".cr3" in message.attachment.name or ".nef" in message.attachment.name or ".arw" in message.attachment.name or ".raf" in message.attachment.name or ".rw2" in message.attachment.name or ".orf" in message.attachment.name or ".pef" in message.attachment.name or ".srw" in message.attachment.name %}
+        {% elif ".jpg" in aname or ".jpeg" in aname or ".jpe" in aname or ".jfif" in aname or ".png" in aname or ".apng" in aname or ".gif" in aname or ".webp" in aname or ".bmp" in aname or ".tif" in aname or ".tiff" in aname or ".heic" in aname or ".heif" in aname or ".avif" in aname or ".jxl" in aname or ".svg" in aname or ".ico" in aname or ".psd" in aname or ".dng" in aname or ".cr2" in aname or ".cr3" in aname or ".nef" in aname or ".arw" in aname or ".raf" in aname or ".rw2" in aname or ".orf" in aname or ".pef" in aname or ".srw" in aname %}
           <img class="attachment-image" src="{{ message.attachment.url }}" alt="Image envoyée" data-lightbox="{{ message.attachment.url }}" data-title="Photo envoyée" loading="lazy" decoding="async">
         {% else %}
           <a class="attachment" href="{{ message.attachment.url }}" target="_blank">
             <svg class="icon"><use href="#i-clip"></use></svg> Pièce jointe
           </a>
         {% endif %}
-        {% if ".mp3" not in message.attachment.name and ".ogg" not in message.attachment.name and ".wav" not in message.attachment.name and ".m4a" not in message.attachment.name and ".webm" not in message.attachment.name %}
+        {% if ".mp3" not in aname and ".ogg" not in aname and ".wav" not in aname and ".m4a" not in aname and ".webm" not in aname and ".aac" not in aname and ".opus" not in aname %}
         <div class="attach-actions">
           <a class="attach-download" href="{{ message.attachment.url }}" download aria-label="Télécharger">
             <svg class="icon"><use href="#i-download"></use></svg>
           </a>
         </div>
         {% endif %}
+        {% endwith %}
       {% endif %}
       <div class="msg-meta">
         <span>{{ message.created_at|date:"H:i" }}</span>
@@ -183,6 +193,146 @@
     lastId = Math.max(lastId, parseInt(node.dataset.id, 10) || 0);
   });
   function scrollDown() { box.scrollTop = box.scrollHeight; }
+
+  /* Notes vocales : lecteur sur mesure, style WhatsApp (lecture, progression, durée). */
+  const VOICE_BARS = [8,14,20,11,17,24,13,9,18,12,22,16,10,19,14,7,21,15,11,24,18,9,16,13,22,10,17,12,20,8,15,11];
+  function fmtAudioTime(value) {
+    var n = (isFinite(value) && value > 0) ? Math.floor(value) : 0;
+    var m = Math.floor(n / 60), s = n % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function initVoicePlayer(root) {
+    if (!root || root.dataset.voiceReady === '1') return;
+    root.dataset.voiceReady = '1';
+    var audio = root.querySelector('.wa-voice-audio');
+    var btn = root.querySelector('.wa-voice-btn');
+    var wave = root.querySelector('.wa-voice-wave');
+    var timeEl = root.querySelector('.wa-voice-time');
+    if (!audio || !btn || !wave || !timeEl) return;
+    if (!wave.children.length) {
+      var offset = (audio.getAttribute('src') || '').length % VOICE_BARS.length;
+      VOICE_BARS.forEach(function (height, index) {
+        var bar = document.createElement('i');
+        var h = VOICE_BARS[(index + offset) % VOICE_BARS.length];
+        bar.style.height = h + 'px';
+        wave.appendChild(bar);
+      });
+    }
+    var bars = Array.prototype.slice.call(wave.children);
+    var ready = false, resolving = false, pendingPlay = false;
+    function duration() {
+      var d = audio.duration;
+      return (isFinite(d) && d > 0) ? d : 0;
+    }
+    function paint() {
+      var d = duration();
+      var cur = (isFinite(audio.currentTime) && audio.currentTime > 0) ? audio.currentTime : 0;
+      var ratio = d > 0 ? Math.min(1, cur / d) : 0;
+      var active = Math.round(ratio * bars.length);
+      bars.forEach(function (bar, index) { bar.classList.toggle('on', index < active); });
+      wave.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+      if (!d) { timeEl.textContent = '0:00'; return; }
+      if (audio.paused || audio.ended) {
+        timeEl.textContent = (cur > 0.05 && cur < d - 0.25) ? (fmtAudioTime(cur) + ' / ' + fmtAudioTime(d)) : fmtAudioTime(d);
+      } else {
+        timeEl.textContent = fmtAudioTime(cur) + ' / ' + fmtAudioTime(d);
+      }
+    }
+    function finishPending() {
+      if (!pendingPlay) return;
+      pendingPlay = false;
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () { root.classList.remove('playing'); timeEl.textContent = 'Réessayer'; });
+    }
+    function markReady() {
+      ready = true;
+      paint();
+      finishPending();
+    }
+    function resolveDuration() {
+      if (ready || resolving) return;
+      var d = audio.duration;
+      if (isFinite(d) && d > 0) { markReady(); return; }
+      if (d === Infinity || isNaN(d)) {
+        resolving = true;
+        try { audio.pause(); } catch (e) {}
+        var afterSeek = function () {
+          audio.removeEventListener('timeupdate', afterSeek);
+          resolving = false;
+          try { audio.currentTime = 0; } catch (e) {}
+          markReady();
+        };
+        audio.addEventListener('timeupdate', afterSeek);
+        try { audio.currentTime = 1e101; }
+        catch (e) { audio.removeEventListener('timeupdate', afterSeek); resolving = false; markReady(); }
+      }
+    }
+    function playOrPause() {
+      if (!audio.paused) { audio.pause(); return; }
+      if (!ready) {
+        pendingPlay = true;
+        if (audio.readyState >= 1) { resolveDuration(); }
+        else if (audio.preload === 'none') { try { audio.preload = 'metadata'; audio.load(); } catch (e) {} }
+        return;
+      }
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () { pendingPlay = false; root.classList.remove('playing'); timeEl.textContent = 'Réessayer'; });
+    }
+    btn.addEventListener('click', playOrPause);
+    wave.addEventListener('click', function (ev) {
+      var d = duration();
+      if (!d) return;
+      var rect = wave.getBoundingClientRect();
+      var ratio = rect.width ? Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)) : 0;
+      try { audio.currentTime = ratio * d; } catch (e) {}
+      paint();
+    });
+    wave.addEventListener('keydown', function (ev) {
+      var d = duration();
+      if (!d || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
+      ev.preventDefault();
+      var step = ev.key === 'ArrowRight' ? 5 : -5;
+      try { audio.currentTime = Math.max(0, Math.min(d, audio.currentTime + step)); } catch (e) {}
+      paint();
+    });
+    audio.addEventListener('loadedmetadata', resolveDuration);
+    audio.addEventListener('durationchange', function () { if (!resolving && !ready && isFinite(audio.duration) && audio.duration > 0) markReady(); });
+    audio.addEventListener('timeupdate', paint);
+    audio.addEventListener('play', function () {
+      box.querySelectorAll('.wa-voice.playing').forEach(function (other) {
+        if (other === root) return;
+        var oa = other.querySelector('.wa-voice-audio');
+        if (oa) oa.pause();
+      });
+      root.classList.add('playing');
+      btn.setAttribute('aria-label', 'Mettre en pause');
+      paint();
+    });
+    audio.addEventListener('pause', function () { root.classList.remove('playing'); btn.setAttribute('aria-label', 'Lire la note vocale'); paint(); });
+    audio.addEventListener('ended', function () { root.classList.remove('playing'); btn.setAttribute('aria-label', 'Lire la note vocale'); try { audio.currentTime = 0; } catch (e) {} paint(); });
+    audio.addEventListener('error', function () { root.classList.remove('playing'); btn.setAttribute('aria-label', 'Lire la note vocale'); timeEl.textContent = 'Indisponible'; });
+    if (audio.readyState >= 1) resolveDuration(); else paint();
+  }
+  function initVoicePlayers(scope) {
+    (scope || document).querySelectorAll('.wa-voice').forEach(initVoicePlayer);
+  }
+  window.LineupCreateVoice = function (src, preload) {
+    var root = document.createElement('div');
+    root.className = 'wa-voice';
+    root.setAttribute('data-voice', '');
+    root.innerHTML = '<audio class="wa-voice-audio"></audio>'
+      + '<button type="button" class="wa-voice-btn" aria-label="Lire la note vocale" title="Note vocale">'
+      + '<svg class="wa-voice-ico wa-voice-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.53.85l10.8-6.8a1 1 0 0 0 0-1.7L9.53 4.35A1 1 0 0 0 8 5.2z"/></svg>'
+      + '<svg class="wa-voice-ico wa-voice-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="4.5" width="4" height="15" rx="1.4"/><rect x="13.5" y="4.5" width="4" height="15" rx="1.4"/></svg>'
+      + '</button><div class="wa-voice-wave" role="slider" tabindex="0" aria-label="Position de lecture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>'
+      + '<span class="wa-voice-time">0:00</span>';
+    var audio = root.querySelector('.wa-voice-audio');
+    audio.preload = preload || 'metadata';
+    audio.src = src;
+    initVoicePlayer(root);
+    return root;
+  };
+  initVoicePlayers(box);
   scrollDown();
 
   function appendMessage(m) {
@@ -204,12 +354,10 @@
     }
     if (m.attachment) {
       const name = m.attachment.toLowerCase();
-      let node;
+      let node = null;
       let isVoice = false;
-      if (/\.(mp3|ogg|wav|m4a|webm)$/.test(name)) {
-        node = document.createElement('audio');
-        node.controls = true;
-        node.className = 'attachment-audio';
+      if (/\.(mp3|ogg|wav|m4a|webm|aac|opus)$/.test(name)) {
+        node = window.LineupCreateVoice(m.attachment, 'metadata');
         isVoice = true;
       } else if (/\.(mp4|mov|mkv)$/.test(name)) {
         node = document.createElement('video');
@@ -226,10 +374,10 @@
         node.target = '_blank';
         node.textContent = 'Pièce jointe';
       }
-      node.src = m.attachment;
-      if (node.tagName === 'A') node.href = m.attachment;
-      if (node.tagName === 'IMG') { node.dataset.lightbox = m.attachment; node.dataset.title = 'Photo envoyée'; node.loading = 'lazy'; }
-      wrap.appendChild(node);
+      if (!isVoice) node.src = m.attachment;
+      if (node && node.tagName === 'A') node.href = m.attachment;
+      if (node && node.tagName === 'IMG') { node.dataset.lightbox = m.attachment; node.dataset.title = 'Photo envoyée'; node.loading = 'lazy'; }
+      if (node) wrap.appendChild(node);
       if (!isVoice) {
         const attachActions = document.createElement('div');
         attachActions.className = 'attach-actions';

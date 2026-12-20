@@ -106,7 +106,14 @@
           var sub = document.createElement('span'); sub.textContent = 'Audio · ' + humanSize(f.size);
           meta.appendChild(strong); meta.appendChild(sub);
           card.appendChild(ic); card.appendChild(meta);
-          var au = document.createElement('audio'); au.src = url; au.controls = true; au.preload = 'metadata'; card.appendChild(au);
+          var au;
+          if (window.LineupCreateVoice) {
+            au = window.LineupCreateVoice(url, 'metadata');
+            au.classList.add('wa-voice-preview');
+          } else {
+            au = document.createElement('audio'); au.src = url; au.controls = true; au.preload = 'metadata';
+          }
+          card.appendChild(au);
           card.appendChild(rm);
         } else {
           var ic2 = document.createElement('span'); ic2.className = 'wa-attach-ico'; ic2.innerHTML = svgIcon('i-clip');

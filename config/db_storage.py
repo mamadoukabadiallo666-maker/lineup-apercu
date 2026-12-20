@@ -79,8 +79,50 @@ def _safe_media_type(path):
     return ext, SAFE_MEDIA_TYPES.get(ext)
 
 
+def _media_response(request, data, content_type):
+    total = len(data)
+    start = 0
+    end = total - 1
+    status = 200
+    range_header = ""
+    try:
+        range_header = request.headers.get("Range", "")
+    except Exception:
+        range_header = request.META.get("HTTP_RANGE", "")
+    if total and range_header.startswith("bytes="):
+        spec = range_header.split("=", 1)[1].split(",", 1)[0].strip()
+        try:
+            if "-" in spec:
+                first, last = spec.split("-", 1)
+                if first == "":
+                    suffix = int(last)
+                    if suffix <= 0:
+                        raise ValueError
+                    start = max(0, total - suffix)
+                else:
+                    start = int(first)
+                    end = int(last) if last else total - 1
+                if start < 0 or start >= total or end < start:
+                    return HttpResponse(status=416, headers={"Content-Range": f"bytes */{total}", "Accept-Ranges": "bytes"})
+                end = min(end, total - 1)
+                status = 206
+        except (ValueError, TypeError):
+            start, end, status = 0, total - 1, 200
+    payload = data[start:end + 1] if total else b""
+    response = HttpResponse(payload, status=status, content_type=content_type)
+    response["Content-Length"] = str(len(payload))
+    response["Accept-Ranges"] = "bytes"
+    if status == 206:
+        response["Content-Range"] = f"bytes {start}-{end}/{total}"
+    response["Cache-Control"] = "private, max-age=86400"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Content-Disposition"] = "inline"
+    return response
+
+
 def db_media(request, path):
-    """Sert les fichiers stockes dans la base avec un type controle."""
+    """Sert les fichiers stockés dans la base avec un type contrôlé et les plages audio/vidéo."""
     from accounts.models import StoredFile
 
     ext, content_type = _safe_media_type(path)
@@ -91,16 +133,7 @@ def db_media(request, path):
             if stored_type.startswith("image/"):
                 content_type = stored_type
         data = bytes(record.content)
-        response = HttpResponse(
-            data,
-            content_type=content_type or "application/octet-stream",
-        )
-        response["Content-Length"] = str(len(data))
-        response["Cache-Control"] = "private, max-age=86400"
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
-        response["Content-Disposition"] = "inline" if content_type else "attachment"
-        return response
+        return _media_response(request, data, content_type or "application/octet-stream")
     from django.views.static import serve as static_serve
 
     if not content_type:
@@ -108,6 +141,7 @@ def db_media(request, path):
     try:
         resp = static_serve(request, path, document_root=settings.MEDIA_ROOT)
         resp["Content-Type"] = content_type
+        resp["Accept-Ranges"] = "bytes"
         resp["X-Content-Type-Options"] = "nosniff"
         resp["Content-Security-Policy"] = "default-src 'none'; sandbox"
         return resp

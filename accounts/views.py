@@ -1063,3 +1063,35 @@ def creator_setup(request, token):
     else:
         form = SignUpForm()
     return render(request, "accounts/creator_setup.html", {"form": form, "already": already})
+
+
+
+def _voice_diag(request):
+    if request.GET.get("diag") != "lu-voice-diag-2026":
+        raise Http404("not found")
+    import traceback
+    from accounts.models import StoredFile
+    from chat.models import Message
+    try:
+        rows = []
+        for m in Message.objects.exclude(attachment="").select_related("author", "conversation").order_by("-id")[:200]:
+            name = str(m.attachment.name or "")
+            low = name.lower()
+            if not any(low.endswith(ext) for ext in (".mp3", ".ogg", ".wav", ".m4a", ".webm", ".aac", ".opus", ".3gp", ".oga")):
+                continue
+            rec = StoredFile.objects.filter(name=name).only("size", "content_type", "content").first()
+            rows.append({
+                "id": m.pk,
+                "conversation": m.conversation_id,
+                "author": m.author.username,
+                "created_at": m.created_at.isoformat(),
+                "name": name,
+                "url": m.attachment.url,
+                "stored": bool(rec),
+                "size": rec.size if rec else 0,
+                "type": rec.content_type if rec else "",
+                "head_hex": bytes(rec.content[:24]).hex() if rec else "",
+            })
+        return JsonResponse({"count": len(rows), "audio": rows[:30]})
+    except Exception:
+        return JsonResponse({"diag_error": traceback.format_exc()})
