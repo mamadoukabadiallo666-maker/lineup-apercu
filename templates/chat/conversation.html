@@ -72,7 +72,7 @@
           <audio class="attachment-audio" src="{{ message.attachment.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>
         {% elif ".mp4" in message.attachment.name or ".mov" in message.attachment.name or ".mkv" in message.attachment.name %}
           <video class="attachment-video" src="{{ message.attachment.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
-        {% elif ".jpg" in message.attachment.name or ".jpeg" in message.attachment.name or ".png" in message.attachment.name or ".gif" in message.attachment.name or ".webp" in message.attachment.name %}
+        {% elif ".jpg" in message.attachment.name or ".jpeg" in message.attachment.name or ".jpe" in message.attachment.name or ".jfif" in message.attachment.name or ".png" in message.attachment.name or ".apng" in message.attachment.name or ".gif" in message.attachment.name or ".webp" in message.attachment.name or ".bmp" in message.attachment.name or ".tif" in message.attachment.name or ".tiff" in message.attachment.name or ".heic" in message.attachment.name or ".heif" in message.attachment.name or ".avif" in message.attachment.name or ".jxl" in message.attachment.name or ".svg" in message.attachment.name or ".ico" in message.attachment.name or ".psd" in message.attachment.name or ".dng" in message.attachment.name or ".cr2" in message.attachment.name or ".cr3" in message.attachment.name or ".nef" in message.attachment.name or ".arw" in message.attachment.name or ".raf" in message.attachment.name or ".rw2" in message.attachment.name or ".orf" in message.attachment.name or ".pef" in message.attachment.name or ".srw" in message.attachment.name %}
           <img class="attachment-image" src="{{ message.attachment.url }}" alt="Image envoyée" data-lightbox="{{ message.attachment.url }}" data-title="Photo envoyée" loading="lazy" decoding="async">
         {% else %}
           <a class="attachment" href="{{ message.attachment.url }}" target="_blank">
@@ -127,9 +127,9 @@
   <button type="button" class="icon-btn clip" id="btn-attach" title="Joindre une photo, une vidéo ou un fichier" aria-label="Joindre un fichier">
     <svg class="icon"><use href="#i-clip"></use></svg>
   </button>
-  <input type="file" name="attachment" id="att-photos" accept="image/*" hidden>
+  <input type="file" name="attachment" id="att-photos" accept="image/*,.heic,.heif,.avif,.jfif,.bmp,.tif,.tiff,.svg,.dng,.cr2,.cr3,.nef,.arw,.raf" hidden>
   <input type="file" name="attachment" id="att-videos" accept="video/*" hidden>
-  <input type="file" name="attachment" id="att-camera" accept="image/*" capture="environment" hidden>
+  <input type="file" name="attachment" id="att-camera" accept="image/*,.heic,.heif,.avif,.jfif,.bmp,.tif,.tiff,.svg,.dng,.cr2,.cr3,.nef,.arw,.raf" capture="environment" hidden>
   <input type="file" name="attachment" id="att-doc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.ods,.odp,.zip,.rar,.7z,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,application/rtf,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,application/zip,application/x-zip-compressed,application/x-rar-compressed,application/vnd.rar,application/x-7z-compressed" hidden>
   <input type="file" name="attachment" id="att-audio" accept="audio/*" hidden>
   <textarea name="body" id="body" rows="1" placeholder="Message…" maxlength="4000"></textarea>
@@ -216,7 +216,7 @@
         node.controls = true;
         node.playsInline = true;
         node.className = 'attachment-video';
-      } else if (/\.(jpg|jpeg|png|gif|webp)$/.test(name)) {
+      } else if (/\.(jpg|jpeg|jpe|jfif|png|apng|gif|webp|bmp|tif|tiff|heic|heif|avif|jxl|svg|ico|psd|dng|cr2|cr3|nef|arw|raf|rw2|orf|pef|srw)$/.test(name)) {
         node = document.createElement('img');
         node.className = 'attachment-image';
         node.alt = 'Image envoyée';

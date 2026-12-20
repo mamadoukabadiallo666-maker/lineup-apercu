@@ -1,6 +1,6 @@
 from django import forms
 
-from config.uploads import validate_upload
+from config.uploads import PHOTO_ACCEPT, validate_upload
 
 from .models import Comment, Post, Reel
 
@@ -12,7 +12,8 @@ class PostForm(forms.ModelForm):
         widgets = {
             "body": forms.Textarea(
                 attrs={"rows": 4, "maxlength": 2000, "placeholder": "Quoi de neuf ?"}
-            )
+            ),
+            "image": forms.ClearableFileInput(attrs={"accept": PHOTO_ACCEPT})
         }
         labels = {
             "body": "",

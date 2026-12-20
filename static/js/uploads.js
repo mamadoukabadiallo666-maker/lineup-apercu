@@ -93,7 +93,7 @@
         card.className = 'wa-attach-card';
         var rm = closeButton('Retirer la pièce jointe');
         rm.addEventListener('click', function () { input.value = ''; clear(); });
-        if (t.indexOf('image/') === 0) {
+        if (t.indexOf('image/') === 0 || /\.(jpe?g|jfif|png|apng|gif|webp|bmp|tiff?|heic|heif|avif|jxl|svg|ico|psd|dng|cr[23]|nef|arw|raf|rw2|orf|pef|srw)$/i.test(f.name || '')) {
           var img = document.createElement('img'); img.src = url; img.alt = 'Aperçu de la photo'; card.appendChild(img);
           card.appendChild(rm);
         } else if (t.indexOf('video/') === 0) {

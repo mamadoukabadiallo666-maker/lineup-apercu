@@ -61,13 +61,15 @@ class DatabaseStorage(Storage):
         return reverse("db_media", kwargs={"path": name})
 
 
-SAFE_MEDIA_TYPES = {
-    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
-    ".gif": "image/gif", ".webp": "image/webp",
-    ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+from config.uploads import IMAGE_EXTENSIONS
+
+SAFE_MEDIA_TYPES = {("." + ext): mime for ext, mime in IMAGE_EXTENSIONS.items()}
+SAFE_MEDIA_TYPES.update({
+    ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".mkv": "video/x-matroska",
+    ".3gp": "video/3gpp",
     ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
     ".wav": "audio/wav", ".aac": "audio/aac",
-}
+})
 
 
 def _safe_media_type(path):
@@ -84,6 +86,10 @@ def db_media(request, path):
     ext, content_type = _safe_media_type(path)
     record = StoredFile.objects.filter(name=path).first()
     if record is not None:
+        if not content_type:
+            stored_type = (record.content_type or "").lower().split(";")[0].strip()
+            if stored_type.startswith("image/"):
+                content_type = stored_type
         data = bytes(record.content)
         response = HttpResponse(
             data,
