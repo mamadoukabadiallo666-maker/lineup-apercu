@@ -232,6 +232,11 @@ def create_group(request):
 
 @login_required
 def conversation(request, pk):
+    # Adresse versionnée : force le téléphone à recharger la dernière page de discussion.
+    if request.method == "GET" and request.GET.get("v") != "11":
+        params = request.GET.copy()
+        params["v"] = "11"
+        return redirect(f"{reverse('conversation', args=[pk])}?{params.urlencode()}")
     conversation = get_object_or_404(Conversation, pk=pk)
     participant = _membership_or_404(conversation, request.user)
 
