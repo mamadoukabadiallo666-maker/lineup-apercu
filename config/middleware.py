@@ -28,8 +28,11 @@ class AdminLoginThrottleMiddleware:
     def __call__(self, request):
         if request.path.rstrip("/") == "/admin/login" and request.method == "POST":
             username = (request.POST.get("username") or "").strip().lower()[:150]
-            ip = request.META.get("REMOTE_ADDR", "")[:64]
-            key = f"lu-admin-fail:{ip}:{username}"
+            if username:
+                key = f"lu-admin-fail:user:{username}"
+            else:
+                ip = request.META.get("REMOTE_ADDR", "")[:64]
+                key = f"lu-admin-fail:ip:{ip}"
             if cache.get(key, 0) >= self.MAX_ATTEMPTS:
                 return HttpResponse(
                     "Trop de tentatives. Réessayez dans 15 minutes.",

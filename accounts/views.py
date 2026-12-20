@@ -46,8 +46,10 @@ class ThrottledLoginView(LoginView):
 
     def _key(self):
         username = (self.request.POST.get("username") or "").strip().lower()[:150]
+        if username:
+            return f"lu-login-fail:user:{username}"
         ip = self.request.META.get("REMOTE_ADDR", "")[:64]
-        return f"lu-login-fail:{ip}:{username}"
+        return f"lu-login-fail:ip:{ip}"
 
     def post(self, request, *args, **kwargs):
         if cache.get(self._key(), 0) >= self.MAX_ATTEMPTS:
