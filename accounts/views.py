@@ -1,6 +1,7 @@
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,7 +10,7 @@ from django.views.decorators.http import require_POST
 
 from notifications.services import notify
 
-from .forms import ProfileForm, SignUpForm
+from .forms import AccountForm, ProfileForm, SignUpForm
 from .models import Follow, Friendship, friendship_between, are_friends
 
 
@@ -177,6 +178,32 @@ def remove_friend(request, username):
         link.delete()
     messages.info(request, f"{target.profile.name} a été retiré de vos amis.")
     return redirect(request.POST.get("next") or reverse("profile", args=[username]))
+
+
+@login_required
+def settings_hub(request):
+    return render(request, "accounts/settings.html")
+
+
+@login_required
+def account_settings(request):
+    form = AccountForm(request.POST or None, instance=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Informations du compte mises à jour.")
+        return redirect("account_settings")
+    return render(request, "accounts/account_settings.html", {"form": form})
+
+
+@login_required
+def password_change(request):
+    form = PasswordChangeForm(request.user, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        update_session_auth_hash(request, user)
+        messages.success(request, "Mot de passe modifié avec succès.")
+        return redirect("settings_hub")
+    return render(request, "accounts/password_change.html", {"form": form})
 
 
 @login_required

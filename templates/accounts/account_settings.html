@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Informations personnelles · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Informations personnelles</h1>
+  <p class="meta">Ces informations servent à vous identifier sur LineUp.</p>
+  <form class="card form" method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{% url 'settings_hub' %}">Annuler</a>
+      <button class="btn" type="submit">Enregistrer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

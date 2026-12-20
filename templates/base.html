@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}LineUp{% endblock %}</title>
   <meta name="theme-color" content="#0b141a">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=4">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=5">
 </head>
 <body>
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -156,9 +156,9 @@
       <p class="lu-group-title">Réglages</p>
       <a class="lu-item" href="{% url 'edit_profile' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>Modifier mon profil</span></a>
       <a class="lu-item" href="{% url 'notifications' %}"><svg class="icon"><use href="#i-bell"></use></svg><span>Notifications</span></a>
-      <button class="lu-item" type="button" data-soon="Paramètres"><svg class="icon"><use href="#i-gear"></use></svg><span>Paramètres</span><small class="lu-soon">Bientôt</small></button>
-      <button class="lu-item" type="button" data-soon="Confidentialité"><svg class="icon"><use href="#i-shield"></use></svg><span>Confidentialité</span><small class="lu-soon">Bientôt</small></button>
-      <button class="lu-item" type="button" data-soon="Aide et assistance"><svg class="icon"><use href="#i-help"></use></svg><span>Aide et assistance</span><small class="lu-soon">Bientôt</small></button>
+      <a class="lu-item" href="{% url 'settings_hub' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>Paramètres</span></a>
+      <a class="lu-item" href="{% url 'settings_hub' %}#confidentialite"><svg class="icon"><use href="#i-shield"></use></svg><span>Confidentialité</span></a>
+      <a class="lu-item" href="{% url 'settings_hub' %}#aide"><svg class="icon"><use href="#i-help"></use></svg><span>Aide et assistance</span></a>
       <form method="post" action="{% url 'logout' %}" class="lu-logout-form">
         {% csrf_token %}
         <button class="lu-item lu-danger" type="submit"><svg class="icon"><use href="#i-logout"></use></svg><span>Se déconnecter</span></button>

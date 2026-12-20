@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Paramètres · LineUp{% endblock %}
+{% block content %}
+<div class="narrow settings-page">
+  <h1>Paramètres</h1>
+
+  <div class="card settings-hero">
+    {% if user.profile.avatar %}<img class="avatar settings-avatar" src="{{ user.profile.avatar.url }}" alt="">{% else %}<span class="avatar settings-avatar">{{ user.profile.initials }}</span>{% endif %}
+    <div class="settings-hero-id">
+      <strong>{{ user.profile.name }}</strong>
+      <span class="meta">@{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</span>
+    </div>
+    <a class="btn btn-small" href="{% url 'edit_profile' %}">Modifier</a>
+  </div>
+
+  <h2 class="settings-group-title">Compte</h2>
+  <div class="list settings-list">
+    <a class="row settings-row" href="{% url 'account_settings' %}">
+      <span class="settings-ico"><svg class="icon"><use href="#i-user"></use></svg></span>
+      <span class="row-main"><span class="name">Informations personnelles</span><span class="meta">Nom, nom d'utilisateur et adresse e-mail</span></span>
+      <span class="settings-chev">›</span>
+    </a>
+    <a class="row settings-row" href="{% url 'edit_profile' %}">
+      <span class="settings-ico"><svg class="icon"><use href="#i-image"></use></svg></span>
+      <span class="row-main"><span class="name">Profil public</span><span class="meta">Photo, bio, ville et site web</span></span>
+      <span class="settings-chev">›</span>
+    </a>
+    <a class="row settings-row" href="{% url 'password_change' %}">
+      <span class="settings-ico"><svg class="icon"><use href="#i-shield"></use></svg></span>
+      <span class="row-main"><span class="name">Mot de passe et sécurité</span><span class="meta">Modifier votre mot de passe</span></span>
+      <span class="settings-chev">›</span>
+    </a>
+  </div>
+
+  <h2 class="settings-group-title" id="confidentialite">Confidentialité</h2>
+  <div class="card settings-info">
+    <p><strong>Messages et appels :</strong> réservés à vos amis acceptés.</p>
+    <p><strong>Publications :</strong> vous choisissez l'audience à chaque publication (Public, Amis ou Privé).</p>
+    <p><strong>E-mail :</strong> jamais affiché sur votre profil public.</p>
+    <div class="settings-info-actions"><a class="btn btn-small btn-ghost" href="{% url 'friend_requests' %}">Gérer mes amis</a></div>
+  </div>
+
+  <h2 class="settings-group-title" id="aide">Aide et assistance</h2>
+  <div class="card settings-info">
+    <p>LineUp regroupe vos discussions, vos statuts et votre fil d'actualité dans un seul espace.</p>
+    <p>Pour toute question sur votre compte, commencez par vérifier vos informations personnelles et votre adresse e-mail ci-dessus.</p>
+  </div>
+
+  <h2 class="settings-group-title">Session</h2>
+  <div class="list settings-list">
+    <form method="post" action="{% url 'logout' %}" class="settings-logout-form">
+      {% csrf_token %}
+      <button class="row settings-row settings-logout" type="submit">
+        <span class="settings-ico danger"><svg class="icon"><use href="#i-logout"></use></svg></span>
+        <span class="row-main"><span class="name">Se déconnecter</span><span class="meta">Fermer votre session sur cet appareil</span></span>
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -658,3 +658,29 @@ img, video { max-width: 100%; }
 .composer-bar.voice-recording > #mic { display: none !important; }
 .composer-bar.voice-recording .send { background: #25d366; color: #fff; box-shadow: 0 0 0 4px rgba(37,211,102,.14); }
 @media (max-width: 360px) { .voice-hint { display: none; } }
+
+
+/* Paramètres LineUp */
+.settings-page { padding-bottom: 24px; }
+.settings-hero { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: var(--radius); }
+.settings-avatar { width: 58px; height: 58px; font-size: 1.2rem; flex: none; }
+.settings-hero-id { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.settings-hero-id strong { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settings-group-title { font-size: .82rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 6px 7px; }
+.settings-list { margin-bottom: 6px; }
+.settings-row { align-items: center; color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
+.settings-row:last-child { border-bottom: 0; }
+.settings-ico { width: 38px; height: 38px; border-radius: 50%; background: var(--panel-2); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.settings-ico .icon { width: 20px; height: 20px; }
+.settings-ico.danger { color: var(--danger); }
+.settings-row .row-main { display: flex; flex-direction: column; gap: 1px; text-align: left; }
+.settings-row .name { font-weight: 600; font-size: .93rem; }
+.settings-chev { color: var(--muted); font-size: 1.45rem; line-height: 1; flex: none; padding-left: 4px; }
+.settings-info { border-radius: var(--radius); padding: 14px 16px; }
+.settings-info p { font-size: .88rem; color: var(--text); margin-bottom: 8px; }
+.settings-info p strong { color: var(--text); }
+.settings-info-actions { display: flex; justify-content: flex-start; margin-top: 6px; }
+.settings-logout-form { margin: 0; }
+.settings-logout { width: 100%; background: transparent; border: 0; font: inherit; cursor: pointer; text-align: left; display: flex; }
+.settings-logout .name { color: var(--danger); }
+@media (max-width: 430px) { .settings-hero { padding: 13px; } .settings-info p { font-size: .85rem; } }
