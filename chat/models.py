@@ -132,3 +132,52 @@ class MessageReaction(models.Model):
 
     class Meta:
         unique_together = ("message", "user")
+
+
+class Call(models.Model):
+    """Appel audio ou vidéo entre les deux membres d'une discussion privée.
+
+    La signalisation WebRTC (offre, réponse, candidats ICE) transite par la base
+    et les vues de polling ; le son et l'image passent en direct entre les pairs.
+    """
+
+    KIND_CHOICES = [("audio", "Audio"), ("video", "Vidéo")]
+    STATUS_CHOICES = [
+        ("ringing", "Sonnerie"),
+        ("accepted", "En cours"),
+        ("declined", "Refusé"),
+        ("ended", "Terminé"),
+    ]
+
+    conversation = models.ForeignKey(
+        Conversation, on_delete=models.CASCADE, related_name="calls"
+    )
+    caller = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="outgoing_calls",
+    )
+    callee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="incoming_calls",
+    )
+    kind = models.CharField("type", max_length=8, choices=KIND_CHOICES, default="audio")
+    status = models.CharField(
+        "état", max_length=10, choices=STATUS_CHOICES, default="ringing"
+    )
+    offer = models.TextField(blank=True, default="")
+    answer = models.TextField(blank=True, default="")
+    caller_ice = models.TextField(blank=True, default="[]")
+    callee_ice = models.TextField(blank=True, default="[]")
+    created_at = models.DateTimeField(auto_now_add=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "appel"
+        verbose_name_plural = "appels"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Appel {self.kind} {self.caller} → {self.callee} ({self.status})"

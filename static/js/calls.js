@@ -1,0 +1,156 @@
+(function () {
+  var cfg = window.LINEUP_CALLS;
+  if (!cfg || !window.RTCPeerConnection) return;
+  var overlay = document.getElementById('call-overlay');
+  var titleEl = document.getElementById('call-title');
+  var statusEl = document.getElementById('call-status');
+  var acceptBtn = document.getElementById('call-accept');
+  var declineBtn = document.getElementById('call-decline');
+  var hangupBtn = document.getElementById('call-hangup');
+  var remoteVideo = document.getElementById('call-remote');
+  var localVideo = document.getElementById('call-local');
+  var remoteWrap = document.getElementById('call-remote-wrap');
+  var btnAudio = document.getElementById('btn-call-audio');
+  var btnVideo = document.getElementById('btn-call-video');
+  if (!overlay) return;
+  var pc = null, localStream = null, call = null, isCaller = false, kind = 'audio';
+  var processed = 0, pendingRemote = [], tick = 0, busy = false, incoming = null, ringTimer = null;
+  var ICE = { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+  ] };
+  function csrf() { var el = document.querySelector('[name=csrfmiddlewaretoken]'); return el ? el.value : ''; }
+  function post(url, data) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(data || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || 'Erreur serveur'); return j; }); });
+  }
+  function get(url) { return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { if (!r.ok) throw new Error('Erreur réseau'); return r.json(); }); }
+  function urlFor(tpl, id) { return tpl.replace('/0/', '/' + id + '/'); }
+  function showOverlay() { overlay.classList.remove('hidden'); }
+  function hideOverlay() { overlay.classList.add('hidden'); }
+  function setStatus(s) { statusEl.textContent = s; }
+  function setScreen(s) { overlay.classList.remove('ringing', 'incall'); if (s) overlay.classList.add(s); }
+  function updateButtons(mode) {
+    acceptBtn.classList.toggle('hidden', mode !== 'incoming');
+    declineBtn.classList.toggle('hidden', mode !== 'incoming');
+    hangupBtn.classList.toggle('hidden', !(mode === 'outgoing' || mode === 'incall'));
+  }
+  function vibrate() { if (navigator.vibrate) { try { navigator.vibrate([600, 400, 600, 400]); } catch (e) {} } }
+  var ac = null;
+  function beep() {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      ac = ac || new C(); if (ac.state === 'suspended') ac.resume();
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = 880; g.gain.value = 0.06;
+      o.connect(g); g.connect(ac.destination); o.start();
+      setTimeout(function () { try { o.stop(); } catch (e) {} }, 450);
+    } catch (e) {}
+  }
+  function startRing() { stopRing(); var doRing = function () { vibrate(); beep(); }; doRing(); ringTimer = setInterval(doRing, 2200); }
+  function stopRing() { if (ringTimer) { clearInterval(ringTimer); ringTimer = null; } if (navigator.vibrate) { try { navigator.vibrate(0); } catch (e) {} } }
+  function resetMedia() {
+    if (localStream) { localStream.getTracks().forEach(function (t) { t.stop(); }); localStream = null; }
+    if (pc) { try { pc.ontrack = null; pc.onicecandidate = null; pc.close(); } catch (e) {} pc = null; }
+    if (remoteVideo) remoteVideo.srcObject = null;
+    if (localVideo) { localVideo.srcObject = null; localVideo.classList.add('hidden'); }
+    if (remoteWrap) remoteWrap.classList.remove('video-on');
+    processed = 0; pendingRemote = [];
+  }
+  function finish() { stopRing(); resetMedia(); call = null; isCaller = false; incoming = null; busy = false; setScreen(''); hideOverlay(); updateButtons('none'); }
+  function getMedia(k) {
+    var constraints = { audio: true, video: k === 'video' ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false };
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Ce navigateur ne permet pas les appels.'));
+    return navigator.mediaDevices.getUserMedia(constraints);
+  }
+  function createPeer() {
+    pc = new RTCPeerConnection(ICE);
+    localStream.getTracks().forEach(function (track) { pc.addTrack(track, localStream); });
+    if (kind === 'video' && localVideo) { localVideo.srcObject = localStream; localVideo.muted = true; localVideo.classList.remove('hidden'); }
+    pc.ontrack = function (e) {
+      if (remoteVideo) {
+        remoteVideo.srcObject = (e.streams && e.streams[0]) ? e.streams[0] : new MediaStream([e.track]);
+        try { remoteVideo.play(); } catch (err) {}
+      }
+      if (remoteWrap && kind === 'video') remoteWrap.classList.add('video-on');
+    };
+    pc.onicecandidate = function (e) {
+      if (e.candidate && call && call.id) post(urlFor(cfg.iceUrl, call.id), { candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }).catch(function () {});
+    };
+    pc.onconnectionstatechange = function () {
+      if (!pc || !call) return;
+      if (pc.connectionState === 'connected') { setStatus(kind === 'video' ? 'En communication vidéo' : 'En communication'); setScreen('incall'); updateButtons('incall'); }
+      else if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') { setStatus('Connexion perdue'); setTimeout(function () { if (call) finish(); }, 1500); }
+    };
+  }
+  function flushRemoteIce() { if (!pc || !pc.remoteDescription) return; pendingRemote.forEach(function (c) { try { pc.addIceCandidate(c).catch(function () {}); } catch (e) {} }); pendingRemote = []; }
+  function addRemoteCandidates(list) {
+    if (!list || !list.length) return;
+    for (var i = processed; i < list.length; i++) {
+      var c = list[i];
+      if (!pc || !pc.remoteDescription) pendingRemote.push(c);
+      else { try { pc.addIceCandidate(c).catch(function () {}); } catch (e) {} }
+    }
+    if (list.length > processed) processed = list.length;
+  }
+  function startCall(k) {
+    if (call || busy) return; busy = true; kind = k; isCaller = true; stopRing();
+    showOverlay(); setScreen('ringing'); titleEl.textContent = cfg.peerName;
+    setStatus(k === 'video' ? 'Appel vidéo en cours…' : 'Appel audio en cours…'); updateButtons('outgoing');
+    getMedia(k).then(function (stream) { localStream = stream; call = { id: null }; createPeer(); return pc.createOffer(); })
+      .then(function (offer) { return pc.setLocalDescription(offer).then(function () { return pc.localDescription.sdp; }); })
+      .then(function (sdp) { return post(cfg.startUrl, { kind: k, offer: sdp }); })
+      .then(function (data) { call.id = data.call_id; setStatus('Sonnerie…'); busy = false; })
+      .catch(function (err) { busy = false; setStatus(err && err.message ? err.message : 'Appel impossible.'); setTimeout(finish, 2000); });
+  }
+  function onIncoming(c) {
+    incoming = c; kind = c.kind; isCaller = false; showOverlay(); setScreen('ringing');
+    titleEl.textContent = c.caller_name || cfg.peerName; setStatus(c.kind === 'video' ? 'Appel vidéo entrant…' : 'Appel audio entrant…');
+    updateButtons('incoming'); startRing();
+  }
+  function acceptCall() {
+    if (!incoming || busy) return; busy = true; var inc = incoming; stopRing(); kind = inc.kind; isCaller = false; call = { id: inc.id };
+    updateButtons('none'); setStatus('Connexion…');
+    get('/appels/' + inc.id + '/etat/').then(function (state) {
+      if (state.status !== 'ringing') throw new Error('Appel terminé.');
+      return getMedia(kind).then(function (stream) { localStream = stream; createPeer(); return pc.setRemoteDescription({ type: 'offer', sdp: state.offer }); })
+        .then(function () { addRemoteCandidates(state.candidates || []); return pc.createAnswer(); })
+        .then(function (answer) { return pc.setLocalDescription(answer).then(function () { return pc.localDescription.sdp; }); })
+        .then(function (sdp) { return post(urlFor(cfg.responseUrl, inc.id), { action: 'accept', answer: sdp }); });
+    }).then(function () { setStatus(kind === 'video' ? 'En communication vidéo' : 'En communication'); setScreen('incall'); updateButtons('incall'); busy = false; })
+      .catch(function (err) { busy = false; setStatus(err && err.message ? err.message : 'Impossible de répondre.'); try { post(urlFor(cfg.responseUrl, inc.id), { action: 'decline' }).catch(function () {}); } catch (e) {} setTimeout(finish, 1500); });
+  }
+  function declineCall() { if (!incoming) return; var id = incoming.id; stopRing(); post(urlFor(cfg.responseUrl, id), { action: 'decline' }).catch(function () {}).then(function () { finish(); }); }
+  function hangup() { if (!call) { finish(); return; } var id = call.id; stopRing(); resetMedia(); if (id) post(urlFor(cfg.endUrl, id), {}).catch(function () {}); finish(); }
+  function pollState() {
+    if (!call || !call.id || !pc || pc.__polling) return; pc.__polling = true;
+    get('/appels/' + call.id + '/etat/').then(function (state) {
+      if (!call) return;
+      if (state.status === 'declined') { setStatus('Appel refusé'); setTimeout(finish, 1300); return; }
+      if (state.status === 'ended') { setStatus('Appel terminé'); setTimeout(finish, 900); return; }
+      if (isCaller && state.status === 'accepted') {
+        if (!pc.currentRemoteDescription && state.answer) {
+          pc.setRemoteDescription({ type: 'answer', sdp: state.answer }).then(function () { flushRemoteIce(); addRemoteCandidates(state.candidates || []); setStatus(kind === 'video' ? 'En communication vidéo' : 'En communication'); setScreen('incall'); updateButtons('incall'); }).catch(function () {});
+        } else { addRemoteCandidates(state.candidates || []); }
+      } else if (!isCaller) { addRemoteCandidates(state.candidates || []); }
+    }).catch(function () {}).then(function () { if (pc) pc.__polling = false; });
+  }
+  function ticker() {
+    tick++;
+    if (call && call.id) { pollState(); return; }
+    if (call && !call.id) return;
+    if (incoming || busy) return;
+    if (tick % 2 !== 0) return;
+    get(cfg.incomingUrl).then(function (data) { if (data && data.call && !call && !incoming) onIncoming(data.call); }).catch(function () {});
+  }
+  setInterval(ticker, 1000);
+  if (btnAudio) btnAudio.addEventListener('click', function () { startCall('audio'); });
+  if (btnVideo) btnVideo.addEventListener('click', function () { startCall('video'); });
+  acceptBtn.addEventListener('click', acceptCall);
+  declineBtn.addEventListener('click', declineCall);
+  hangupBtn.addEventListener('click', hangup);
+  window.addEventListener('beforeunload', function () { if (call && call.id) { try { navigator.sendBeacon(urlFor(cfg.endUrl, call.id)); } catch (e) {} } });
+})();

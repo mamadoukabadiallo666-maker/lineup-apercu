@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load humanize %}
+{% load static %}
 {% block title %}{{ title }} · LineUp{% endblock %}
 {% block main_class %}chat-main{% endblock %}
 {% block content %}
@@ -12,6 +13,12 @@
     <strong>{{ title }}</strong>
     <span class="meta">{% if conversation.kind == "group" %}{{ members|length }} membres{% else %}Discussion privée{% endif %}</span>
   </div>
+  {% if conversation.kind == "private" and call_peer %}
+    <div class="call-actions">
+      <button type="button" class="icon-btn call-btn" id="btn-call-audio" title="Appel audio" aria-label="Appel audio"><svg class="icon"><use href="#i-phone"></use></svg></button>
+      <button type="button" class="icon-btn call-btn" id="btn-call-video" title="Appel vidéo" aria-label="Appel vidéo"><svg class="icon"><use href="#i-video"></use></svg></button>
+    </div>
+  {% endif %}
   {% if conversation.kind == "group" and participant.is_admin %}
     <form class="add-member" method="post" action="{% url 'add_member' conversation.pk %}">
       {% csrf_token %}
@@ -225,4 +232,55 @@
   });
 })();
 </script>
+
+{% if conversation.kind == "private" and call_peer %}
+<script>
+window.LINEUP_CALLS = {
+  conversationId: {{ conversation.pk }},
+  peerName: "{{ call_peer.profile.name|escapejs }}",
+  incomingUrl: "{% url 'incoming_call' conversation.pk %}",
+  startUrl: "{% url 'start_call' conversation.pk %}",
+  stateUrl: "{% url 'call_state' 0 %}",
+  responseUrl: "{% url 'call_response' 0 %}",
+  endUrl: "{% url 'end_call' 0 %}",
+  iceUrl: "{% url 'call_ice' 0 %}"
+};
+</script>
+<script src="{% static 'js/calls.js' %}"></script>
+<div id="call-overlay" class="call-overlay hidden" role="dialog" aria-modal="true" aria-label="Appel LineUp">
+  <div class="call-card">
+    <div class="call-icon"><svg class="icon"><use href="#i-phone"></use></svg></div>
+    <h3 id="call-title">Appel</h3>
+    <p id="call-status" class="call-status">…</p>
+    <div id="call-remote-wrap" class="call-remote-wrap"><video id="call-remote" autoplay playsinline></video></div>
+    <video id="call-local" class="call-local hidden" autoplay playsinline muted></video>
+    <div class="call-buttons">
+      <button type="button" id="call-accept" class="call-btn-green hidden">Accepter</button>
+      <button type="button" id="call-decline" class="call-btn-red hidden">Refuser</button>
+      <button type="button" id="call-hangup" class="call-btn-red hidden">Raccrocher</button>
+    </div>
+  </div>
+</div>
+<style>
+.call-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.call-btn { background: none; border: 0; color: var(--text); cursor: pointer; }
+.call-btn:active { background: var(--panel-2); }
+.call-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(5, 12, 20, .82); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.call-overlay.hidden, .call-buttons .hidden, .call-local.hidden { display: none !important; }
+.call-card { width: 100%; max-width: 360px; background: #101b26; color: #fff; border: 1px solid rgba(255,255,255,.12); border-radius: 22px; padding: 26px 20px 22px; text-align: center; box-shadow: 0 18px 60px rgba(0,0,0,.45); }
+.call-icon { width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; background: rgba(37, 211, 102, .16); color: #25d366; }
+.call-icon .icon { width: 32px; height: 32px; }
+.call-card h3 { margin: 0 0 4px; font-size: 1.25rem; }
+.call-status { margin: 0 0 16px; color: rgba(255,255,255,.7); font-size: .95rem; }
+.call-buttons { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.call-btn-green, .call-btn-red { border: 0; border-radius: 999px; padding: 13px 26px; font-weight: 700; font-size: 1rem; cursor: pointer; color: #fff; }
+.call-btn-green { background: #1faa59; }
+.call-btn-red { background: #e0443e; }
+.call-remote-wrap { width: 100%; border-radius: 16px; overflow: hidden; background: #000; margin-bottom: 14px; }
+.call-remote-wrap:not(.video-on) { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: .01; pointer-events: none; margin: 0; }
+.call-remote-wrap video { width: 100%; max-height: 46vh; display: block; background: #000; }
+.call-local { position: absolute; right: 16px; bottom: 90px; width: 105px; height: 150px; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,.75); background: #000; z-index: 10000; }
+@media (max-width: 430px) { .call-local { width: 90px; height: 128px; bottom: 100px; right: 12px; } }
+</style>
+{% endif %}
 {% endblock %}

@@ -12,4 +12,10 @@ urlpatterns = [
     path("messages/<int:pk>/reaction/", views.react_message, name="react_message"),
     path("messages/<int:pk>/epingle/", views.toggle_pin, name="toggle_pin"),
     path("discuter/<str:username>/", views.start_private, name="start_private"),
+    path("discussions/<int:pk>/appel/", views.start_call, name="start_call"),
+    path("discussions/<int:pk>/appel-entrant/", views.incoming_call, name="incoming_call"),
+    path("appels/<int:call_id>/etat/", views.call_state, name="call_state"),
+    path("appels/<int:call_id>/repondre/", views.call_response, name="call_response"),
+    path("appels/<int:call_id>/fin/", views.end_call, name="end_call"),
+    path("appels/<int:call_id>/ice/", views.call_ice, name="call_ice"),
 ]

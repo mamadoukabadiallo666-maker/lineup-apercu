@@ -1,3 +1,6 @@
+import json
+from datetime import timedelta
+
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -127,6 +130,11 @@ def conversation(request, pk):
         "participant": participant,
         "members": conversation.participants.select_related("user", "user__profile"),
         "pinned": conversation.messages.filter(pinned=True).last(),
+        "call_peer": (
+            conversation.members.exclude(pk=request.user.pk).select_related("profile").first()
+            if conversation.kind == "private"
+            else None
+        ),
     }
     return render(request, "chat/conversation.html", context)
 
@@ -254,3 +262,179 @@ def add_member(request, pk):
     else:
         flash.error(request, "Utilisateur introuvable.")
     return redirect("conversation", pk=conversation.pk)
+
+
+# ---------------------------------------------------------------------------
+# Appels audio et vidéo (WebRTC, signalisation par polling HTTP)
+# ---------------------------------------------------------------------------
+
+
+def _call_payload(request):
+    try:
+        data = json.loads((request.body or b"{}").decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        data = {}
+    return data if isinstance(data, dict) else {}
+
+
+def _safe_list(raw):
+    try:
+        value = json.loads(raw or "[]")
+    except (TypeError, ValueError):
+        return []
+    return value if isinstance(value, list) else []
+
+
+@login_required
+@require_POST
+def start_call(request, pk):
+    conversation = get_object_or_404(Conversation, pk=pk)
+    _membership_or_404(conversation, request.user)
+    if conversation.kind != "private":
+        return JsonResponse(
+            {"ok": False, "error": "Les appels ne sont disponibles que dans les discussions privées."},
+            status=400,
+        )
+    payload = _call_payload(request)
+    kind = payload.get("kind") if payload.get("kind") in ("audio", "video") else "audio"
+    offer = (payload.get("offer") or "").strip()
+    callee = conversation.members.exclude(pk=request.user.pk).first()
+    if callee is None or not are_friends(request.user, callee):
+        return JsonResponse(
+            {"ok": False, "error": "Vous devez être amis pour vous appeler."}, status=403
+        )
+    now = timezone.now()
+    Call.objects.filter(conversation=conversation, status__in=["ringing", "accepted"]).filter(
+        Q(caller=request.user) | Q(callee=request.user)
+    ).update(status="ended", ended_at=now)
+    call = Call.objects.create(
+        conversation=conversation,
+        caller=request.user,
+        callee=callee,
+        kind=kind,
+        status="ringing",
+        offer=offer,
+    )
+    try:
+        notify(
+            callee,
+            request.user,
+            "system",
+            f"{request.user.profile.name} vous appelle en {'vidéo' if kind == 'video' else 'audio'}.",
+            reverse("conversation", args=[conversation.pk]),
+        )
+    except Exception:
+        pass
+    return JsonResponse({"ok": True, "call_id": call.pk})
+
+
+@login_required
+def incoming_call(request, pk):
+    conversation = get_object_or_404(Conversation, pk=pk)
+    _membership_or_404(conversation, request.user)
+    cutoff = timezone.now() - timedelta(seconds=75)
+    call = (
+        Call.objects.filter(
+            conversation=conversation,
+            callee=request.user,
+            status="ringing",
+            created_at__gte=cutoff,
+        )
+        .select_related("caller__profile")
+        .order_by("-created_at")
+        .first()
+    )
+    if call is None:
+        return JsonResponse({"call": None})
+    return JsonResponse(
+        {
+            "call": {
+                "id": call.pk,
+                "kind": call.kind,
+                "caller_name": call.caller.profile.name,
+            }
+        }
+    )
+
+
+@login_required
+def call_state(request, call_id):
+    call = get_object_or_404(Call, pk=call_id)
+    if request.user.pk not in (call.caller_id, call.callee_id):
+        from django.http import Http404
+
+        raise Http404("Appel introuvable.")
+    is_caller = request.user.pk == call.caller_id
+    peer = call.callee if is_caller else call.caller
+    return JsonResponse(
+        {
+            "id": call.pk,
+            "status": call.status,
+            "kind": call.kind,
+            "is_caller": is_caller,
+            "peer_name": peer.profile.name,
+            "offer": "" if is_caller else call.offer,
+            "answer": call.answer if is_caller else "",
+            "candidates": _safe_list(call.callee_ice if is_caller else call.caller_ice),
+        }
+    )
+
+
+@login_required
+@require_POST
+def call_response(request, call_id):
+    call = get_object_or_404(Call, pk=call_id)
+    if call.callee_id != request.user.pk:
+        return JsonResponse({"ok": False, "error": "Action réservée au destinataire."}, status=403)
+    if call.status != "ringing":
+        return JsonResponse(
+            {"ok": False, "error": "Cet appel n'est plus en attente.", "status": call.status},
+            status=409,
+        )
+    payload = _call_payload(request)
+    now = timezone.now()
+    if payload.get("action") == "accept":
+        call.status = "accepted"
+        call.answer = (payload.get("answer") or "").strip()
+        call.accepted_at = now
+        call.save(update_fields=["status", "answer", "accepted_at"])
+        return JsonResponse({"ok": True, "status": "accepted"})
+    call.status = "declined"
+    call.ended_at = now
+    call.save(update_fields=["status", "ended_at"])
+    return JsonResponse({"ok": True, "status": "declined"})
+
+
+@login_required
+@require_POST
+def end_call(request, call_id):
+    call = get_object_or_404(Call, pk=call_id)
+    if request.user.pk not in (call.caller_id, call.callee_id):
+        from django.http import Http404
+
+        raise Http404("Appel introuvable.")
+    if call.status in ("ringing", "accepted"):
+        call.status = "ended"
+        call.ended_at = timezone.now()
+        call.save(update_fields=["status", "ended_at"])
+    return JsonResponse({"ok": True, "status": call.status})
+
+
+@login_required
+@require_POST
+def call_ice(request, call_id):
+    call = get_object_or_404(Call, pk=call_id)
+    if request.user.pk not in (call.caller_id, call.callee_id):
+        return JsonResponse({"ok": False, "error": "Appel introuvable."}, status=404)
+    payload = _call_payload(request)
+    candidate = payload.get("candidate")
+    if not candidate:
+        return JsonResponse({"ok": True})
+    field = "caller_ice" if request.user.pk == call.caller_id else "callee_ice"
+    candidates = _safe_list(getattr(call, field))
+    candidates.append(candidate)
+    if len(candidates) > 120:
+        candidates = candidates[-100:]
+    setattr(call, field, json.dumps(candidates))
+    call.save(update_fields=[field])
+    return JsonResponse({"ok": True})
