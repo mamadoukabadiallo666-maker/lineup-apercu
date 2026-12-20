@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Tableau de bord · LineUp{% endblock %}
+{% block content %}
+<style>
+.dash-page { max-width: 720px; margin: 0 auto; padding-bottom: 22px; color: var(--text); }
+.dash-hero { position: relative; display: flex; align-items: center; gap: 14px; padding: 18px 16px; border-radius: 18px; background: linear-gradient(135deg, rgba(0,168,132,.24), rgba(0,168,132,.04) 58%), var(--panel); border: 1px solid var(--line); margin-bottom: 10px; overflow: hidden; }
+.dash-hero::after { content: ""; position: absolute; right: -34px; top: -44px; width: 150px; height: 150px; border-radius: 50%; background: rgba(0,168,132,.12); pointer-events: none; }
+.dash-avatar { position: relative; z-index: 1; width: 68px; height: 68px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--panel-2); color: var(--text); font-size: 1.45rem; font-weight: 800; border: 2px solid var(--accent); }
+.dash-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dash-id { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.dash-kicker { display: block; text-transform: uppercase; letter-spacing: .08em; font-size: .66rem; color: var(--accent); font-weight: 800; margin-bottom: 2px; }
+.dash-id h1 { font-size: 1.25rem; line-height: 1.2; margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-id p { margin: 0; color: var(--muted); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-hero .btn { position: relative; z-index: 1; flex: none; }
+.dash-intro { font-size: .88rem; color: var(--muted); margin: 0 3px 13px; }
+.dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+.dash-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 6px 9px; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.dash-kpi-ico { width: 32px; height: 32px; border-radius: 50%; background: rgba(0,168,132,.15); color: var(--accent); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.dash-kpi-ico .icon { width: 17px; height: 17px; }
+.dash-kpi-label { font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dash-kpi strong { font-size: 1.18rem; line-height: 1.2; color: var(--text); font-weight: 800; }
+.dash-kpi small { font-size: .61rem; color: var(--muted); line-height: 1.15; margin-top: 2px; }
+.dash-section { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 4px 8px; }
+.dash-section h2 { font-size: .95rem; margin: 0; color: var(--text); font-weight: 700; }
+.dash-section > span { font-size: .71rem; color: var(--muted); }
+.dash-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+.dash-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dash-stat { background: var(--panel-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.dash-stat strong { font-size: 1.08rem; color: var(--text); font-weight: 800; line-height: 1.2; }
+.dash-stat span { font-size: .73rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-chart { display: flex; align-items: flex-end; justify-content: space-between; gap: 3px; height: 132px; padding: 6px 1px 0; }
+.dash-day { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; }
+.dash-bars { width: 100%; height: 100px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.dash-bar { display: block; width: 12px; max-width: 32%; border-radius: 5px 5px 2px 2px; transition: height .3s ease; }
+.dash-bar-posts { background: var(--accent); }
+.dash-bar-inter { background: #4f9cf9; }
+.dash-day-label { font-size: .63rem; color: var(--muted); text-align: center; line-height: 1.15; white-space: nowrap; }
+.dash-day-label b { display: block; color: var(--text); font-weight: 700; font-size: .68rem; }
+.dash-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .71rem; color: var(--muted); }
+.dash-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+.dash-dot-posts { background: var(--accent); }
+.dash-dot-inter { background: #4f9cf9; }
+.dash-post { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.dash-post:first-child { padding-top: 0; }
+.dash-post:last-child { border-bottom: 0; padding-bottom: 0; }
+.dash-post-thumb { width: 46px; height: 46px; border-radius: 11px; overflow: hidden; flex: none; background: var(--panel-2); display: flex; align-items: center; justify-content: center; color: var(--accent); }
+.dash-post-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dash-post-thumb .icon { width: 20px; height: 20px; }
+.dash-post-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dash-post-text { font-size: .84rem; line-height: 1.3; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dash-post-meta { font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-post-meta b { color: var(--text); font-weight: 700; }
+.dash-post-score { flex: none; text-align: right; display: flex; flex-direction: column; line-height: 1.1; padding-left: 4px; }
+.dash-post-score strong { font-size: 1rem; color: var(--accent); font-weight: 800; }
+.dash-post-score small { font-size: .59rem; color: var(--muted); }
+.dash-follower { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.dash-follower:first-child { padding-top: 0; }
+.dash-follower:last-child { border-bottom: 0; padding-bottom: 0; }
+.dash-follower .avatar { width: 38px; height: 38px; font-size: .82rem; flex: none; }
+.dash-follower-main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.dash-follower-main strong { font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-follower-main small { font-size: .69rem; color: var(--muted); }
+.dash-follower-date { font-size: .66rem; color: var(--muted); flex: none; }
+.dash-progress { height: 8px; border-radius: 99px; background: var(--panel-2); overflow: hidden; margin: 7px 0 12px; }
+.dash-progress i { display: block; height: 100%; width: {{ profile_completion }}%; background: linear-gradient(90deg, var(--accent), #25d366); border-radius: 99px; }
+.dash-check { display: flex; align-items: center; gap: 8px; font-size: .81rem; padding: 3px 0; color: var(--muted); }
+.dash-check.done { color: var(--text); }
+.dash-check-ico { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--panel-2); color: var(--muted); flex: none; }
+.dash-check.done .dash-check-ico { background: var(--accent); color: #04231c; }
+.dash-check-ico svg { width: 11px; height: 11px; display: block; }
+.dash-empty { font-size: .84rem; color: var(--muted); margin: 0; text-align: center; padding: 8px 4px; }
+.dash-empty-card { text-align: center; }
+.dash-empty-card .btn { margin-top: 4px; }
+.dash-footnote { font-size: .69rem; color: var(--muted); text-align: center; margin: 14px 8px 0; }
+html[data-theme="light"] .dash-kpi-ico { background: rgba(0,128,105,.12); }
+html[data-theme="light"] .dash-hero::after { background: rgba(0,128,105,.10); }
+@media (max-width: 380px) {
+  .dash-hero { padding: 15px 12px; gap: 11px; }
+  .dash-avatar { width: 58px; height: 58px; font-size: 1.2rem; }
+  .dash-hero .btn { padding: 6px 10px; font-size: .73rem; }
+  .dash-kpis { gap: 6px; }
+  .dash-kpi { padding: 9px 4px 8px; }
+  .dash-kpi strong { font-size: 1.05rem; }
+  .dash-bar { width: 9px; }
+}
+</style>
+
+<div class="dash-page">
+  <section class="dash-hero">
+    <div class="dash-avatar">
+      {% if dashboard_profile.avatar %}<img src="{{ dashboard_profile.avatar.url }}" alt="">{% else %}{{ dashboard_profile.initials }}{% endif %}
+    </div>
+    <div class="dash-id">
+      <span class="dash-kicker">Tableau de bord</span>
+      <h1>{{ dashboard_profile.name }}</h1>
+      <p>@{{ user.username }}{% if dashboard_profile.city %} · {{ dashboard_profile.city }}{% endif %}</p>
+    </div>
+    <a class="btn btn-small" href="{% url 'profile' user.username %}">Mon profil</a>
+  </section>
+  <p class="dash-intro">Vue d'ensemble de votre profil LineUp : audience, publications et engagement.</p>
+
+  <div class="dash-kpis">
+    <div class="dash-kpi">
+      <span class="dash-kpi-ico"><svg class="icon"><use href="#i-image"></use></svg></span>
+      <span class="dash-kpi-label">Publications</span>
+      <strong>{{ posts_count|intcomma }}</strong>
+      <small>{% if recent_posts_count %}+{{ recent_posts_count }} sur 30 jours{% else %}Aucune sur 30 jours{% endif %}</small>
+    </div>
+    <div class="dash-kpi">
+      <span class="dash-kpi-ico"><svg class="icon"><use href="#i-users"></use></svg></span>
+      <span class="dash-kpi-label">Amis</span>
+      <strong>{{ friends_count|intcomma }}</strong>
+      <small>{% if pending_received %}{{ pending_received }} demande{{ pending_received|pluralize }} en attente{% else %}Aucune demande en attente{% endif %}</small>
+    </div>
+    <div class="dash-kpi">
+      <span class="dash-kpi-ico"><svg class="icon"><use href="#i-user"></use></svg></span>
+      <span class="dash-kpi-label">Abonnés</span>
+      <strong>{{ followers_count|intcomma }}</strong>
+      <small>{% if new_followers_count %}+{{ new_followers_count }} sur 30 jours{% else %}Aucun nouveau sur 30 jours{% endif %}</small>
+    </div>
+    <div class="dash-kpi">
+      <span class="dash-kpi-ico"><svg class="icon"><use href="#i-heart"></use></svg></span>
+      <span class="dash-kpi-label">Réactions</span>
+      <strong>{{ reactions_count|intcomma }}</strong>
+      <small>{% if recent_reactions_count %}+{{ recent_reactions_count }} sur 30 jours{% else %}Aucune sur 30 jours{% endif %}</small>
+    </div>
+  </div>
+
+  <div class="dash-section"><h2>Audience</h2><span>Abonnements et demandes</span></div>
+  <div class="dash-stats">
+    <div class="dash-stat"><strong>{{ following_count|intcomma }}</strong><span>Abonnements</span></div>
+    <div class="dash-stat"><strong>{{ new_followers_count|intcomma }}</strong><span>Nouveaux abonnés (30 jours)</span></div>
+    <div class="dash-stat"><strong>{{ pending_received|intcomma }}</strong><span>Demandes d'ami reçues</span></div>
+    <div class="dash-stat"><strong>{{ pending_sent|intcomma }}</strong><span>Demandes d'ami envoyées</span></div>
+  </div>
+
+  <div class="dash-section"><h2>Engagement</h2><span>{{ interactions_count|intcomma }} interaction{{ interactions_count|pluralize }} au total</span></div>
+  <div class="dash-stats">
+    <div class="dash-stat"><strong>{{ reactions_count|intcomma }}</strong><span>Réactions reçues</span></div>
+    <div class="dash-stat"><strong>{{ comments_count|intcomma }}</strong><span>Commentaires reçus</span></div>
+    <div class="dash-stat"><strong>{{ shares_count|intcomma }}</strong><span>Partages</span></div>
+    <div class="dash-stat"><strong>{{ saves_count|intcomma }}</strong><span>Enregistrements</span></div>
+    <div class="dash-stat"><strong>{{ story_views_count|intcomma }}</strong><span>Vues de vos statuts</span></div>
+    <div class="dash-stat"><strong>{{ story_reactions_count|intcomma }}</strong><span>Réactions à vos statuts</span></div>
+  </div>
+
+  <div class="dash-section"><h2>Activité des 7 derniers jours</h2><span>{{ week_total }} au total</span></div>
+  <div class="dash-card">
+    {% if week_total %}
+    <div class="dash-chart">
+      {% for a in activity %}
+      <div class="dash-day">
+        <div class="dash-bars">
+          <span class="dash-bar dash-bar-posts" style="height: {{ a.post_pct }}%" title="{{ a.posts }} publication{{ a.posts|pluralize }}"></span>
+          <span class="dash-bar dash-bar-inter" style="height: {{ a.inter_pct }}%" title="{{ a.interactions }} interaction{{ a.interactions|pluralize }}"></span>
+        </div>
+        <span class="dash-day-label"><b>{{ a.day_number }}</b>{{ a.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="dash-legend">
+      <span><i class="dash-dot dash-dot-posts"></i>Publications</span>
+      <span><i class="dash-dot dash-dot-inter"></i>Réactions, commentaires et partages reçus</span>
+    </div>
+    {% else %}
+    <p class="dash-empty">Aucune activité enregistrée ces 7 derniers jours.</p>
+    {% endif %}
+  </div>
+
+  <div class="dash-section"><h2>Vos contenus</h2><span>{{ stories_count }} statut{{ stories_count|pluralize }} au total</span></div>
+  <div class="dash-stats">
+    <div class="dash-stat"><strong>{{ photos_count|intcomma }}</strong><span>Publications avec photo</span></div>
+    <div class="dash-stat"><strong>{{ videos_count|intcomma }}</strong><span>Publications avec vidéo</span></div>
+    <div class="dash-stat"><strong>{{ audio_count|intcomma }}</strong><span>Notes vocales publiées</span></div>
+    <div class="dash-stat"><strong>{{ reels_count|intcomma }}</strong><span>Réels publiés</span></div>
+    <div class="dash-stat"><strong>{{ active_stories_count|intcomma }}</strong><span>Statuts actifs</span></div>
+    <div class="dash-stat"><strong>{{ stories_count|intcomma }}</strong><span>Statuts publiés</span></div>
+  </div>
+
+  <div class="dash-section"><h2>Publications les plus engageantes</h2>{% if top_posts %}<span>{{ top_posts|length }} publication{{ top_posts|length|pluralize }}</span>{% endif %}</div>
+  {% if top_posts %}
+  <div class="dash-card">
+    {% for post in top_posts %}
+    <a class="dash-post" href="{{ post.get_absolute_url }}">
+      <span class="dash-post-thumb">
+        {% if post.image %}<img src="{{ post.image.url }}" alt="">
+        {% elif post.video %}<svg class="icon"><use href="#i-video"></use></svg>
+        {% elif post.audio %}<svg class="icon"><use href="#i-mic"></use></svg>
+        {% else %}<svg class="icon"><use href="#i-pencil"></use></svg>{% endif %}
+      </span>
+      <span class="dash-post-main">
+        <span class="dash-post-text">{% if post.body %}{{ post.body|truncatechars:96 }}{% elif post.video %}Vidéo publiée le {{ post.created_at|date:"d/m/Y" }}{% elif post.image %}Photo publiée le {{ post.created_at|date:"d/m/Y" }}{% elif post.audio %}Note vocale publiée le {{ post.created_at|date:"d/m/Y" }}{% else %}Publication du {{ post.created_at|date:"d/m/Y" }}{% endif %}</span>
+        <span class="dash-post-meta">{{ post.created_at|date:"d/m/Y" }} · <b>{{ post.nb_reactions }}</b> réaction{{ post.nb_reactions|pluralize }} · <b>{{ post.nb_comments }}</b> commentaire{{ post.nb_comments|pluralize }} · <b>{{ post.nb_shares }}</b> partage{{ post.nb_shares|pluralize }}</span>
+      </span>
+      <span class="dash-post-score"><strong>{{ post.engagement }}</strong><small>interaction{{ post.engagement|pluralize }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="dash-card dash-empty-card">
+    <p class="dash-empty">Vous n'avez encore rien publié.</p>
+    <a class="btn btn-small" href="{% url 'post_create' %}">Créer une publication</a>
+  </div>
+  {% endif %}
+
+  {% if recent_followers %}
+  <div class="dash-section"><h2>Derniers abonnés</h2><span>{{ followers_count }} au total</span></div>
+  <div class="dash-card">
+    {% for f in recent_followers %}
+    <a class="dash-follower" href="{% url 'profile' f.follower.username %}">
+      <span class="avatar">{% if f.follower.profile.avatar %}<img src="{{ f.follower.profile.avatar.url }}" alt="">{% else %}{{ f.follower.profile.initials }}{% endif %}</span>
+      <span class="dash-follower-main"><strong>{{ f.follower.profile.name }}</strong><small>@{{ f.follower.username }}</small></span>
+      <span class="dash-follower-date">{{ f.created_at|date:"d/m/Y" }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="dash-section"><h2>Votre profil</h2><span>{{ profile_completion }} % complété</span></div>
+  <div class="dash-card">
+    <div class="dash-progress" role="progressbar" aria-valuenow="{{ profile_completion }}" aria-valuemin="0" aria-valuemax="100" aria-label="Profil complété"><i></i></div>
+    {% for label, done in profile_fields %}
+    <div class="dash-check {% if done %}done{% endif %}">
+      <span class="dash-check-ico">{% if done %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"></path></svg>{% endif %}</span>
+      <span>{{ label }}</span>
+    </div>
+    {% endfor %}
+    <div style="margin-top:12px"><a class="btn btn-small btn-ghost" href="{% url 'edit_profile' %}">Modifier mon profil</a></div>
+  </div>
+
+  <p class="dash-footnote">LineUp ne compte pas encore les vues de profil. Toutes les autres statistiques sont calculées en direct depuis votre activité.</p>
+</div>
+{% endblock %}

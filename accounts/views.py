@@ -277,6 +277,178 @@ def remove_friend(request, username):
 def settings_hub(request):
     return render(request, "accounts/settings.html")
 
+@login_required
+def profile_dashboard(request):
+    """Tableau de bord du profil : audience, contenus et engagement réels."""
+    from datetime import timedelta
+
+    from django.db.models import Count, F
+    from django.db.models.functions import TruncDate
+
+    from feed.models import Comment, Post, Reaction, Reel, SavedPost, Share
+    from stories.models import Story, StoryReaction, StoryView
+
+    user = request.user
+    profile = user.profile
+    now = timezone.now()
+    cutoff = now - timedelta(days=30)
+
+    posts = Post.objects.filter(author=user)
+    posts_count = posts.count()
+    photos_count = posts.exclude(image="").exclude(image__isnull=True).count()
+    videos_count = posts.exclude(video="").exclude(video__isnull=True).count()
+    audio_count = posts.exclude(audio="").exclude(audio__isnull=True).count()
+    reels_count = Reel.objects.filter(author=user).count()
+
+    reactions_received = Reaction.objects.filter(post__author=user)
+    comments_received = Comment.objects.filter(post__author=user)
+    shares_received = Share.objects.filter(post__author=user)
+    saves_received = SavedPost.objects.filter(post__author=user)
+
+    reactions_count = reactions_received.count()
+    comments_count = comments_received.count()
+    shares_count = shares_received.count()
+    saves_count = saves_received.count()
+    interactions_count = reactions_count + comments_count + shares_count
+
+    recent_posts_count = posts.filter(created_at__gte=cutoff).count()
+    recent_reactions_count = reactions_received.filter(created_at__gte=cutoff).count()
+    recent_comments_count = comments_received.filter(created_at__gte=cutoff).count()
+    recent_shares_count = shares_received.filter(created_at__gte=cutoff).count()
+    recent_interactions_count = (
+        recent_reactions_count + recent_comments_count + recent_shares_count
+    )
+
+    friends_count = profile.friends().count()
+    followers_count = user.followers.count()
+    following_count = user.following.count()
+    new_followers_count = Follow.objects.filter(
+        following=user, created_at__gte=cutoff
+    ).count()
+    pending_received = Friendship.objects.filter(
+        addressee=user, status=Friendship.PENDING
+    ).count()
+    pending_sent = Friendship.objects.filter(
+        requester=user, status=Friendship.PENDING
+    ).count()
+
+    stories = Story.objects.filter(author=user)
+    stories_count = stories.count()
+    active_stories_count = stories.filter(expires_at__gt=now).count()
+    story_views_count = StoryView.objects.filter(story__author=user).count()
+    story_reactions_count = StoryReaction.objects.filter(story__author=user).count()
+
+    top_posts = list(
+        posts.annotate(
+            nb_reactions=Count("reactions", distinct=True),
+            nb_comments=Count("comments", distinct=True),
+            nb_shares=Count("share_records", distinct=True),
+        )
+        .annotate(engagement=F("nb_reactions") + F("nb_comments") + F("nb_shares"))
+        .order_by("-engagement", "-created_at")[:5]
+    )
+
+    today = timezone.localtime(now).date()
+    week_start = today - timedelta(days=6)
+
+    def counts_by_day(queryset):
+        rows = (
+            queryset.filter(created_at__date__gte=week_start)
+            .annotate(day=TruncDate("created_at"))
+            .values("day")
+            .annotate(total=Count("id"))
+        )
+        return {row["day"]: row["total"] for row in rows}
+
+    posts_by_day = counts_by_day(posts)
+    reactions_by_day = counts_by_day(reactions_received)
+    comments_by_day = counts_by_day(comments_received)
+    shares_by_day = counts_by_day(shares_received)
+
+    day_labels = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
+    activity = []
+    max_value = 1
+    for offset in range(6, -1, -1):
+        day = today - timedelta(days=offset)
+        nb_posts = posts_by_day.get(day, 0)
+        nb_interactions = (
+            reactions_by_day.get(day, 0)
+            + comments_by_day.get(day, 0)
+            + shares_by_day.get(day, 0)
+        )
+        max_value = max(max_value, nb_posts, nb_interactions)
+        activity.append(
+            {
+                "date": day,
+                "label": day_labels[day.weekday()],
+                "day_number": day.day,
+                "posts": nb_posts,
+                "interactions": nb_interactions,
+            }
+        )
+    for row in activity:
+        row["post_pct"] = (
+            max(4, round(row["posts"] * 100 / max_value)) if row["posts"] else 0
+        )
+        row["inter_pct"] = (
+            max(4, round(row["interactions"] * 100 / max_value))
+            if row["interactions"]
+            else 0
+        )
+    week_total = sum(row["posts"] + row["interactions"] for row in activity)
+
+    recent_followers = list(
+        Follow.objects.filter(following=user)
+        .select_related("follower", "follower__profile")
+        .order_by("-created_at")[:5]
+    )
+
+    profile_fields = [
+        ("Photo de profil", bool(profile.avatar)),
+        ("Photo de couverture", bool(profile.cover)),
+        ("Bio", bool(profile.bio)),
+        ("Ville", bool(profile.city)),
+        ("Site web", bool(profile.website)),
+    ]
+    profile_done = sum(1 for _, done in profile_fields if done)
+    profile_completion = round(profile_done * 100 / len(profile_fields))
+
+    context = {
+        "dashboard_profile": profile,
+        "posts_count": posts_count,
+        "photos_count": photos_count,
+        "videos_count": videos_count,
+        "audio_count": audio_count,
+        "reels_count": reels_count,
+        "reactions_count": reactions_count,
+        "comments_count": comments_count,
+        "shares_count": shares_count,
+        "saves_count": saves_count,
+        "interactions_count": interactions_count,
+        "recent_posts_count": recent_posts_count,
+        "recent_interactions_count": recent_interactions_count,
+        "recent_reactions_count": recent_reactions_count,
+        "recent_comments_count": recent_comments_count,
+        "recent_shares_count": recent_shares_count,
+        "friends_count": friends_count,
+        "followers_count": followers_count,
+        "following_count": following_count,
+        "new_followers_count": new_followers_count,
+        "pending_received": pending_received,
+        "pending_sent": pending_sent,
+        "stories_count": stories_count,
+        "active_stories_count": active_stories_count,
+        "story_views_count": story_views_count,
+        "story_reactions_count": story_reactions_count,
+        "top_posts": top_posts,
+        "activity": activity,
+        "week_total": week_total,
+        "recent_followers": recent_followers,
+        "profile_fields": profile_fields,
+        "profile_completion": profile_completion,
+    }
+    return render(request, "accounts/profile_dashboard.html", context)
+
 
 @login_required
 @require_POST

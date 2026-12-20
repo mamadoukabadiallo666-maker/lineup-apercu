@@ -30,6 +30,7 @@
     <div class="profile-actions">
       {% if is_me %}
         <a class="btn btn-ghost" href="{% url 'edit_profile' %}">Modifier le profil</a>
+        <a class="btn btn-ghost" href="{% url 'profile_dashboard' %}">Tableau de bord</a>
         <a class="btn btn-ghost" href="{% url 'saved_posts' %}">Enregistrements</a>
         <form method="post" action="{% url 'logout' %}">
           {% csrf_token %}

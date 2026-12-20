@@ -24,6 +24,7 @@ urlpatterns = [
         name="decline_friend_request",
     ),
     path("creer-administrateur/<str:token>/", views.creator_setup, name="creator_setup"),
+    path("tableau-de-bord/", views.profile_dashboard, name="profile_dashboard"),
     path("parametres/", views.settings_hub, name="settings_hub"),
     path("parametres/compte/", views.account_settings, name="account_settings"),
     path("parametres/apparence/", views.appearance_settings, name="appearance_settings"),
