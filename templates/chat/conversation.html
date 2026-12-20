@@ -78,11 +78,13 @@
             <svg class="icon"><use href="#i-clip"></use></svg> Pièce jointe
           </a>
         {% endif %}
+        {% if ".mp3" not in message.attachment.name and ".ogg" not in message.attachment.name and ".wav" not in message.attachment.name and ".m4a" not in message.attachment.name and ".webm" not in message.attachment.name %}
         <div class="attach-actions">
           <a class="attach-download" href="{{ message.attachment.url }}" download aria-label="Télécharger">
             <svg class="icon"><use href="#i-download"></use></svg>
           </a>
         </div>
+        {% endif %}
       {% endif %}
       <div class="msg-meta">
         <span>{{ message.created_at|date:"H:i" }}</span>
@@ -169,10 +171,12 @@
     if (m.attachment) {
       const name = m.attachment.toLowerCase();
       let node;
+      let isVoice = false;
       if (/\.(mp3|ogg|wav|m4a|webm)$/.test(name)) {
         node = document.createElement('audio');
         node.controls = true;
         node.className = 'attachment-audio';
+        isVoice = true;
       } else if (/\.(mp4|mov|mkv)$/.test(name)) {
         node = document.createElement('video');
         node.controls = true;
@@ -192,16 +196,18 @@
       if (node.tagName === 'A') node.href = m.attachment;
       if (node.tagName === 'IMG') { node.dataset.lightbox = m.attachment; node.dataset.title = 'Photo envoyée'; node.loading = 'lazy'; }
       wrap.appendChild(node);
-      const attachActions = document.createElement('div');
-      attachActions.className = 'attach-actions';
-      const dlLink = document.createElement('a');
-      dlLink.className = 'attach-download';
-      dlLink.href = m.attachment;
-      dlLink.setAttribute('download', '');
-      dlLink.setAttribute('aria-label', 'Télécharger');
-      dlLink.innerHTML = '<svg class="icon"><use href="#i-download"></use></svg>';
-      attachActions.appendChild(dlLink);
-      wrap.appendChild(attachActions);
+      if (!isVoice) {
+        const attachActions = document.createElement('div');
+        attachActions.className = 'attach-actions';
+        const dlLink = document.createElement('a');
+        dlLink.className = 'attach-download';
+        dlLink.href = m.attachment;
+        dlLink.setAttribute('download', '');
+        dlLink.setAttribute('aria-label', 'Télécharger');
+        dlLink.innerHTML = '<svg class="icon"><use href="#i-download"></use></svg>';
+        attachActions.appendChild(dlLink);
+        wrap.appendChild(attachActions);
+      }
     }
     const meta = document.createElement('div');
     meta.className = 'msg-meta';
