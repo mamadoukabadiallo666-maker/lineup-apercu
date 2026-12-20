@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Nouveau reel · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Nouveau reel</h1>
+  <p class="meta">Enregistre une vidéo courte avec la caméra ou choisis une vidéo de ton téléphone.</p>
+  <div class="card reel-recorder">
+    <video id="reel-preview" class="reel-preview hidden" autoplay muted playsinline></video>
+    <div class="reel-rec-controls">
+      <button class="btn btn-small" type="button" id="reel-cam-btn">Activer la caméra</button>
+      <button class="btn btn-small reel-rec-start hidden" type="button" id="reel-rec-btn">● Enregistrer</button>
+      <button class="btn btn-small btn-ghost hidden" type="button" id="reel-stop-btn">Arrêter</button>
+      <span class="reel-rec-time" id="reel-rec-time"></span>
+    </div>
+  </div>
+  <form class="card form" method="post" enctype="multipart/form-data" id="reel-form">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{% url 'reels' %}">Annuler</a>
+      <button class="btn" type="submit">Publier le reel</button>
+    </div>
+  </form>
+</div>
+<script>
+(function () {
+  var preview = document.getElementById('reel-preview');
+  var camBtn = document.getElementById('reel-cam-btn');
+  var recBtn = document.getElementById('reel-rec-btn');
+  var stopBtn = document.getElementById('reel-stop-btn');
+  var timeEl = document.getElementById('reel-rec-time');
+  var fileInput = document.getElementById('id_video');
+  var camStream = null, recorder = null, chunks = [], timer = null, seconds = 0, startedAt = 0;
+
+  function pickMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    if (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')) return 'video/webm;codecs=vp8,opus';
+    if (MediaRecorder.isTypeSupported('video/webm')) return 'video/webm';
+    if (MediaRecorder.isTypeSupported('video/mp4')) return 'video/mp4';
+    return '';
+  }
+  function stopCamera() { if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; } }
+  function fmt(n) { var m = Math.floor(n / 60), s = n % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+
+  camBtn.addEventListener('click', function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Ce navigateur ne permet pas la caméra.'); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: true })
+      .then(function (stream) {
+        stopCamera(); camStream = stream;
+        preview.srcObject = stream; preview.classList.remove('hidden'); preview.controls = false; preview.muted = true;
+        camBtn.classList.add('hidden'); recBtn.classList.remove('hidden'); stopBtn.classList.add('hidden');
+        preview.play().catch(function () {});
+      }).catch(function () { alert('Caméra ou micro refusé. Autorisez-les dans le navigateur.'); });
+  });
+
+  recBtn.addEventListener('click', function () {
+    if (!camStream || !window.MediaRecorder) { alert('Enregistrement vidéo non disponible dans ce navigateur.'); return; }
+    var mime = pickMime();
+    try { recorder = mime ? new MediaRecorder(camStream, { mimeType: mime }) : new MediaRecorder(camStream); }
+    catch (e) { recorder = new MediaRecorder(camStream); mime = recorder.mimeType || 'video/webm'; }
+    var actual = recorder.mimeType || mime || 'video/webm';
+    chunks = []; seconds = 0; startedAt = Date.now(); timeEl.textContent = '0:00';
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = function () {
+      clearInterval(timer); timer = null; stopCamera();
+      var blob = new Blob(chunks, { type: actual });
+      var ext = actual.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+      var file = new File([blob], 'reel-' + Date.now() + '.' + ext, { type: actual });
+      try { var dt = new DataTransfer(); dt.items.add(file); fileInput.files = dt.files; } catch (e) {}
+      preview.srcObject = null; preview.src = URL.createObjectURL(blob); preview.controls = true; preview.muted = false; preview.classList.remove('hidden');
+      recBtn.classList.add('hidden'); stopBtn.classList.add('hidden'); camBtn.classList.remove('hidden'); camBtn.textContent = 'Refaire la vidéo';
+      timeEl.textContent = 'Vidéo prête';
+    };
+    recorder.start();
+    recBtn.classList.add('hidden'); stopBtn.classList.remove('hidden');
+    timer = setInterval(function () {
+      seconds = Math.floor((Date.now() - startedAt) / 1000); timeEl.textContent = fmt(seconds);
+      if (seconds >= 60 && recorder && recorder.state === 'recording') recorder.stop();
+    }, 250);
+  });
+
+  stopBtn.addEventListener('click', function () { if (recorder && recorder.state === 'recording') recorder.stop(); });
+})();
+</script>
+{% endblock %}

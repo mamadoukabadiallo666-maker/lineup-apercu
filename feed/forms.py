@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Comment, Post
+from .models import Comment, Post, Reel
 
 
 class PostForm(forms.ModelForm):
@@ -37,3 +37,14 @@ class CommentForm(forms.ModelForm):
             "body": forms.TextInput(attrs={"placeholder": "Votre commentaire…", "maxlength": 500})
         }
         labels = {"body": ""}
+
+
+class ReelForm(forms.ModelForm):
+    class Meta:
+        model = Reel
+        fields = ("video", "caption")
+        widgets = {
+            "video": forms.FileInput(attrs={"accept": "video/*"}),
+            "caption": forms.TextInput(attrs={"maxlength": 300, "placeholder": "Écris une légende…"}),
+        }
+        labels = {"video": "Vidéo du reel", "caption": "Légende"}

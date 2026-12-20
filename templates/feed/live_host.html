@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Mon direct · LineUp{% endblock %}
+{% block content %}
+<div class="narrow live-host" id="live-host" data-clip-url="{% url 'live_clip' stream.pk %}" data-end-url="{% url 'live_end' stream.pk %}" data-state-url="{% url 'live_state' stream.pk %}" data-comments-url="{% url 'live_comments' stream.pk %}">
+  {% csrf_token %}
+  <div class="section-head"><h1>{{ stream.title }}</h1><a class="btn btn-small btn-ghost" href="{% url 'live_list' %}">Directs</a></div>
+  <div class="live-statusline"><span class="live-badge" id="live-host-badge">EN DIRECT</span><span id="live-host-status">{% if stream.status == 'ended' %}Direct terminé{% else %}Prêt à démarrer{% endif %}</span><span class="live-viewers">👁 <span id="live-viewers">0</span></span></div>
+  <div class="live-video-wrap"><video id="live-preview" autoplay muted playsinline></video></div>
+  <div class="live-controls">
+    {% if stream.status != 'ended' %}
+      <button class="btn live-start" type="button" id="live-start-btn"><svg class="icon"><use href="#i-live"></use></svg> Démarrer le direct</button>
+      <button class="btn live-stop hidden" type="button" id="live-stop-btn">Arrêter le direct</button>
+    {% else %}
+      <a class="btn" href="{% url 'live_create' %}">Lancer un nouveau direct</a>
+    {% endif %}
+  </div>
+  <div class="card live-comments-box"><h2>Commentaires</h2><div id="live-comments" class="live-comments"></div></div>
+</div>
+<script>
+(function () {
+  var root = document.getElementById('live-host');
+  if (!root) return;
+  var preview = document.getElementById('live-preview');
+  var startBtn = document.getElementById('live-start-btn');
+  var stopBtn = document.getElementById('live-stop-btn');
+  var statusEl = document.getElementById('live-host-status');
+  var badge = document.getElementById('live-host-badge');
+  var viewersEl = document.getElementById('live-viewers');
+  var commentsBox = document.getElementById('live-comments');
+  var csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  var cam = null, recorder = null, running = false, mime = '';
+
+  function pickMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    if (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')) return 'video/webm;codecs=vp8,opus';
+    if (MediaRecorder.isTypeSupported('video/webm')) return 'video/webm';
+    if (MediaRecorder.isTypeSupported('video/mp4')) return 'video/mp4';
+    return '';
+  }
+  function recordNext() {
+    if (!running || !cam) return;
+    mime = mime || pickMime();
+    try { recorder = mime ? new MediaRecorder(cam, { mimeType: mime }) : new MediaRecorder(cam); }
+    catch (e) { recorder = new MediaRecorder(cam); mime = recorder.mimeType || 'video/webm'; }
+    var actual = recorder.mimeType || mime || 'video/webm';
+    var chunks = [];
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = function () {
+      var blob = new Blob(chunks, { type: actual });
+      if (running && blob.size > 50) upload(blob, actual);
+      if (running) setTimeout(recordNext, 120);
+    };
+    recorder.start();
+    setTimeout(function () { try { if (recorder && recorder.state === 'recording') recorder.stop(); } catch (e) {} }, 2500);
+  }
+  function upload(blob, type) {
+    var ext = type.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+    var fd = new FormData(); fd.append('csrfmiddlewaretoken', csrf); fd.append('clip', blob, 'segment-' + Date.now() + '.' + ext);
+    fetch(root.dataset.clipUrl, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(); statusEl.textContent = 'Direct en cours'; })
+      .catch(function () { statusEl.textContent = 'Reconnexion…'; });
+  }
+  if (startBtn) startBtn.addEventListener('click', function () {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Caméra non disponible dans ce navigateur.'); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true })
+      .then(function (stream) {
+        cam = stream; preview.srcObject = cam; preview.play().catch(function () {});
+        running = true; startBtn.classList.add('hidden'); stopBtn.classList.remove('hidden');
+        statusEl.textContent = 'Direct en cours'; root.classList.add('is-live');
+        recordNext();
+      }).catch(function () { alert('Caméra ou micro refusé. Autorisez-les dans le navigateur.'); });
+  });
+  if (stopBtn) stopBtn.addEventListener('click', function () {
+    running = false;
+    if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch (e) {} }
+    if (cam) { cam.getTracks().forEach(function (t) { t.stop(); }); cam = null; }
+    preview.srcObject = null; stopBtn.classList.add('hidden'); statusEl.textContent = 'Direct terminé'; root.classList.remove('is-live');
+    fetch(root.dataset.endUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}' }).catch(function () {});
+  });
+  function loadComments() {
+    fetch(root.dataset.commentsUrl).then(function (r) { return r.json(); }).then(function (j) {
+      commentsBox.innerHTML = '';
+      (j.comments || []).forEach(function (c) {
+        var p = document.createElement('p'); p.className = 'live-comment';
+        var b = document.createElement('strong'); b.textContent = c.author + ' : ';
+        p.appendChild(b); p.appendChild(document.createTextNode(c.body));
+        commentsBox.appendChild(p);
+      });
+      if (!commentsBox.children.length) { commentsBox.textContent = 'Aucun commentaire pour le moment.'; }
+    }).catch(function () {});
+  }
+  setInterval(function () {
+    fetch(root.dataset.stateUrl + '?after=0').then(function (r) { return r.json(); }).then(function (j) { viewersEl.textContent = j.viewers || 0; }).catch(function () {});
+  }, 2000);
+  setInterval(loadComments, 3000); loadComments();
+})();
+</script>
+{% endblock %}

@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -6,13 +8,14 @@ from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from chat.models import Conversation, Message
 from notifications.services import notify
 
-from .forms import CommentForm, PostForm
-from .models import Comment, Post, Reaction, SavedPost, Share
+from .forms import CommentForm, PostForm, ReelForm
+from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelLike, SavedPost, Share
 from .services import visible_posts_for
 
 
@@ -254,3 +257,154 @@ def search(request):
         context["pages"] = Page.objects.filter(name__icontains=query)[:10]
         context["events"] = Event.objects.filter(title__icontains=query)[:10]
     return render(request, "feed/search.html", context)
+
+
+# --- Reels ---
+@login_required
+def reels(request):
+    items = Reel.objects.select_related("author__profile").prefetch_related("likes")
+    return render(request, "feed/reels.html", {"reels": items})
+
+
+@login_required
+def reel_create(request):
+    form = ReelForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        reel = form.save(commit=False)
+        reel.author = request.user
+        reel.save()
+        flash.success(request, "Reel publié.")
+        return redirect("reels")
+    return render(request, "feed/reel_form.html", {"form": form})
+
+
+@login_required
+@require_POST
+def reel_like(request, pk):
+    reel = get_object_or_404(Reel, pk=pk)
+    like, created = ReelLike.objects.get_or_create(reel=reel, user=request.user)
+    if not created:
+        like.delete()
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": True, "likes": reel.likes.count(), "liked": created})
+    return redirect("reels")
+
+
+@login_required
+@require_POST
+def reel_delete(request, pk):
+    reel = get_object_or_404(Reel, pk=pk)
+    if reel.author == request.user:
+        reel.delete()
+        flash.success(request, "Reel supprimé.")
+    return redirect("reels")
+
+
+# --- Direct ---
+@login_required
+def live_list(request):
+    now = timezone.now()
+    cutoff = now - timedelta(seconds=35)
+    LiveStream.objects.filter(status="live", last_heartbeat__lt=cutoff).update(status="ended", ended_at=now)
+    streams = list(LiveStream.objects.filter(status="live", last_heartbeat__gte=cutoff).select_related("host__profile"))
+    for stream in streams:
+        stream.viewer_count = stream.viewers.filter(last_seen__gte=now - timedelta(seconds=12)).count()
+    return render(request, "feed/live_list.html", {"streams": streams})
+
+
+@login_required
+def live_create(request):
+    if request.method == "POST":
+        title = (request.POST.get("title") or "").strip()[:120] or f"Direct de {request.user.profile.name}"
+        stream = LiveStream.objects.create(host=request.user, title=title)
+        return redirect("live_host", pk=stream.pk)
+    return render(request, "feed/live_create.html")
+
+
+@login_required
+def live_host(request, pk):
+    stream = get_object_or_404(LiveStream, pk=pk, host=request.user)
+    return render(request, "feed/live_host.html", {"stream": stream})
+
+
+@login_required
+@require_POST
+def live_clip(request, pk):
+    stream = get_object_or_404(LiveStream, pk=pk, host=request.user)
+    if stream.status == "ended":
+        return JsonResponse({"ok": False, "error": "Direct terminé."}, status=400)
+    clip_file = request.FILES.get("clip")
+    if not clip_file:
+        return JsonResponse({"ok": False, "error": "Segment manquant."}, status=400)
+    clip = LiveClip.objects.create(stream=stream, video=clip_file)
+    stream.status = "live"
+    stream.last_heartbeat = timezone.now()
+    stream.save(update_fields=["status", "last_heartbeat"])
+    return JsonResponse({"ok": True, "clip_id": clip.pk, "url": clip.video.url})
+
+
+@login_required
+@require_POST
+def live_end(request, pk):
+    stream = get_object_or_404(LiveStream, pk=pk, host=request.user)
+    if stream.status != "ended":
+        stream.status = "ended"
+        stream.ended_at = timezone.now()
+        stream.last_heartbeat = timezone.now()
+        stream.save(update_fields=["status", "ended_at", "last_heartbeat"])
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": True, "status": "ended"})
+    return redirect("live_list")
+
+
+def live_watch(request, pk):
+    stream = get_object_or_404(LiveStream.objects.select_related("host__profile"), pk=pk)
+    now = timezone.now()
+    if stream.status == "live" and stream.last_heartbeat < now - timedelta(seconds=35):
+        stream.status = "ended"
+        stream.ended_at = now
+        stream.save(update_fields=["status", "ended_at"])
+    return render(request, "feed/live_watch.html", {"stream": stream})
+
+
+def live_state(request, pk):
+    stream = get_object_or_404(LiveStream, pk=pk)
+    now = timezone.now()
+    if stream.status == "live" and stream.last_heartbeat < now - timedelta(seconds=35):
+        stream.status = "ended"
+        stream.ended_at = now
+        stream.save(update_fields=["status", "ended_at"])
+    key = (request.GET.get("key") or "")[:64]
+    if key and stream.status == "live":
+        LiveViewer.objects.update_or_create(stream=stream, key=key, defaults={"last_seen": now})
+    viewers = stream.viewers.filter(last_seen__gte=now - timedelta(seconds=12)).count()
+    after = 0
+    try:
+        after = int(request.GET.get("after") or 0)
+    except (TypeError, ValueError):
+        after = 0
+    clips = stream.clips.filter(pk__gt=after).order_by("pk")
+    return JsonResponse({
+        "status": stream.status,
+        "viewers": viewers,
+        "clips": [{"id": c.pk, "url": c.video.url} for c in clips],
+        "title": stream.title,
+        "host": stream.host.profile.name,
+    })
+
+
+def live_comments(request, pk):
+    stream = get_object_or_404(LiveStream, pk=pk)
+    items = stream.comments.select_related("author__profile").order_by("created_at")[:100]
+    return JsonResponse({"comments": [{"author": c.author.profile.name, "body": c.body, "time": timezone.localtime(c.created_at).strftime("%H:%M")} for c in items]})
+
+
+@login_required
+@require_POST
+def live_comment(request, pk):
+    stream = get_object_or_404(LiveStream, pk=pk)
+    body = (request.POST.get("body") or "").strip()[:300]
+    if not body:
+        return JsonResponse({"ok": False, "error": "Commentaire vide."}, status=400)
+    comment = LiveComment.objects.create(stream=stream, author=request.user, body=body)
+    return JsonResponse({"ok": True, "comment": {"author": comment.author.profile.name, "body": comment.body, "time": timezone.localtime(comment.created_at).strftime("%H:%M")}})

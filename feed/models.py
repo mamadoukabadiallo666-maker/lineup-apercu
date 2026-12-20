@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from django.urls import reverse
 
 AUDIENCE_CHOICES = [
@@ -150,3 +151,80 @@ class SavedPost(models.Model):
 
     class Meta:
         unique_together = ("post", "user")
+
+
+class Reel(models.Model):
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reels")
+    video = models.FileField("vidéo du reel", upload_to="reels/")
+    caption = models.CharField("légende", max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "reel"
+        verbose_name_plural = "reels"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Reel de {self.author} ({self.pk})"
+
+    @property
+    def likes_count(self):
+        return self.likes.count()
+
+    def liked_by(self, user):
+        return user.is_authenticated and self.likes.filter(user=user).exists()
+
+
+class ReelLike(models.Model):
+    reel = models.ForeignKey(Reel, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reel_likes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("reel", "user")
+
+
+class LiveStream(models.Model):
+    STATUS_CHOICES = [("created", "En préparation"), ("live", "En direct"), ("ended", "Terminé")]
+    host = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="live_streams")
+    title = models.CharField("titre", max_length=120)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="created")
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_heartbeat = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "direct"
+        verbose_name_plural = "directs"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Direct de {self.host} : {self.title}"
+
+
+class LiveClip(models.Model):
+    stream = models.ForeignKey(LiveStream, on_delete=models.CASCADE, related_name="clips")
+    video = models.FileField("segment", upload_to="live/")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+
+class LiveViewer(models.Model):
+    stream = models.ForeignKey(LiveStream, on_delete=models.CASCADE, related_name="viewers")
+    key = models.CharField(max_length=64)
+    last_seen = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ("stream", "key")
+
+
+class LiveComment(models.Model):
+    stream = models.ForeignKey(LiveStream, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="live_comments")
+    body = models.CharField(max_length=300)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]

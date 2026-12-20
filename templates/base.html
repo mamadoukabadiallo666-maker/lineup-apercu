@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}LineUp{% endblock %}</title>
   <meta name="theme-color" content="#0b141a">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=6">
 </head>
 <body>
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -137,8 +137,8 @@
       <a class="lu-item" href="{% url 'explore' %}"><svg class="icon"><use href="#i-compass"></use></svg><span>Découvrir</span></a>
       <a class="lu-item" href="{% url 'search' %}"><svg class="icon"><use href="#i-search"></use></svg><span>Rechercher</span></a>
       <button class="lu-item" type="button" data-soon="Groupes"><svg class="icon"><use href="#i-users"></use></svg><span>Groupes</span><small class="lu-soon">Bientôt</small></button>
-      <button class="lu-item" type="button" data-soon="Vidéos et Reels"><svg class="icon"><use href="#i-play"></use></svg><span>Vidéos et Reels</span><small class="lu-soon">Bientôt</small></button>
-      <button class="lu-item" type="button" data-soon="Direct"><svg class="icon"><use href="#i-live"></use></svg><span>Direct</span><small class="lu-soon">Bientôt</small></button>
+      <a class="lu-item" href="{% url 'reels' %}"><svg class="icon"><use href="#i-play"></use></svg><span>Vidéos et Reels</span></a>
+      <a class="lu-item" href="{% url 'live_list' %}"><svg class="icon"><use href="#i-live"></use></svg><span>Direct</span></a>
       <button class="lu-item" type="button" data-soon="Souvenirs"><svg class="icon"><use href="#i-clock"></use></svg><span>Souvenirs</span><small class="lu-soon">Bientôt</small></button>
     </nav>
 

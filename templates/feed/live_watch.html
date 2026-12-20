@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ stream.title }} · Direct LineUp{% endblock %}
+{% block content %}
+<div class="narrow live-watch" id="live-watch" data-state-url="{% url 'live_state' stream.pk %}" data-comments-url="{% url 'live_comments' stream.pk %}" data-comment-post-url="{% url 'live_comment' stream.pk %}" data-status="{{ stream.status }}">
+  <div class="live-head"><span class="live-badge"><svg class="icon"><use href="#i-live"></use></svg> EN DIRECT</span><strong id="live-title">{{ stream.title }}</strong><span class="meta">{{ stream.host.profile.name }} · 👁 <span id="live-viewers">0</span></span></div>
+  <div class="live-video-wrap"><video id="live-player" autoplay playsinline muted></video></div>
+  <div class="live-mainbar"><span id="live-status-text">Connexion au direct…</span><button class="btn btn-small" type="button" id="live-sound-btn">Activer le son</button></div>
+  <div class="card live-comments-box"><h2>Commentaires</h2><div id="live-comments" class="live-comments"></div>
+    {% if user.is_authenticated %}
+    <form id="live-comment-form" class="live-comment-form">{% csrf_token %}<input type="text" name="body" maxlength="300" placeholder="Écrire un commentaire…" required><button class="btn btn-small" type="submit">Envoyer</button></form>
+    {% else %}<p class="meta"><a href="{% url 'login' %}">Connectez-vous</a> pour commenter.</p>{% endif %}
+  </div>
+</div>
+<script>
+(function () {
+  var root = document.getElementById('live-watch');
+  if (!root) return;
+  var player = document.getElementById('live-player');
+  var statusText = document.getElementById('live-status-text');
+  var viewersEl = document.getElementById('live-viewers');
+  var commentsBox = document.getElementById('live-comments');
+  var soundBtn = document.getElementById('live-sound-btn');
+  var commentForm = document.getElementById('live-comment-form');
+  var key = '';
+  try { key = localStorage.getItem('lineup_live_key') || ''; if (!key) { key = 'v' + Math.random().toString(36).slice(2) + Date.now(); localStorage.setItem('lineup_live_key', key); } } catch (e) { key = 'v' + Math.random().toString(36).slice(2); }
+  var lastClip = 0, queue = [], playing = false, ended = root.dataset.status === 'ended', soundOn = false;
+
+  soundBtn.addEventListener('click', function () {
+    soundOn = !soundOn; player.muted = !soundOn; soundBtn.textContent = soundOn ? 'Couper le son' : 'Activer le son';
+    if (player.src) player.play().catch(function () {});
+  });
+  function playNext() {
+    if (playing || !queue.length) return;
+    var clip = queue.shift(); playing = true; player.muted = !soundOn; player.src = clip.url;
+    player.play().catch(function () { player.muted = true; player.play().catch(function () {}); });
+  }
+  player.addEventListener('ended', function () {
+    playing = false;
+    if (queue.length) playNext();
+    else if (ended) statusText.textContent = 'Direct terminé';
+  });
+  function tick() {
+    fetch(root.dataset.stateUrl + '?after=' + lastClip + '&key=' + encodeURIComponent(key))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        viewersEl.textContent = j.viewers || 0;
+        (j.clips || []).forEach(function (c) { if (c.id > lastClip) { lastClip = c.id; queue.push(c); } });
+        if (j.status === 'ended') ended = true;
+        if (ended && !playing && !queue.length) statusText.textContent = 'Direct terminé';
+        else if (j.status === 'created') statusText.textContent = 'Le direct va commencer…';
+        else if (j.status === 'live' && !playing && !queue.length) statusText.textContent = 'En attente du flux…';
+        else if (queue.length || playing) statusText.textContent = 'Direct en cours';
+        if (queue.length) playNext();
+      }).catch(function () { statusText.textContent = 'Connexion interrompue, nouvelle tentative…'; });
+  }
+  function loadComments() {
+    fetch(root.dataset.commentsUrl).then(function (r) { return r.json(); }).then(function (j) {
+      commentsBox.innerHTML = '';
+      (j.comments || []).forEach(function (c) {
+        var p = document.createElement('p'); p.className = 'live-comment';
+        var b = document.createElement('strong'); b.textContent = c.author + ' : ';
+        p.appendChild(b); p.appendChild(document.createTextNode(c.body));
+        commentsBox.appendChild(p);
+      });
+      if (!commentsBox.children.length) commentsBox.textContent = 'Aucun commentaire pour le moment.';
+    }).catch(function () {});
+  }
+  if (commentForm) commentForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    fetch(root.dataset.commentPostUrl, { method: 'POST', body: new FormData(commentForm), headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); }).then(function (j) { if (j.ok) { commentForm.reset(); loadComments(); } }).catch(function () {});
+  });
+  setInterval(tick, 1500); tick();
+  setInterval(loadComments, 3000); loadComments();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Direct · LineUp{% endblock %}
+{% block content %}
+<div class="section-head"><h1>Direct</h1><a class="btn btn-small" href="{% url 'live_create' %}"><svg class="icon"><use href="#i-live"></use></svg> Lancer un direct</a></div>
+<div class="live-list">
+{% for stream in streams %}
+  <a class="card live-row" href="{% url 'live_watch' stream.pk %}">
+    <span class="live-thumb"><svg class="icon"><use href="#i-live"></use></svg></span>
+    <span class="live-row-main">
+      <span class="live-now">EN DIRECT</span>
+      <strong>{{ stream.title }}</strong>
+      <span class="meta">{{ stream.host.profile.name }} · {{ stream.viewer_count }} spectateur{{ stream.viewer_count|pluralize }}</span>
+    </span>
+    <span class="btn btn-small">Regarder</span>
+  </a>
+{% empty %}
+  <div class="card empty"><h2>Aucun direct en cours</h2><p>Lance ton propre direct pour partager un moment en vidéo avec tes amis.</p><a class="btn" href="{% url 'live_create' %}">Lancer un direct</a></div>
+{% endfor %}
+</div>
+{% endblock %}

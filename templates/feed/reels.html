@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Reels · LineUp{% endblock %}
+{% block content %}
+<div class="section-head"><h1>Reels</h1><a class="btn btn-small" href="{% url 'reel_create' %}"><svg class="icon"><use href="#i-plus"></use></svg> Créer un reel</a></div>
+<div class="reels-feed">
+{% for reel in reels %}
+  <article class="reel-card" id="reel-{{ reel.pk }}">
+    <video class="reel-video" src="{{ reel.video.url }}" playsinline loop muted preload="metadata"></video>
+    <div class="reel-overlay">
+      <div class="reel-topline"><span class="reel-badge"><svg class="icon"><use href="#i-play"></use></svg> Reel</span></div>
+      <div class="reel-bottom">
+        <div class="reel-author">
+          <a class="avatar avatar-sm" href="{% url 'profile' reel.author.username %}">{% if reel.author.profile.avatar %}<img src="{{ reel.author.profile.avatar.url }}" alt="">{% else %}{{ reel.author.profile.initials }}{% endif %}</a>
+          <a class="name" href="{% url 'profile' reel.author.username %}">{{ reel.author.profile.name }}</a>
+        </div>
+        {% if reel.caption %}<p class="reel-caption">{{ reel.caption|linebreaksbr }}</p>{% endif %}
+        <div class="reel-actions">
+          <form method="post" action="{% url 'reel_like' reel.pk %}" class="reel-like-form">
+            {% csrf_token %}
+            <button class="reel-btn {% if reel.liked_by user %}liked{% endif %}" type="submit" aria-label="J'aime">♥ <span>{{ reel.likes_count }}</span></button>
+          </form>
+          {% if reel.author == user %}
+            <form method="post" action="{% url 'reel_delete' reel.pk %}" onsubmit="return confirm('Supprimer ce reel ?');">
+              {% csrf_token %}
+              <button class="reel-btn reel-del" type="submit">Supprimer</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </article>
+{% empty %}
+  <div class="card empty"><h2>Aucun reel pour le moment</h2><p>Filmez un petit moment vertical et partagez-le avec LineUp.</p><a class="btn" href="{% url 'reel_create' %}">Créer le premier reel</a></div>
+{% endfor %}
+</div>
+<script>
+(function () {
+  var videos = document.querySelectorAll('.reel-video');
+  videos.forEach(function (v) {
+    v.addEventListener('click', function () { v.muted = !v.muted; if (v.paused) v.play(); else v.play(); });
+  });
+  if ('IntersectionObserver' in window) {
+    var obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        var v = en.target;
+        if (en.isIntersecting) { v.play().catch(function () {}); }
+        else { v.pause(); }
+      });
+    }, { threshold: 0.6 });
+    videos.forEach(function (v) { obs.observe(v); });
+  }
+  document.querySelectorAll('.reel-like-form').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j.ok) return;
+          var btn = form.querySelector('.reel-btn');
+          btn.classList.toggle('liked', j.liked);
+          var span = btn.querySelector('span'); if (span) span.textContent = j.likes;
+        }).catch(function () {});
+    });
+  });
+})();
+</script>
+{% endblock %}
