@@ -12,6 +12,7 @@
     {{ form.as_p }}
     <button class="btn btn-block" type="submit">Se connecter</button>
   </form>
+  {% if email_configured %}<p class="muted center"><a href="{% url 'password_reset' %}">Mot de passe oublié ?</a></p>{% endif %}
   <p class="muted center">Pas de compte ? <a href="{% url 'signup' %}">S'inscrire</a></p>
 </div>
 {% endblock %}
