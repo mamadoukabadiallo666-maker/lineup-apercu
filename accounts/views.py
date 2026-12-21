@@ -1844,3 +1844,26 @@ def admin_push_settings(request):
             "error": error,
         },
     )
+
+
+@login_required
+def admin_sauvegarde(request):
+    """Administration → Sauvegarde : sauvegarde manuelle et journal des sauvegardes."""
+    _staff_only(request)
+    from .backup import run_backup
+    from .models import BackupRecord
+
+    if request.method == "POST":
+        record = run_backup(reason="manuelle")
+        if record.status == "sent":
+            messages.success(
+                request,
+                "Sauvegarde envoyée par e-mail à votre Gmail ("
+                + str(max(1, round(record.size_bytes / 1024)))
+                + " Ko compressés). Vérifiez votre boîte de réception.",
+            )
+        else:
+            messages.error(request, "La sauvegarde a échoué : " + (record.detail or "raison inconnue"))
+        return redirect("admin_sauvegarde")
+    records = BackupRecord.objects.order_by("-created_at")[:12]
+    return render(request, "accounts/admin_backup.html", {"records": records})
