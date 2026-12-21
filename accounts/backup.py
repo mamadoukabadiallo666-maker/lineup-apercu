@@ -69,10 +69,10 @@ def run_backup(reason="auto"):
     try:
         for index, part in enumerate(parts, 1):
             if total > 1:
-                part_name = base + ".part" + str(index).zfill(2) + "de" + str(total).zfill(2) + ".gz"
+                part_name = base + ".part" + str(index).zfill(2) + "de" + str(total).zfill(2) + ".txt"
                 subject = "LineUp — sauvegarde automatique du " + stamp + " (partie " + str(index) + "/" + str(total) + ")"
             else:
-                part_name = filename
+                part_name = base + ".txt"
                 subject = "LineUp — sauvegarde automatique du " + stamp
             body_lines = [
                 "Bonjour,",
@@ -88,7 +88,13 @@ def run_backup(reason="auto"):
                     + str(total)
                     + "). Conservez tous ces e-mails."
                 )
-            body_lines += ["", "Aucune action n'est nécessaire.", "", "— LineUp"]
+            body_lines += [
+                "Le fichier porte l'extension .txt car le service d'e-mail refuse les extensions .gz ; son contenu reste la sauvegarde compressée.",
+                "",
+                "Aucune action n'est nécessaire.",
+                "",
+                "— LineUp",
+            ]
             message = EmailMessage(
                 subject=subject,
                 body="\n".join(body_lines),
