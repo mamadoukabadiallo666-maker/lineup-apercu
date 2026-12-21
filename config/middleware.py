@@ -114,11 +114,15 @@ class PresenceMiddleware:
 
             from django.utils import timezone
 
-            from accounts.models import Profile
+            from accounts.models import DailyActivity, Profile
 
             now_ts = time.time()
             last = request.session.get("_lu_presence_at")
             if not last or now_ts - float(last) > 25:
                 Profile.objects.filter(user_id=user.pk).update(last_seen=timezone.now())
                 request.session["_lu_presence_at"] = now_ts
+                try:
+                    DailyActivity.objects.get_or_create(user_id=user.pk, day=timezone.localdate())
+                except Exception:
+                    pass
         return self.get_response(request)
