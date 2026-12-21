@@ -125,4 +125,23 @@ class PresenceMiddleware:
                     DailyActivity.objects.get_or_create(user_id=user.pk, day=timezone.localdate())
                 except Exception:
                     pass
+                # Localisation : complète le pays et la ville si le profil ne les a pas encore.
+                try:
+                    known = (
+                        Profile.objects.filter(user_id=user.pk)
+                        .values_list("country", flat=True)
+                        .first()
+                    )
+                    last_try = float(request.session.get("_lu_geo_try") or 0)
+                    if not known and now_ts - last_try > 21600:
+                        request.session["_lu_geo_try"] = now_ts
+                        from config.geo import geo_from_request
+
+                        code, name, city = geo_from_request(request)
+                        if code:
+                            Profile.objects.filter(user_id=user.pk).update(
+                                country=code, country_name=name, geo_city=city
+                            )
+                except Exception:
+                    pass
         return self.get_response(request)
