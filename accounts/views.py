@@ -79,6 +79,21 @@ def signup(request):
     form = SignUpForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        # Pays de l'utilisateur (fuseau du téléphone ou adresse IP) pour les statistiques.
+        try:
+            from config.geo import country_from_request
+
+            code, name = country_from_request(request)
+            if code:
+                Profile.objects.filter(user=user).update(country=code, country_name=name)
+        except Exception:
+            pass
+        try:
+            from .models import DailyActivity
+
+            DailyActivity.objects.get_or_create(user=user, day=timezone.localdate())
+        except Exception:
+            pass
         login(request, user)
         messages.success(request, "Bienvenue sur LineUp.")
         return redirect("inbox")
@@ -1063,3 +1078,155 @@ def creator_setup(request, token):
     else:
         form = SignUpForm()
     return render(request, "accounts/creator_setup.html", {"form": form, "already": already})
+
+
+# ---------------------------------------------------------------------------
+# Tableau de bord administrateur (réservé aux comptes staff / superutilisateurs)
+# ---------------------------------------------------------------------------
+
+
+def _flag_emoji(code):
+    code = (code or "").upper()
+    if len(code) == 2 and code.isalpha():
+        return "".join(chr(0x1F1E6 + ord(ch) - 65) for ch in code)
+    return "🌍"
+
+
+def _start_of_day(day):
+    from datetime import datetime, time
+
+    return timezone.make_aware(datetime.combine(day, time.min))
+
+
+@login_required
+def admin_stats(request):
+    """Statistiques globales de LineUp : uniquement pour l'administrateur."""
+    if not (request.user.is_staff or request.user.is_superuser):
+        raise Http404
+    from datetime import timedelta
+
+    from config.geo import COUNTRY_NAMES
+
+    from .models import DailyActivity
+
+    now = timezone.now()
+    today = timezone.localdate()
+    start_today = _start_of_day(today)
+
+    users = User.objects.all()
+    profiles = Profile.objects.all()
+
+    total_users = users.count()
+    new_today = users.filter(date_joined__gte=start_today).count()
+    new_7d = users.filter(date_joined__gte=now - timedelta(days=7)).count()
+    new_30d = users.filter(date_joined__gte=now - timedelta(days=30)).count()
+
+    online_now = profiles.filter(last_seen__gte=now - timedelta(minutes=2)).count()
+    seen_today = profiles.filter(last_seen__gte=start_today).count()
+    active_7d = profiles.filter(last_seen__gte=now - timedelta(days=7)).count()
+    active_30d = profiles.filter(last_seen__gte=now - timedelta(days=30)).count()
+    recorded_today = DailyActivity.objects.filter(day=today).count()
+    active_today = max(seen_today, recorded_today)
+
+    # Répartition des inscrits par pays
+    total_profiles = profiles.count() or 1
+    raw = profiles.values("country", "country_name").annotate(n=Count("id")).order_by("-n")
+    countries = []
+    unknown = 0
+    for row in raw:
+        code = (row["country"] or "").upper()
+        if not code:
+            unknown += row["n"]
+            continue
+        name = row["country_name"] or COUNTRY_NAMES.get(code) or code
+        countries.append({
+            "code": code,
+            "name": name,
+            "flag": _flag_emoji(code),
+            "count": row["n"],
+            "share": round(100 * row["n"] / total_profiles),
+        })
+    if unknown:
+        countries.append({
+            "code": "",
+            "name": "Pays non détecté",
+            "flag": "🌍",
+            "count": unknown,
+            "share": round(100 * unknown / total_profiles),
+        })
+
+    # Actifs des 30 derniers jours par pays
+    active_rows = (
+        profiles.filter(last_seen__gte=now - timedelta(days=30))
+        .values("country", "country_name")
+        .annotate(n=Count("id"))
+        .order_by("-n")[:8]
+    )
+    active_countries = []
+    for row in active_rows:
+        code = (row["country"] or "").upper()
+        active_countries.append({
+            "flag": _flag_emoji(code),
+            "name": row["country_name"] or COUNTRY_NAMES.get(code) or "Pays non détecté",
+            "count": row["n"],
+        })
+
+    # 14 derniers jours : nouvelles inscriptions et actifs
+    start_day = today - timedelta(days=13)
+    new_by_day = {}
+    joined_values = users.filter(date_joined__gte=_start_of_day(start_day)).values_list(
+        "date_joined", flat=True
+    )
+    for joined in joined_values:
+        day = timezone.localtime(joined).date() if timezone.is_aware(joined) else joined.date()
+        new_by_day[day] = new_by_day.get(day, 0) + 1
+    act_by_day = {
+        row["day"]: row["n"]
+        for row in DailyActivity.objects.filter(day__gte=start_day)
+        .values("day")
+        .annotate(n=Count("user_id"))
+    }
+    days = []
+    for i in range(13, -1, -1):
+        day = today - timedelta(days=i)
+        days.append({"date": day, "new": new_by_day.get(day, 0), "active": act_by_day.get(day, 0)})
+    peak = max([1] + [max(d["new"], d["active"]) for d in days])
+    for d in days:
+        d["new_h"] = round(100 * d["new"] / peak)
+        d["active_h"] = round(100 * d["active"] / peak)
+
+    # Derniers inscrits
+    recent = []
+    for account in users.select_related("profile").order_by("-date_joined")[:8]:
+        try:
+            prof = account.profile
+        except Exception:
+            prof = None
+        code = (prof.country if prof else "") or ""
+        recent.append({
+            "name": prof.name if prof else account.username,
+            "username": account.username,
+            "flag": _flag_emoji(code),
+            "country": (prof.country_name if prof and prof.country_name else "") or COUNTRY_NAMES.get(code) or "Pays non détecté",
+            "joined": account.date_joined,
+            "online": bool(prof and prof.is_online),
+        })
+
+    context = {
+        "total_users": total_users,
+        "new_today": new_today,
+        "new_7d": new_7d,
+        "new_30d": new_30d,
+        "online_now": online_now,
+        "active_today": active_today,
+        "active_7d": active_7d,
+        "active_30d": active_30d,
+        "countries": countries,
+        "countries_found": len([c for c in countries if c["code"]]),
+        "active_countries": active_countries,
+        "days": days,
+        "recent": recent,
+        "today": today,
+        "generated_at": now,
+    }
+    return render(request, "accounts/admin_stats.html", context)
