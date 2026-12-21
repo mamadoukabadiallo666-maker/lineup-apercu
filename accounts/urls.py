@@ -59,6 +59,7 @@ urlpatterns = [
     path("parametres/langue/", views.language_settings, name="language_settings"),
     path("parametres/donnees-mobiles/", views.data_saver_settings, name="data_saver_settings"),
     path("en-ligne/", views.presence_ping, name="presence_ping"),
+    path("en-ligne/position/", views.update_location, name="update_location"),
     path("parametres/securite/", views.password_change, name="password_change"),
     path("profil/modifier/", views.edit_profile, name="edit_profile"),
     path("u/<str:username>/", views.profile, name="profile"),
