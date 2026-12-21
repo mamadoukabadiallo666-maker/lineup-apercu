@@ -45,19 +45,19 @@
     <div class="ix-card-h">
       <div>
         <h3>Brancher votre adresse Gmail</h3>
-        <p>LineUp utilise votre Gmail comme boîte d'envoi. Tout se fait ici, sans quitter LineUp.</p>
+        <p>LineUp passe par Brevo, un service d'envoi gratuit, car Render gratuit bloque l'envoi direct par Gmail. Vous avez seulement deux choses à coller ici.</p>
       </div>
     </div>
     {% if configured %}<p style="margin:6px 0 0;color:#a6f5dc;font-size:.86rem">Adresse active : <strong>{{ current_username }}</strong></p>{% endif %}
     <form method="post" class="ix-mailform" autocomplete="off">{% csrf_token %}
       <div class="ix-field">
-        <label for="id_username">Adresse Gmail</label>
+        <label for="id_username">Adresse Gmail de l'expéditeur</label>
         <input id="id_username" name="username" type="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="nom@gmail.com" value="{{ username_value }}" required>
       </div>
       <div class="ix-field">
-        <label for="id_password">Code d'application Google (16 lettres)</label>
-        <input id="id_password" name="password" type="password" inputmode="latin" placeholder="les 16 lettres affichées par Google" autocomplete="new-password" autocapitalize="none" spellcheck="false">
-        <small>Ce n'est pas votre mot de passe Gmail. Il est chiffré avant d'être enregistré et n'est plus jamais affiché.{% if configured %} Laissez vide pour garder le code déjà enregistré.{% endif %}</small>
+        <label for="id_password">Clé API Brevo</label>
+        <input id="id_password" name="password" type="password" inputmode="latin" placeholder="xkeysib-…" autocomplete="new-password" autocapitalize="none" spellcheck="false">
+        <small>Ce n'est pas votre mot de passe Gmail. Elle est chiffrée avant d'être enregistrée et n'est plus jamais affichée.{% if configured %} Laissez vide pour garder la clé déjà enregistrée.{% endif %}</small>
       </div>
       <div class="ix-field">
         <label for="id_from">Nom affiché (facultatif)</label>
@@ -71,12 +71,13 @@
     </form>
   </section>
 
-  <div class="ix-h"><h2>Comment obtenir le code de 16 lettres</h2><span>3 étapes · sur votre téléphone</span></div>
+  <div class="ix-h"><h2>Comment obtenir la clé Brevo</h2><span>4 étapes · sur votre téléphone</span></div>
   <section class="ix-card">
     <ol class="ix-help">
-      <li>Ouvrez <strong>myaccount.google.com</strong>, puis <strong>Sécurité</strong> → <strong>Validation en deux étapes</strong> : activez-la si ce n'est pas déjà fait.</li>
-      <li>Toujours dans <strong>Sécurité</strong>, ouvrez <strong>Mots de passe des applications</strong>, créez-en un nommé « LineUp » : Google affiche <strong>16 lettres</strong>.</li>
-      <li>Revenez sur cette page : collez l'adresse Gmail et les 16 lettres, puis appuyez sur <strong>Enregistrer et envoyer un test</strong>. Si l'e-mail de test arrive, c'est prêt : le lien « Mot de passe oublié ? » apparaîtra sur la page de connexion.</li>
+      <li>Ouvrez <strong>brevo.com</strong> et créez un compte gratuit (le bouton « Continuer avec Google » est le plus simple).</li>
+      <li>Confirmez votre adresse avec le code que Brevo envoie dans votre Gmail. Puis, dans Brevo, ouvrez <strong>Expéditeurs</strong> (Senders) → <strong>Ajouter un expéditeur</strong> → mettez votre adresse Gmail → cliquez sur le lien de confirmation reçu par e-mail.</li>
+      <li>Dans Brevo, touchez votre nom en haut à droite → <strong>SMTP &amp; API</strong> → onglet <strong>API Keys</strong> → <strong>Generate a new API key</strong>. Copiez la clé affichée (elle commence par <strong>xkeysib-</strong>).</li>
+      <li>Revenez sur cette page : votre adresse Gmail, la clé, puis <strong>Enregistrer et envoyer un test</strong>. Si l'e-mail de test arrive dans votre Gmail, c'est prêt : le lien « Mot de passe oublié ? » apparaîtra sur la page de connexion.</li>
     </ol>
   </section>
 </div>
