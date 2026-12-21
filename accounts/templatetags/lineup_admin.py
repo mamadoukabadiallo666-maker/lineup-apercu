@@ -66,11 +66,31 @@ def lineup_admin_dashboard():
         recent.append({
             "url": reverse("profile", args=[account.username]),
             "name": prof.name,
+            "username": account.username,
             "flag": _flag(prof.country),
             "place": place or "Lieu non détecté",
             "joined": account.date_joined,
             "online": prof.is_online,
         })
+
+    # Serie sur 14 jours pour les graphiques du tableau de bord.
+    day_start = today - timedelta(days=13)
+    first_start = timezone.make_aware(datetime.combine(day_start, time.min))
+    joined_by_day = {}
+    for joined_at in users.filter(date_joined__gte=first_start).values_list("date_joined", flat=True):
+        d = timezone.localtime(joined_at).date()
+        joined_by_day[d] = joined_by_day.get(d, 0) + 1
+    active_by_day = {}
+    for row in DailyActivity.objects.filter(day__gte=day_start).values("day").annotate(n=Count("id")):
+        active_by_day[row["day"]] = row["n"]
+    days = []
+    for offset in range(14):
+        d = day_start + timedelta(days=offset)
+        days.append({"date": d, "new": joined_by_day.get(d, 0), "active": active_by_day.get(d, 0)})
+    peak = max([1] + [max(x["new"], x["active"]) for x in days])
+    for x in days:
+        x["new_h"] = round(100.0 * x["new"] / peak)
+        x["active_h"] = round(100.0 * x["active"] / peak)
 
     return {
         "generated": now,
@@ -84,6 +104,7 @@ def lineup_admin_dashboard():
         "active_30d": active_30d,
         "countries": countries,
         "recent": recent,
+        "days": days,
     }
 
 @register.simple_tag
@@ -178,3 +199,35 @@ def donut_style(countries):
     if not parts:
         return "conic-gradient(rgba(255,255,255,.12) 0 100%)"
     return "conic-gradient(" + ", ".join(parts) + ")"
+
+@register.simple_tag
+def period_change(days, key="new", span=7):
+    """Evolution en pourcentage entre la periode recente et la precedente."""
+    days = list(days or [])
+    try:
+        span = max(1, int(span))
+    except Exception:
+        span = 7
+
+    def total(rows):
+        value = 0.0
+        for row in rows:
+            try:
+                value += float(row.get(key, 0) or 0)
+            except Exception:
+                continue
+        return value
+
+    current = total(days[-span:])
+    previous = total(days[-(span * 2):-span])
+    if previous > 0:
+        pct = round((current - previous) * 100.0 / previous)
+    else:
+        pct = 100 if current > 0 else 0
+    return {
+        "pct": abs(pct),
+        "up": pct >= 0,
+        "cur": current,
+        "prev": previous,
+        "has_prev": previous > 0,
+    }
