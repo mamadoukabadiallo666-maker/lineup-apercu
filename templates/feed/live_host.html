@@ -4,7 +4,7 @@
 <div class="narrow live-host" id="live-host" data-clip-url="{% url 'live_clip' stream.pk %}" data-end-url="{% url 'live_end' stream.pk %}" data-state-url="{% url 'live_state' stream.pk %}" data-comments-url="{% url 'live_comments' stream.pk %}">
   {% csrf_token %}
   <div class="section-head"><h1>{{ stream.title }}</h1><a class="btn btn-small btn-ghost" href="{% url 'live_list' %}">Directs</a></div>
-  <div class="live-statusline"><span class="live-badge" id="live-host-badge">EN DIRECT</span><span id="live-host-status">{% if stream.status == 'ended' %}Direct terminé{% else %}Prêt à démarrer{% endif %}</span><span class="live-viewers">👁 <span id="live-viewers">0</span></span></div>
+  <div class="live-statusline"><span class="live-badge" id="live-host-badge">EN DIRECT</span><span id="live-host-status">{% if stream.status == 'ended' %}Direct terminé{% else %}Prêt à démarrer{% endif %}</span><span class="live-viewers"><svg class="icon"><use href="#i-eye"></use></svg> <span id="live-viewers">0</span></span></div>
   <div class="live-video-wrap"><video id="live-preview" autoplay muted playsinline></video></div>
   <div class="live-controls">
     {% if stream.status != 'ended' %}

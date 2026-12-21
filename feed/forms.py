@@ -13,7 +13,8 @@ class PostForm(forms.ModelForm):
             "body": forms.Textarea(
                 attrs={"rows": 4, "maxlength": 2000, "placeholder": "Quoi de neuf ?"}
             ),
-            "image": forms.ClearableFileInput(attrs={"accept": PHOTO_ACCEPT})
+            "image": forms.ClearableFileInput(attrs={"accept": PHOTO_ACCEPT}),
+            "video": forms.ClearableFileInput(attrs={"accept": "video/*"}),
         }
         labels = {
             "body": "",
@@ -60,6 +61,7 @@ class ReelForm(forms.ModelForm):
             "caption": forms.TextInput(attrs={"maxlength": 300, "placeholder": "Écrivez une légende…"}),
         }
         labels = {"video": "Vidéo du reel", "caption": "Légende"}
+        help_texts = {"video": "Format vertical conseillé, jusqu'à 3 minutes (120 Mo maximum)."}
 
     def clean_video(self):
         return validate_upload(self.cleaned_data.get("video"), "video")

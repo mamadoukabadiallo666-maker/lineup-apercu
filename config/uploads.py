@@ -3,7 +3,7 @@ from django.core.files.uploadedfile import UploadedFile
 import mimetypes
 import os
 
-MAX_SIZES = {"image": 25 * 1024 * 1024, "video": 60 * 1024 * 1024, "audio": 15 * 1024 * 1024, "document": 20 * 1024 * 1024}
+MAX_SIZES = {"image": 25 * 1024 * 1024, "video": 120 * 1024 * 1024, "audio": 15 * 1024 * 1024, "document": 20 * 1024 * 1024}
 PHOTO_ACCEPT = "image/*,.heic,.heif,.avif,.jfif,.bmp,.tif,.tiff,.svg,.dng,.cr2,.cr3,.nef,.arw,.raf"
 
 # Formats photo acceptés : photos classiques, téléphone et formats récents.

@@ -17,4 +17,20 @@
   <div class="card empty"><h2>Aucun direct en cours</h2><p>Lancez votre propre direct pour partager un moment en vidéo avec vos amis.</p><a class="btn" href="{% url 'live_create' %}">Lancer un direct</a></div>
 {% endfor %}
 </div>
+{% if replays %}
+  <h2 class="subhead">Rediffusions</h2>
+  <div class="live-list">
+    {% for stream in replays %}
+      <a class="card live-row" href="{% url 'live_watch' stream.pk %}">
+        <span class="live-thumb"><svg class="icon"><use href="#i-play"></use></svg></span>
+        <span class="live-row-main">
+          <span class="meta">REDIFFUSION</span>
+          <strong>{{ stream.title }}</strong>
+          <span class="meta">{{ stream.host.profile.name }} · {{ stream.clip_count }} séquence{{ stream.clip_count|pluralize }}</span>
+        </span>
+        <span class="btn btn-small btn-ghost">Revoir</span>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
 {% endblock %}

@@ -3,12 +3,12 @@
 {% block content %}
 <div class="narrow">
   <h1>Nouveau reel</h1>
-  <p class="meta">Enregistrez une vidéo courte avec la caméra ou choisissez une vidéo de votre téléphone.</p>
+  <p class="meta">Enregistrez une vidéo verticale jusqu'à 3 minutes avec la caméra ou choisissez une vidéo de votre téléphone.</p>
   <div class="card reel-recorder">
     <video id="reel-preview" class="reel-preview hidden" autoplay muted playsinline></video>
     <div class="reel-rec-controls">
       <button class="btn btn-small" type="button" id="reel-cam-btn">Activer la caméra</button>
-      <button class="btn btn-small reel-rec-start hidden" type="button" id="reel-rec-btn">● Enregistrer</button>
+      <button class="btn btn-small reel-rec-start hidden" type="button" id="reel-rec-btn"><svg class="icon"><use href="#i-camera"></use></svg> Enregistrer</button>
       <button class="btn btn-small btn-ghost hidden" type="button" id="reel-stop-btn">Arrêter</button>
       <span class="reel-rec-time" id="reel-rec-time"></span>
     </div>
@@ -44,7 +44,7 @@
 
   camBtn.addEventListener('click', function () {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Ce navigateur ne permet pas la caméra.'); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1080 }, height: { ideal: 1920 } }, audio: true })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 } }, audio: true })
       .then(function (stream) {
         stopCamera(); camStream = stream;
         preview.srcObject = stream; preview.classList.remove('hidden'); preview.controls = false; preview.muted = true;
@@ -56,7 +56,9 @@
   recBtn.addEventListener('click', function () {
     if (!camStream || !window.MediaRecorder) { alert('Enregistrement vidéo non disponible dans ce navigateur.'); return; }
     var mime = pickMime();
-    try { recorder = mime ? new MediaRecorder(camStream, { mimeType: mime }) : new MediaRecorder(camStream); }
+    var options = { videoBitsPerSecond: 1200000, audioBitsPerSecond: 96000 };
+    if (mime) options.mimeType = mime;
+    try { recorder = new MediaRecorder(camStream, options); }
     catch (e) { recorder = new MediaRecorder(camStream); mime = recorder.mimeType || 'video/webm'; }
     var actual = recorder.mimeType || mime || 'video/webm';
     chunks = []; seconds = 0; startedAt = Date.now(); timeEl.textContent = '0:00';
@@ -75,7 +77,7 @@
     recBtn.classList.add('hidden'); stopBtn.classList.remove('hidden');
     timer = setInterval(function () {
       seconds = Math.floor((Date.now() - startedAt) / 1000); timeEl.textContent = fmt(seconds);
-      if (seconds >= 60 && recorder && recorder.state === 'recording') recorder.stop();
+      if (seconds >= 180 && recorder && recorder.state === 'recording') recorder.stop();
     }, 250);
   });
 

@@ -397,9 +397,27 @@ def search(request):
     return render(request, "feed/search.html", context)
 
 # --- Reels ---
+def _visible_reels(user):
+    from accounts.models import blocked_user_ids
+
+    queryset = Reel.objects.select_related("author__profile").prefetch_related("likes")
+    if getattr(user, "is_authenticated", False):
+        queryset = queryset.exclude(author_id__in=blocked_user_ids(user))
+    return queryset
+
+
+def _visible_live_streams(user):
+    from accounts.models import blocked_user_ids
+
+    queryset = LiveStream.objects.select_related("host__profile")
+    if getattr(user, "is_authenticated", False):
+        queryset = queryset.exclude(host_id__in=blocked_user_ids(user))
+    return queryset
+
+
 @login_required
 def reels(request):
-    items = list(Reel.objects.select_related("author__profile").prefetch_related("likes"))
+    items = list(_visible_reels(request.user))
     for reel in items:
         reel.liked = reel.liked_by(request.user)
     return render(request, "feed/reels.html", {"reels": items})
@@ -420,7 +438,7 @@ def reel_create(request):
 @login_required
 @require_POST
 def reel_like(request, pk):
-    reel = get_object_or_404(Reel, pk=pk)
+    reel = get_object_or_404(_visible_reels(request.user), pk=pk)
     like, created = ReelLike.objects.get_or_create(reel=reel, user=request.user)
     if not created:
         like.delete()
@@ -442,13 +460,27 @@ def reel_delete(request, pk):
 # --- Direct ---
 @login_required
 def live_list(request):
+    from accounts.models import blocked_user_ids
+
     now = timezone.now()
     cutoff = now - timedelta(seconds=35)
     LiveStream.objects.filter(status="live", last_heartbeat__lt=cutoff).update(status="ended", ended_at=now)
-    streams = list(LiveStream.objects.filter(status="live", last_heartbeat__gte=cutoff).select_related("host__profile"))
+    hidden = blocked_user_ids(request.user)
+    streams = list(
+        LiveStream.objects.filter(status="live", last_heartbeat__gte=cutoff)
+        .exclude(host_id__in=hidden)
+        .select_related("host__profile")
+    )
     for stream in streams:
         stream.viewer_count = stream.viewers.filter(last_seen__gte=now - timedelta(seconds=12)).count()
-    return render(request, "feed/live_list.html", {"streams": streams})
+    replays = list(
+        LiveStream.objects.filter(status="ended", clips__isnull=False)
+        .exclude(host_id__in=hidden)
+        .annotate(clip_count=Count("clips"))
+        .select_related("host__profile")
+        .order_by("-ended_at")[:12]
+    )
+    return render(request, "feed/live_list.html", {"streams": streams, "replays": replays})
 
 
 @login_required
@@ -502,7 +534,7 @@ def live_end(request, pk):
 
 @login_required
 def live_watch(request, pk):
-    stream = get_object_or_404(LiveStream.objects.select_related("host__profile"), pk=pk)
+    stream = get_object_or_404(_visible_live_streams(request.user), pk=pk)
     now = timezone.now()
     if stream.status == "live" and stream.last_heartbeat < now - timedelta(seconds=35):
         stream.status = "ended"
@@ -513,7 +545,7 @@ def live_watch(request, pk):
 
 @login_required
 def live_state(request, pk):
-    stream = get_object_or_404(LiveStream, pk=pk)
+    stream = get_object_or_404(_visible_live_streams(request.user), pk=pk)
     now = timezone.now()
     if stream.status == "live" and stream.last_heartbeat < now - timedelta(seconds=35):
         stream.status = "ended"
@@ -540,7 +572,7 @@ def live_state(request, pk):
 
 @login_required
 def live_comments(request, pk):
-    stream = get_object_or_404(LiveStream, pk=pk)
+    stream = get_object_or_404(_visible_live_streams(request.user), pk=pk)
     items = stream.comments.select_related("author__profile").order_by("created_at")[:100]
     return JsonResponse({"comments": [{"author": c.author.profile.name, "body": c.body, "time": timezone.localtime(c.created_at).strftime("%H:%M")} for c in items]})
 
@@ -548,7 +580,7 @@ def live_comments(request, pk):
 @login_required
 @require_POST
 def live_comment(request, pk):
-    stream = get_object_or_404(LiveStream, pk=pk)
+    stream = get_object_or_404(_visible_live_streams(request.user), pk=pk)
     body = (request.POST.get("body") or "").strip()[:300]
     if not body:
         return JsonResponse({"ok": False, "error": "Commentaire vide."}, status=400)

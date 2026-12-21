@@ -2,7 +2,7 @@
 {% block title %}{{ stream.title }} · Direct LineUp{% endblock %}
 {% block content %}
 <div class="narrow live-watch" id="live-watch" data-state-url="{% url 'live_state' stream.pk %}" data-comments-url="{% url 'live_comments' stream.pk %}" data-comment-post-url="{% url 'live_comment' stream.pk %}" data-status="{{ stream.status }}">
-  <div class="live-head"><span class="live-badge"><svg class="icon"><use href="#i-live"></use></svg> EN DIRECT</span><strong id="live-title">{{ stream.title }}</strong><span class="meta">{{ stream.host.profile.name }} · 👁 <span id="live-viewers">0</span></span></div>
+  <div class="live-head">{% if stream.status == "ended" %}<span class="live-badge"><svg class="icon"><use href="#i-play"></use></svg> REDIFFUSION</span>{% else %}<span class="live-badge"><svg class="icon"><use href="#i-live"></use></svg> EN DIRECT</span>{% endif %}<strong id="live-title">{{ stream.title }}</strong><span class="meta">{{ stream.host.profile.name }} · <svg class="icon"><use href="#i-eye"></use></svg> <span id="live-viewers">0</span></span></div>
   <div class="live-video-wrap"><video id="live-player" {% if not user.profile.data_saver %}autoplay preload="metadata"{% else %}preload="none"{% endif %} playsinline muted></video>{% if user.profile.data_saver %}<button class="live-start-btn" type="button" id="live-start-watch"><svg class="icon"><use href="#i-play"></use></svg> Regarder le direct</button>{% endif %}</div>
   <div class="live-mainbar"><span id="live-status-text">Connexion au direct…</span><button class="btn btn-small" type="button" id="live-sound-btn">Activer le son</button></div>
   <div class="card live-comments-box"><h2>Commentaires</h2><div id="live-comments" class="live-comments"></div>

@@ -18,7 +18,7 @@
         <div class="reel-actions">
           <form method="post" action="{% url 'reel_like' reel.pk %}" class="reel-like-form">
             {% csrf_token %}
-            <button class="reel-btn {% if reel.liked %}liked{% endif %}" type="submit" aria-label="J'aime">♥ <span>{{ reel.likes_count }}</span></button>
+            <button class="reel-btn {% if reel.liked %}liked{% endif %}" type="submit" aria-label="J'aime"><svg class="icon"><use href="#i-heart"></use></svg> <span>{{ reel.likes_count }}</span></button>
           </form>
           {% if reel.author == user %}
             <form method="post" action="{% url 'reel_delete' reel.pk %}" onsubmit="return confirm('Supprimer ce reel ?');">
