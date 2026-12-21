@@ -79,13 +79,15 @@ def signup(request):
     form = SignUpForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
-        # Pays de l'utilisateur (fuseau du téléphone ou adresse IP) pour les statistiques.
+        # Localisation de l'utilisateur (fuseau du téléphone ou adresse IP) pour les statistiques.
         try:
-            from config.geo import country_from_request
+            from config.geo import geo_from_request
 
-            code, name = country_from_request(request)
+            code, name, city = geo_from_request(request)
             if code:
-                Profile.objects.filter(user=user).update(country=code, country_name=name)
+                Profile.objects.filter(user=user).update(
+                    country=code, country_name=name, geo_city=city
+                )
         except Exception:
             pass
         try:
@@ -916,6 +918,19 @@ def data_saver_settings(request):
 @login_required
 def presence_ping(request):
     Profile.objects.filter(user=request.user).update(last_seen=timezone.now())
+    # Localisation : complète le pays et la ville dès que possible (une fois par compte).
+    try:
+        known = Profile.objects.filter(user=request.user).values_list("country", flat=True).first()
+        if not known:
+            from config.geo import geo_from_request
+
+            code, name, city = geo_from_request(request)
+            if code:
+                Profile.objects.filter(user=request.user).update(
+                    country=code, country_name=name, geo_city=city
+                )
+    except Exception:
+        pass
     return JsonResponse({"ok": True})
 
 
@@ -1166,6 +1181,7 @@ def admin_stats(request):
     for row in active_rows:
         code = (row["country"] or "").upper()
         active_countries.append({
+            "code": code,
             "flag": _flag_emoji(code),
             "name": row["country_name"] or COUNTRY_NAMES.get(code) or "Pays non détecté",
             "count": row["n"],
@@ -1204,10 +1220,14 @@ def admin_stats(request):
             prof = None
         code = (prof.country if prof else "") or ""
         recent.append({
+            "url": reverse("profile", args=[account.username]),
             "name": prof.name if prof else account.username,
             "username": account.username,
             "flag": _flag_emoji(code),
-            "country": (prof.country_name if prof and prof.country_name else "") or COUNTRY_NAMES.get(code) or "Pays non détecté",
+            "country": (
+                ((prof.geo_city + ", ") if prof and prof.geo_city else "")
+                + ((prof.country_name if prof and prof.country_name else "") or COUNTRY_NAMES.get(code) or "Pays non détecté")
+            ),
             "joined": account.date_joined,
             "online": bool(prof and prof.is_online),
         })
@@ -1230,3 +1250,161 @@ def admin_stats(request):
         "generated_at": now,
     }
     return render(request, "accounts/admin_stats.html", context)
+
+
+def _staff_only(request):
+    """Bloque tout le monde sauf l'administrateur."""
+    if not (request.user.is_staff or request.user.is_superuser):
+        raise Http404
+
+
+def _people_rows(qs, limit=300):
+    """Transforme des profils en lignes prêtes à afficher (nom, pays, lien vers le profil)."""
+    from config.geo import COUNTRY_NAMES
+
+    rows = []
+    for prof in qs.select_related("user")[:limit]:
+        code = (prof.country or "").upper()
+        country = prof.country_name or COUNTRY_NAMES.get(code) or "Pays non détecté"
+        place = (prof.geo_city + ", " + country) if prof.geo_city else country
+        rows.append({
+            "name": prof.name,
+            "username": prof.user.username,
+            "flag": _flag_emoji(code),
+            "place": place,
+            "country": country,
+            "city": prof.geo_city or "",
+            "joined": prof.user.date_joined,
+            "last_seen": prof.last_seen,
+            "online": prof.is_online,
+            "url": reverse("profile", args=[prof.user.username]),
+        })
+    return rows
+
+
+@login_required
+def admin_stats_detail(request, section, value=None):
+    """Listes réelles derrière chaque statistique du tableau de bord (administrateur seul)."""
+    _staff_only(request)
+    from datetime import timedelta
+
+    now = timezone.now()
+    today = timezone.localdate()
+    profiles = Profile.objects.filter(user__isnull=False)
+    title = "Statistiques de LineUp"
+    subtitle = ""
+    rows = []
+    new_rows = []
+    active_rows = []
+    extra = None
+
+    if section == "inscrits":
+        title = "Tous les utilisateurs inscrits"
+        qs = profiles.order_by("-user__date_joined")
+        subtitle = f"{qs.count()} compte(s) au total"
+        rows = _people_rows(qs)
+    elif section == "en-ligne":
+        title = "Utilisateurs en ligne maintenant"
+        qs = profiles.filter(last_seen__gte=now - timedelta(minutes=2)).order_by("-last_seen")
+        subtitle = f"{qs.count()} personne(s) active(s) à l'instant"
+        rows = _people_rows(qs)
+    elif section == "nouveaux":
+        qs = profiles
+        if value == "aujourdhui":
+            title = "Nouveaux inscrits aujourd'hui"
+            qs = qs.filter(user__date_joined__gte=_start_of_day(today))
+        elif value == "7j":
+            title = "Nouveaux inscrits sur 7 jours"
+            qs = qs.filter(user__date_joined__gte=now - timedelta(days=7))
+        elif value == "30j":
+            title = "Nouveaux inscrits sur 30 jours"
+            qs = qs.filter(user__date_joined__gte=now - timedelta(days=30))
+        qs = qs.order_by("-user__date_joined")
+        subtitle = f"{qs.count()} inscription(s)"
+        rows = _people_rows(qs)
+    elif section == "actifs":
+        qs = profiles
+        if value == "aujourdhui":
+            title = "Actifs aujourd'hui"
+            qs = qs.filter(last_seen__gte=_start_of_day(today))
+        elif value == "7j":
+            title = "Actifs sur 7 jours"
+            qs = qs.filter(last_seen__gte=now - timedelta(days=7))
+        elif value == "30j":
+            title = "Actifs sur 30 jours"
+            qs = qs.filter(last_seen__gte=now - timedelta(days=30))
+        qs = qs.order_by("-last_seen")
+        subtitle = f"{qs.count()} personne(s) connectée(s) sur la période"
+        rows = _people_rows(qs)
+    else:
+        raise Http404
+
+    return render(request, "accounts/admin_stats_detail.html", {
+        "title": title,
+        "subtitle": subtitle,
+        "rows": rows,
+        "total": None,
+        "today": today,
+    })
+
+
+@login_required
+def admin_stats_country(request, code):
+    """Tous les utilisateurs d'un pays (ou pays non détecté)."""
+    _staff_only(request)
+    from config.geo import COUNTRY_NAMES
+
+    profiles = Profile.objects.filter(user__isnull=False)
+    if code.lower() == "inconnu":
+        qs = profiles.filter(country="").order_by("-user__date_joined")
+        label = "Pays non détecté"
+        flag = "🌍"
+    else:
+        code = code.upper()[:2]
+        qs = profiles.filter(country=code).order_by("-user__date_joined")
+        label = COUNTRY_NAMES.get(code, code)
+        flag = _flag_emoji(code)
+    total = qs.count()
+    row = qs.first()
+    if total and row and row.country_name:
+        label = row.country_name
+    return render(request, "accounts/admin_stats_detail.html", {
+        "title": f"Utilisateurs · {label}",
+        "subtitle": f"{total} compte(s) dans ce pays",
+        "rows": _people_rows(qs),
+        "total": total,
+        "flag": flag,
+        "today": timezone.localdate(),
+    })
+
+
+@login_required
+def admin_stats_day(request, jour):
+    """Détail d'une journée : nouveaux inscrits et actifs ce jour-là."""
+    _staff_only(request)
+    from datetime import date, datetime, time as dtime, timedelta
+
+    from .models import DailyActivity
+
+    try:
+        day = datetime.strptime(jour, "%Y-%m-%d").date()
+    except ValueError:
+        raise Http404
+    if day > timezone.localdate():
+        raise Http404
+    start = _start_of_day(day)
+    end = start + timedelta(days=1)
+    profiles = Profile.objects.filter(user__isnull=False)
+    new_qs = profiles.filter(user__date_joined__gte=start, user__date_joined__lt=end).order_by("-user__date_joined")
+    active_ids = list(DailyActivity.objects.filter(day=day).values_list("user_id", flat=True))
+    active_qs = profiles.filter(user_id__in=active_ids).order_by("-last_seen") if active_ids else profiles.none()
+    return render(request, "accounts/admin_stats_detail.html", {
+        "title": f"Activité du {day.strftime('%d/%m/%Y')}",
+        "subtitle": f"{new_qs.count()} nouveau(x) inscrit(s) · {len(active_ids)} actif(s) ce jour-là",
+        "new_rows": _people_rows(new_qs),
+        "active_rows": _people_rows(active_qs),
+        "rows": [],
+        "total": None,
+        "day": day,
+        "today": timezone.localdate(),
+    })
