@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Vérification · LineUp{% endblock %}
+{% block content %}
+<div class="narrow narrow-sm">
+  <div class="intro">
+    <h1>Vérification</h1>
+    <p class="muted">Entrez le code à 6 chiffres affiché dans votre application d'authentification (Google Authenticator, Authy, Microsoft Authenticator).</p>
+  </div>
+  <form class="card form" method="post" autocomplete="off">
+    {% csrf_token %}
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <p>
+      <label for="id_code">Code de vérification</label>
+      <input id="id_code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="123456 ou XXXX-XXXX" required autofocus style="text-align:center;font-size:1.4rem;letter-spacing:.2em;font-weight:800">
+    </p>
+    <p class="muted" style="font-size:.8rem">Un code de secours au format XXXX-XXXX est aussi accepté.</p>
+    <button class="btn btn-block" type="submit">Valider</button>
+  </form>
+  <form method="post" action="{% url 'logout' %}" class="center" style="margin-top:12px">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit">Ce n'est pas moi — Se déconnecter</button>
+  </form>
+</div>
+{% endblock %}
