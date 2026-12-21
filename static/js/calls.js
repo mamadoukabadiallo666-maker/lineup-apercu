@@ -37,6 +37,14 @@
   }
   function get(url) { return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { if (!r.ok) throw new Error('Erreur réseau'); return r.json(); }); }
   function urlFor(tpl, id) { return tpl.replace('/0/', '/' + id + '/'); }
+  // Chrome exige des fins de ligne \r\n et un \r\n final, sinon erreur "Invalid SDP line".
+  function normSdp(raw) {
+    var v = (raw || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    if (!v) return '';
+    v = v.replace(/\n/g, '\r\n');
+    if (v.slice(-2) !== '\r\n') v += '\r\n';
+    return v;
+  }
   function showOverlay() { overlay.classList.remove('hidden'); }
   function hideOverlay() { overlay.classList.add('hidden'); }
   function setStatus(s) { statusEl.textContent = s; }
@@ -347,7 +355,7 @@
     updateButtons('none'); setStatus('Connexion…');
     get('/appels/' + inc.id + '/etat/').then(function (state) {
       if (state.status !== 'ringing') throw new Error('Appel terminé.');
-      return getMedia(kind).then(function (stream) { localStream = stream; createPeer(); return pc.setRemoteDescription({ type: 'offer', sdp: state.offer }); })
+      return getMedia(kind).then(function (stream) { localStream = stream; createPeer(); return pc.setRemoteDescription({ type: 'offer', sdp: normSdp(state.offer) }); })
         .then(function () { addRemoteCandidates(state.candidates || []); return pc.createAnswer(); })
         .then(function (answer) { return pc.setLocalDescription(answer).then(function () { return pc.localDescription.sdp; }); })
         .then(function (sdp) { return post(urlFor(cfg.responseUrl, inc.id), { action: 'accept', answer: sdp }); });
@@ -366,7 +374,7 @@
       if (isCaller && state.status === 'accepted') {
         stopRing();
         if (!pc.currentRemoteDescription && state.answer) {
-          pc.setRemoteDescription({ type: 'answer', sdp: state.answer }).then(function () { flushRemoteIce(); addRemoteCandidates(state.candidates || []); callStart = callStart || Date.now(); setStatus(fmtTime(0)); setScreen('incall'); updateButtons('incall'); }).catch(function () {});
+          pc.setRemoteDescription({ type: 'answer', sdp: normSdp(state.answer) }).then(function () { flushRemoteIce(); addRemoteCandidates(state.candidates || []); callStart = callStart || Date.now(); setStatus(fmtTime(0)); setScreen('incall'); updateButtons('incall'); }).catch(function () {});
         } else { addRemoteCandidates(state.candidates || []); }
       } else if (!isCaller) { addRemoteCandidates(state.candidates || []); }
     }).catch(function () {}).then(function () { if (pc) pc.__polling = false; });
