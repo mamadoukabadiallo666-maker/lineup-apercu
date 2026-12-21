@@ -1,91 +1,81 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} · LineUp Analytics{% endblock %}
+{% block title %}{{ title }} · LineUp Insights{% endblock %}
 {% block content %}
-{% include "accounts/_analytics_css.html" %}
-<style>
-.an { --an-panel: var(--panel); --an-soft: var(--panel-2); --an-ink: var(--text); --an-mut: var(--muted); --an-line: var(--line); --an-accent: var(--accent); --an-blue: #4f9cf9; --an-amber: #f0b429; --an-red: #ff6b6b; }
-</style>
-<div class="an">
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<div class="ix">
 
-  <header class="an-bar">
-    <div>
-      <span class="an-eyebrow">LineUp Analytics</span>
-      <h1>{% if flag %}<span class="an-fl">{{ flag }}</span>{% endif %}{{ title }}</h1>
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-chart"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>{{ title }}</h1>
+        <span class="ix-sub">{{ subtitle }}</span>
+      </div>
     </div>
-    <div class="an-bar-r"><span class="an-stamp">{{ subtitle }}</span></div>
+    <div class="ix-top-r">
+      <a class="ix-chip" href="{% url 'admin_stats' %}"><svg class="ic" style="width:13px;height:13px"><use href="#ix-back"/></svg>Vue d'ensemble</a>
+    </div>
   </header>
 
-  <nav class="an-tabs" aria-label="Sections">
-    <a class="an-tab" href="{% url 'admin_stats' %}">← Vue d'ensemble</a>
-    <a class="an-tab is-on" href="{{ request.get_full_path }}">Liste détaillée</a>
-  </nav>
-
   {% if day %}
-    <div class="an-sh"><h2>Nouveaux inscrits ce jour-là</h2><span>{{ new_rows|length }} compte{{ new_rows|length|pluralize }}</span></div>
-    <section class="an-panel">
-      {% if new_rows %}
-      <div class="an-tw">
-        <table class="an-table">
-          <thead><tr><th>Utilisateur</th><th>Localisation</th><th>Statut</th><th class="num">Inscrit à</th></tr></thead>
-          <tbody>
-          {% for r in new_rows %}
-            <tr>
-              <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }}</div></td>
-              <td><span class="an-fl">{{ r.flag }}</span>{{ r.place }}</td>
-              <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
-              <td class="num">{{ r.joined|date:"H:i" }}</td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<div class="an-empty">Aucune inscription ce jour-là.</div>{% endif %}
-    </section>
+  <div class="ix-statline">
+    <div class="ix-stat"><span>Nouveaux inscrits</span><b>{{ new_rows|length }}</b></div>
+    <div class="ix-stat"><span>Utilisateurs actifs</span><b>{{ active_rows|length }}</b></div>
+    <div class="ix-stat"><span>Journée</span><b>{{ day|date:"d/m/Y" }}</b></div>
+  </div>
 
-    <div class="an-sh"><h2>Actifs ce jour-là</h2><span>{{ active_rows|length }} utilisateur{{ active_rows|length|pluralize }}</span></div>
-    <section class="an-panel">
-      {% if active_rows %}
-      <div class="an-tw">
-        <table class="an-table">
-          <thead><tr><th>Utilisateur</th><th>Localisation</th><th>Statut</th><th class="num">Dernière activité</th></tr></thead>
-          <tbody>
-          {% for r in active_rows %}
-            <tr>
-              <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }}</div></td>
-              <td><span class="an-fl">{{ r.flag }}</span>{{ r.place }}</td>
-              <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
-              <td class="num">{{ r.last_seen|date:"H:i" }}</td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<div class="an-empty">Aucune activité enregistrée ce jour-là (le suivi quotidien commence aujourd'hui).</div>{% endif %}
-    </section>
-    <p class="an-note">Les actifs sont les personnes qui ont ouvert LineUp ce jour-là. Le suivi jour par jour commence aujourd'hui.</p>
+  <div class="ix-h"><h2>Nouveaux inscrits ce jour-là</h2><span>{{ new_rows|length }} compte{{ new_rows|length|pluralize }}</span></div>
+  <section class="ix-card">
+    {% if new_rows %}
+    <ul class="ix-list">
+      {% for r in new_rows %}
+      <li><a class="ix-row" href="{{ r.url }}">
+        <span class="ix-av">{{ r.name|slice:":1"|upper }}</span>
+        <span class="ix-row-main"><b>{{ r.name }}</b><span>@{{ r.username }} · {{ r.place }}</span></span>
+        <span class="ix-row-r"><time>Inscrit à {{ r.joined|date:"H:i" }}</time>{% if r.online %}<span class="ix-dot on"><i></i>En ligne</span>{% else %}<span class="ix-dot"><i></i>Hors ligne</span>{% endif %}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="ix-empty">Aucune inscription ce jour-là.</div>{% endif %}
+  </section>
+
+  <div class="ix-h"><h2>Actifs ce jour-là</h2><span>{{ active_rows|length }} utilisateur{{ active_rows|length|pluralize }}</span></div>
+  <section class="ix-card">
+    {% if active_rows %}
+    <ul class="ix-list">
+      {% for r in active_rows %}
+      <li><a class="ix-row" href="{{ r.url }}">
+        <span class="ix-av">{{ r.name|slice:":1"|upper }}</span>
+        <span class="ix-row-main"><b>{{ r.name }}</b><span>@{{ r.username }} · {{ r.place }}</span></span>
+        <span class="ix-row-r"><time>{{ r.last_seen|date:"H:i" }}</time>{% if r.online %}<span class="ix-dot on"><i></i>En ligne</span>{% else %}<span class="ix-dot"><i></i>Actif</span>{% endif %}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="ix-empty">Aucune activité enregistrée ce jour-là (le suivi quotidien commence aujourd'hui).</div>{% endif %}
+  </section>
+  <p class="ix-note">Les actifs sont les personnes qui ont ouvert LineUp ce jour-là. Le suivi jour par jour commence aujourd'hui.</p>
+
   {% else %}
-    <div class="an-sh"><h2>Liste</h2><span>{{ rows|length }} élément{{ rows|length|pluralize }}</span></div>
-    <section class="an-panel">
-      {% if rows %}
-      <div class="an-tw">
-        <table class="an-table">
-          <thead><tr><th>Utilisateur</th><th>Localisation</th><th>Statut</th><th class="num">Dernière activité</th></tr></thead>
-          <tbody>
-          {% for r in rows %}
-            <tr>
-              <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }}</div></td>
-              <td><span class="an-fl">{{ r.flag }}</span>{{ r.place }}</td>
-              <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
-              <td class="num">{% if r.last_seen %}{{ r.last_seen|date:"d/m H:i" }}{% else %}Jamais vu{% endif %}</td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<div class="an-empty">Personne dans cette liste pour le moment.</div>{% endif %}
-    </section>
-    {% if rows|length >= 300 %}<p class="an-note">Affichage limité aux 300 premiers comptes.</p>{% endif %}
-    <p class="an-note">Touchez un nom pour ouvrir le profil de la personne.</p>
+  <div class="ix-statline">
+    <div class="ix-stat"><span>Comptes dans cette liste</span><b>{{ rows|length }}</b></div>
+  </div>
+  <section class="ix-card">
+    {% if rows %}
+    <ul class="ix-list">
+      {% for r in rows %}
+      <li><a class="ix-row" href="{{ r.url }}">
+        <span class="ix-av">{{ r.name|slice:":1"|upper }}</span>
+        <span class="ix-row-main"><b>{{ r.name }}</b><span>@{{ r.username }} · {{ r.place }}</span></span>
+        <span class="ix-row-r"><time>{% if r.last_seen %}{{ r.last_seen|date:"d/m H:i" }}{% else %}Jamais vu{% endif %}</time>{% if r.online %}<span class="ix-dot on"><i></i>En ligne</span>{% else %}<span class="ix-dot"><i></i>Hors ligne</span>{% endif %}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="ix-empty">Personne dans cette liste pour le moment.</div>{% endif %}
+  </section>
+  {% if rows|length >= 300 %}<p class="ix-note">Affichage limité aux 300 premiers comptes.</p>{% endif %}
+  <p class="ix-note">Touchez une personne pour ouvrir son profil.</p>
   {% endif %}
 </div>
 {% endblock %}
