@@ -466,5 +466,19 @@
 {% endif %}
 <script src="{% static 'js/uploads.js' %}?v=4" defer></script>
 <script src="{% static 'js/feed.js' %}?v=1" defer></script>
+<script>
+(function(){
+  window.lineupPushToken = function(token){
+    try {
+      if (!token || window.__luPushSent === token) return;
+      var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+      var csrf = m ? decodeURIComponent(m[1]) : '';
+      fetch('/notifications/appareil/', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-CSRFToken':csrf}, body: JSON.stringify({token: token, platform: 'android'})})
+        .then(function(r){ if (r.ok) window.__luPushSent = token; }).catch(function(){});
+    } catch (e) {}
+  };
+  if (window.LineupPush && window.LineupPush.getToken) { try { window.LineupPush.getToken(); } catch (e) {} }
+})();
+</script>
 </body>
 </html>
