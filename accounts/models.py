@@ -301,3 +301,25 @@ class DailyActivity(models.Model):
 
     def __str__(self):
         return f"{self.user} · {self.day}"
+
+
+class MailSettings(models.Model):
+    """Configuration d'envoi des e-mails, saisie par l'administrateur dans LineUp.
+
+    Une seule ligne est utilisée. Le mot de passe d'application est stocké chiffré
+    (voir config/mail_backend.py) et n'est jamais réaffiché.
+    """
+
+    host = models.CharField("serveur", max_length=120, default="smtp.gmail.com")
+    port = models.PositiveIntegerField("port", default=587)
+    username = models.CharField("adresse d'envoi", max_length=254, blank=True, default="")
+    password_enc = models.TextField("mot de passe chiffré", blank=True, default="")
+    from_email = models.CharField("expéditeur affiché", max_length=254, blank=True, default="")
+    updated_at = models.DateTimeField("mis à jour le", auto_now=True)
+
+    class Meta:
+        verbose_name = "configuration e-mail"
+        verbose_name_plural = "configuration e-mail"
+
+    def __str__(self):
+        return self.username or "Configuration e-mail (incomplète)"
