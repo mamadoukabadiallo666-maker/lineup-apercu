@@ -61,7 +61,7 @@ class SecurityHeadersMiddleware:
         response = self.get_response(request)
         response.setdefault(
             "Permissions-Policy",
-            "camera=(self), microphone=(self), geolocation=(), payment=()",
+            "camera=(self), microphone=(self), geolocation=(self), payment=()",
         )
         response.setdefault("X-Permitted-Cross-Domain-Policies", "none")
         ctype = response.get("Content-Type", "")
