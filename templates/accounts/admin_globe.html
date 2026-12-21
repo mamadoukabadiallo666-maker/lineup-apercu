@@ -30,6 +30,7 @@
 .gl-btns { display: flex; gap: 8px; margin-top: 10px; }
 .gl-btns button { flex: 1; padding: 9px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: .74rem; font-weight: 700; cursor: pointer; }
 .gl-btns button:active { opacity: .7; }
+.gl-zoom-label { display: flex; align-items: center; justify-content: center; min-width: 54px; padding: 0 8px; border-radius: 999px; background: rgba(53,208,173,.14); border: 1px solid rgba(53,208,173,.4); font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .gl-pop { position: absolute; left: 10px; right: 10px; bottom: 8px; padding: 10px 36px 10px 11px; border-radius: 14px; background: rgba(8,20,22,.94); border: 1px solid rgba(53,208,173,.55); box-shadow: 0 8px 22px rgba(0,0,0,.45); color: #eef7f5; }
 .gl-pop-top { display: flex; align-items: center; gap: 8px; }
 .gl-flag { font-size: 1.25rem; line-height: 1; }
@@ -67,7 +68,7 @@
     <div class="gl-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z"/></svg></div>
     <div>
       <h1>Globe en direct</h1>
-      <p>Position approximative de chaque utilisateur, mise à jour toutes les 15 secondes. Touchez un point pour voir la personne.</p>
+      <p>Position approximative de chaque utilisateur, mise à jour toutes les 15 secondes. Pincez pour zoomer, touchez un point pour voir la personne.</p>
     </div>
   </div>
 
@@ -91,6 +92,11 @@
       <div><b id="glCountLoc">0</b><span>Position connue</span></div>
     </div>
     <div class="gl-btns">
+      <button id="globeZoomOut" type="button">− Zoom</button>
+      <span class="gl-zoom-label" id="globeZoomLabel">×1</span>
+      <button id="globeZoomIn" type="button">+ Zoom</button>
+    </div>
+    <div class="gl-btns">
       <button id="globePause" type="button">Pause</button>
       <button id="globeCenter" type="button">Recentrer</button>
     </div>
@@ -104,9 +110,9 @@
     <div class="gl-list" id="glOfflineList"></div>
   </details>
 
-  <p class="gl-note">Les points verts sont les personnes connectées à LineUp en ce moment (actives dans les 2 dernières minutes). La position vient de la connexion internet : elle donne la ville à quelques kilomètres près, jamais l'adresse exacte. Faites glisser le globe pour tourner, touchez un point pour voir la personne.</p>
+  <p class="gl-note">Les points verts sont les personnes connectées à LineUp en ce moment (actives dans les 2 dernières minutes). La position vient de la connexion internet : elle donne la ville à quelques kilomètres près, jamais l'adresse exacte. Faites glisser le globe pour tourner. Pour zoomer : pincez avec deux doigts, double-touchez le globe ou utilisez + Zoom / − Zoom ; une fois zoomé, faites glisser pour vous déplacer. Touchez une personne dans la liste pour la centrer sur le globe.</p>
 </div>
 
 <script id="globeCfg" type="application/json">{"dataUrl": "{% url 'admin_globe_data' %}"}</script>
-<script src="{% static 'js/admin_globe.js' %}?v=1"></script>
+<script src="{% static 'js/admin_globe.js' %}?v=2"></script>
 {% endblock %}
