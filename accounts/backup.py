@@ -59,46 +59,61 @@ def run_backup(reason="auto"):
             status="failed",
             detail=("Sauvegarde impossible : " + str(exc))[:300],
         )
-    if len(gz) > MAX_ATTACHMENT:
-        return BackupRecord.objects.create(
-            filename=filename,
-            size_bytes=len(gz),
-            status="failed",
-            detail="Sauvegarde trop volumineuse pour un e-mail ("
-            + str(round(len(gz) / 1048576, 1))
-            + " Mo compressés, limite 7 Mo).",
-        )
+    # Brevo limite la taille d'un e-mail : on découpe la sauvegarde en parties.
+    part_size = 6 * 1024 * 1024
+    parts = [gz[i:i + part_size] for i in range(0, len(gz), part_size)] or [b""]
+    total = len(parts)
+    stamp = timezone.localtime().strftime("%d/%m/%Y à %H:%M")
+    base = filename.replace(".json.gz", "")
+    sent_parts = 0
     try:
-        message = EmailMessage(
-            subject="LineUp — sauvegarde automatique du "
-            + timezone.localtime().strftime("%d/%m/%Y à %H:%M"),
-            body=(
-                "Bonjour,\n\nVoici la sauvegarde automatique de la base de données de LineUp "
-                "(fichier .json.gz à conserver).\n\n"
-                "Taille compressée : "
-                + str(max(1, round(len(gz) / 1024)))
-                + " Ko (données brutes : "
-                + str(max(1, round(json_size / 1024)))
-                + " Ko).\n\n"
-                "Aucune action n'est nécessaire.\n\n— LineUp"
-            ),
-            from_email=conf.get("from_email") or conf["username"],
-            to=[conf["username"]],
-        )
-        message.attach(filename, gz, "application/gzip")
-        message.send(fail_silently=False)
+        for index, part in enumerate(parts, 1):
+            if total > 1:
+                part_name = base + ".part" + str(index).zfill(2) + "de" + str(total).zfill(2) + ".gz"
+                subject = "LineUp — sauvegarde automatique du " + stamp + " (partie " + str(index) + "/" + str(total) + ")"
+            else:
+                part_name = filename
+                subject = "LineUp — sauvegarde automatique du " + stamp
+            body_lines = [
+                "Bonjour,",
+                "",
+                "Voici la sauvegarde automatique de la base de données de LineUp.",
+                "Taille totale compressée : " + str(max(1, round(len(gz) / 1024))) + " Ko.",
+            ]
+            if total > 1:
+                body_lines.append(
+                    "La sauvegarde est volumineuse : elle est envoyée en "
+                    + str(total)
+                    + " e-mails numérotés (parties 1 à "
+                    + str(total)
+                    + "). Conservez tous ces e-mails."
+                )
+            body_lines += ["", "Aucune action n'est nécessaire.", "", "— LineUp"]
+            message = EmailMessage(
+                subject=subject,
+                body="\n".join(body_lines),
+                from_email=conf.get("from_email") or conf["username"],
+                to=[conf["username"]],
+            )
+            message.attach(part_name, part, "application/gzip")
+            message.send(fail_silently=False)
+            sent_parts = index
+        detail = "Envoyée à " + conf["username"]
+        if total > 1:
+            detail = str(total) + " parties envoyées à " + conf["username"]
         return BackupRecord.objects.create(
             filename=filename,
             size_bytes=len(gz),
             status="sent",
-            detail="Envoyée à " + conf["username"] + " (" + reason + ")",
+            detail=(detail + " (" + reason + ")")[:300],
         )
     except Exception as exc:
         return BackupRecord.objects.create(
             filename=filename,
             size_bytes=len(gz),
             status="failed",
-            detail=("Envoi impossible : " + str(exc))[:300],
+            detail=(("Envoi interrompu à la partie " + str(sent_parts + 1) + "/" + str(total) + " : ") if total > 1 else "Envoi impossible : ")
+            + str(exc)[:260],
         )
 
 
