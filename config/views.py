@@ -27,4 +27,25 @@ def health(request):
         payload["status"] = "degraded"
         payload["database"] = "unavailable"
         return JsonResponse(payload, status=503)
+    if request.GET.get("backup_status") == "1":
+        try:
+            import re
+
+            from django.core.cache import cache
+
+            from accounts.models import BackupRecord
+
+            last = BackupRecord.objects.order_by("-created_at").first()
+            info = {"last_error": cache.get("lu-backup-error") or ""}
+            if last:
+                detail = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "[email]", last.detail or "")
+                info.update({
+                    "status": last.status,
+                    "size_bytes": last.size_bytes,
+                    "created_at": last.created_at.isoformat(),
+                    "detail": detail[:300],
+                })
+            payload["backup"] = info
+        except Exception as exc:
+            payload["backup"] = {"diagnostic_error": str(exc)[:200]}
     return JsonResponse(payload)
