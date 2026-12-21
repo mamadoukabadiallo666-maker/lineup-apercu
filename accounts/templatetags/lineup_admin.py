@@ -85,3 +85,28 @@ def lineup_admin_dashboard():
         "countries": countries,
         "recent": recent,
     }
+
+@register.simple_tag
+def days_peak(days):
+    """Plus grande valeur (inscriptions ou actifs) sur la periode, pour l'axe du graphique."""
+    peak = 1
+    for day in days or []:
+        try:
+            peak = max(peak, int(day.get("new", 0) or 0), int(day.get("active", 0) or 0))
+        except Exception:
+            continue
+    return peak
+
+
+@register.simple_tag
+def axis_ticks(peak, steps=4):
+    """Graduations de l'axe vertical, de la valeur maximale a zero."""
+    try:
+        peak = int(peak)
+    except Exception:
+        peak = 0
+    try:
+        steps = max(1, int(steps))
+    except Exception:
+        steps = 4
+    return [round(peak * (steps - i) / steps) for i in range(steps + 1)]
