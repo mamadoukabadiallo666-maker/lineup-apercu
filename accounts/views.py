@@ -1753,3 +1753,94 @@ def admin_email_settings(request):
             "error": error,
         },
     )
+
+
+@login_required
+def admin_push_settings(request):
+    """Administration → Notifications push : cle du compte de service Firebase."""
+    _staff_only(request)
+    import json
+
+    from config.mail_backend import encrypt_password
+
+    from notifications.models import DeviceToken, PushSettings
+    from notifications.push import get_push_config, send_push
+
+    error = ""
+    if request.method == "POST":
+        action = request.POST.get("action") or "save"
+        if action == "delete":
+            PushSettings.objects.all().delete()
+            messages.success(request, "Configuration push supprimée. Aucune notification push ne sera plus envoyée.")
+            return redirect("admin_push_settings")
+        if action == "test":
+            tokens = list(DeviceToken.objects.filter(user=request.user).values_list("token", flat=True))
+            if not tokens:
+                messages.error(
+                    request,
+                    "Aucun appareil enregistré pour votre compte. Installez LineUp 1.8, connectez-vous avec votre compte, puis réessayez.",
+                )
+            else:
+                sent = send_push(
+                    tokens,
+                    "LineUp",
+                    "Ceci est une notification de test : les notifications push fonctionnent.",
+                    url="/notifications/",
+                    kind="system",
+                )
+                if sent > 0:
+                    messages.success(request, "Notification de test envoyée à " + str(sent) + " appareil(s). Regardez votre téléphone.")
+                else:
+                    messages.error(
+                        request,
+                        "L'envoi du test a échoué. Vérifiez que la clé de service Firebase est bien enregistrée et que le projet est actif.",
+                    )
+            return redirect("admin_push_settings")
+        raw = ""
+        upload = request.FILES.get("service_account")
+        if upload is not None:
+            try:
+                raw = upload.read().decode("utf-8", "replace")
+            except Exception:
+                raw = ""
+        if not raw.strip():
+            raw = request.POST.get("json_text") or ""
+        raw = raw.strip()
+        if not raw:
+            error = "Choisissez le fichier JSON de clé de service Firebase (ou collez son contenu)."
+        else:
+            try:
+                info = json.loads(raw)
+            except Exception:
+                info = None
+                error = "Le contenu n'est pas un fichier JSON valide."
+            if info is not None:
+                ok = (
+                    isinstance(info, dict)
+                    and info.get("type") == "service_account"
+                    and info.get("client_email")
+                    and info.get("private_key")
+                    and info.get("project_id")
+                )
+                if not ok:
+                    error = "Ce JSON n'est pas une clé de compte de service Firebase. Dans Firebase : Paramètres du projet → Comptes de service → Générer une nouvelle clé privée."
+                else:
+                    row = PushSettings.objects.order_by("-pk").first() or PushSettings()
+                    row.project_id = str(info.get("project_id"))[:100]
+                    row.service_account_enc = encrypt_password(raw)
+                    row.save()
+                    messages.success(request, "Clé Firebase enregistrée. Vous pouvez maintenant envoyer une notification de test.")
+                    return redirect("admin_push_settings")
+    conf = get_push_config()
+    row = PushSettings.objects.order_by("-pk").first() if conf else None
+    return render(
+        request,
+        "accounts/admin_push_settings.html",
+        {
+            "configured": bool(conf),
+            "project_id": row.project_id if row else "",
+            "devices": DeviceToken.objects.count(),
+            "mine": DeviceToken.objects.filter(user=request.user).count(),
+            "error": error,
+        },
+    )
