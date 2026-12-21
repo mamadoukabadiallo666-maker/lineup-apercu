@@ -109,10 +109,12 @@
       var x = sx(p[0]), y = sy(p[1]);
       hits.push({ x: x, y: y, u: u });
       if (u.online) {
+        var exact = u.source === "gps";
+        var rgb = exact ? "61,255,178" : "255,183,77";
         ctx.beginPath(); ctx.arc(x, y, 7 + pulse * 7, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(61,255,178," + (0.34 - pulse * 0.22).toFixed(3) + ")"; ctx.fill();
+        ctx.fillStyle = "rgba(" + rgb + "," + (0.34 - pulse * 0.22).toFixed(3) + ")"; ctx.fill();
         ctx.beginPath(); ctx.arc(x, y, 4.4, 0, Math.PI * 2);
-        ctx.fillStyle = "#3dffb2"; ctx.fill();
+        ctx.fillStyle = exact ? "#3dffb2" : "#ffb74d"; ctx.fill();
         ctx.lineWidth = 1.3; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.stroke();
       } else {
         ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2);
@@ -272,6 +274,16 @@
     document.getElementById("gcFlag").textContent = flag(u.code);
     document.getElementById("gcName").textContent = u.name;
     document.getElementById("gcPlace").textContent = place(u);
+    var posEl = document.getElementById("gcPos");
+    if (posEl) {
+      if (u.source === "gps") {
+        posEl.textContent = "Position exacte du téléphone" + (u.acc ? " (±" + Math.round(u.acc) + " m)" : "") + (u.pos_time ? " · " + u.pos_time : "");
+      } else if (u.lat !== null && u.lat !== undefined) {
+        posEl.textContent = "Position approximative (adresse IP)";
+      } else {
+        posEl.textContent = "Position inconnue";
+      }
+    }
     document.getElementById("gcState").textContent = u.online ? "En ligne" : (u.seen ? "Vu le " + u.seen : "Jamais vu");
     document.getElementById("gcState").className = "gl-state" + (u.online ? " on" : "");
     var link = document.getElementById("gcLink");
