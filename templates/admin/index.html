@@ -1,213 +1,139 @@
 {% extends "admin/base_site.html" %}
-{% load i18n lineup_admin %}
+{% load i18n humanize lineup_admin %}
 
-{% block title %}Tableau de bord · Administration LineUp{% endblock %}
+{% block title %}Analytics · Administration LineUp{% endblock %}
 
-{% block extrastyle %}{{ block.super }}
+{% block extrastyle %}{{ block.super }}{% include "accounts/_analytics_css.html" %}
 <style>
-  body { background: #f2f6f4; }
+  body { background: #eef1f4; }
   div.breadcrumbs { display: none; }
-
-  .lua { --card: #ffffff; --line: #e1e9e5; --ink: #0f211a; --mut: #64776f; --green: #008f70; --gold: #a86d00; --soft: #eef7f3;
-         max-width: 900px; margin: 0 auto; padding: 14px 12px 36px; color: var(--ink); -webkit-font-smoothing: antialiased; }
-  .lua * { box-sizing: border-box; }
-  .lua a { text-decoration: none; }
-  .lua-svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-  /* Bandeau */
-  .lua-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 13px; border-radius: 22px; padding: 18px 16px; color: #fff;
-              background: radial-gradient(120% 140% at 100% 0%, #149a72 0%, rgba(20,154,114,0) 55%), linear-gradient(135deg, #0a3527 0%, #0d5640 58%, #0f6b4f 100%);
-              box-shadow: 0 18px 34px -20px rgba(11,61,44,.65); }
-  .lua-mark { position: relative; z-index: 1; width: 46px; height: 46px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #8ff0cf; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.16); }
-  .lua-mark .lua-svg { width: 24px; height: 24px; stroke-width: 2.2; }
-  .lua-hero-txt { position: relative; z-index: 1; min-width: 0; }
-  .lua-kicker { display: block; font-size: .62rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #8ff0cf; }
-  .lua-hero h1 { margin: 4px 0 2px; font-size: 1.42rem; line-height: 1.15; font-weight: 800; letter-spacing: -.015em; color: #fff; }
-  .lua-hero p { margin: 0; font-size: .74rem; color: #c6e9db; }
-  .lua-live { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.10); font-size: .71rem; font-weight: 700; color: #fff; }
-  .lua-live i { width: 7px; height: 7px; border-radius: 50%; background: #3dffb2; box-shadow: 0 0 0 4px rgba(61,255,178,.20); display: inline-block; }
-
-  /* Titres de section */
-  .lua-h2 { display: flex; align-items: center; gap: 8px; margin: 20px 2px 9px; font-size: .86rem; font-weight: 800; letter-spacing: -.005em; color: var(--ink); }
-  .lua-h2::before { content: ""; width: 3px; height: 15px; border-radius: 2px; background: #00a884; }
-
-  /* Cartes d'indicateurs : icone, libelle, grand chiffre */
-  .lua-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-  .lua-kpi { display: flex; flex-direction: column; padding: 12px 12px 11px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); color: var(--ink);
-             box-shadow: 0 1px 2px rgba(11,61,44,.04), 0 12px 24px -22px rgba(11,61,44,.55); transition: transform .1s ease, border-color .12s ease; }
-  .lua-kpi:hover { border-color: #b9d6ca; }
-  .lua-kpi:active { transform: scale(.98); opacity: .85; }
-  .lua-kpi-ico { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: rgba(0,168,132,.10); color: #008a6c; margin-bottom: 9px; }
-  .lua-kpi-ico .lua-svg { width: 16px; height: 16px; }
-  .lua-kpi b { display: block; font-size: 1.6rem; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .lua-kpi > span.lua-lbl { display: block; margin-top: 3px; font-size: .62rem; line-height: 1.3; color: var(--mut); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
-  .lua-kpi.live { border-color: rgba(0,168,132,.45); background: linear-gradient(180deg, rgba(0,168,132,.07), var(--card) 62%); }
-  .lua-kpi.live .lua-kpi-ico { background: rgba(0,168,132,.16); color: #008a6c; }
-  .lua-kpi.live b { color: var(--green); }
-  .lua-kpi.gold .lua-kpi-ico { background: rgba(240,180,41,.16); color: var(--gold); }
-  .lua-kpi.gold b { color: var(--gold); }
-
-  /* Acces rapides */
-  .lua-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-  .lua-quick a { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); color: var(--ink); font-weight: 800; font-size: .8rem; line-height: 1.2; box-shadow: 0 12px 24px -22px rgba(11,61,44,.55); }
-  .lua-quick a:active { opacity: .8; }
-  .lua-quick .ico { width: 36px; height: 36px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; background: rgba(0,168,132,.10); color: #008a6c; }
-  .lua-quick .ico .lua-svg { width: 18px; height: 18px; }
-  .lua-quick .txt { flex: 1; min-width: 0; }
-  .lua-quick small { display: block; font-size: .65rem; font-weight: 600; color: var(--mut); margin-top: 2px; }
-  .lua-quick .go { color: var(--mut); opacity: .6; width: 16px; height: 16px; }
-
-  /* Apercus */
-  .lua-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
-  .lua-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 13px; box-shadow: 0 12px 24px -22px rgba(11,61,44,.55); }
-  .lua-card-t { font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); margin: 0 0 5px; }
-  .lua-row { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); color: var(--ink); }
-  .lua-row:last-child { border-bottom: 0; padding-bottom: 0; }
-  .lua-flag { width: 24px; flex: none; font-size: 1.12rem; line-height: 1; text-align: center; }
-  .lua-row-main { flex: 1; min-width: 0; display: block; }
-  .lua-row-name { display: flex; justify-content: space-between; gap: 8px; font-size: .79rem; font-weight: 700; }
-  .lua-row-name em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .lua-track { display: block; height: 6px; margin-top: 4px; border-radius: 4px; background: rgba(127,127,127,.16); overflow: hidden; }
-  .lua-fill { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #00a884, #35d0ad); min-width: 2px; }
-  .lua-pct { width: 38px; flex: none; text-align: right; font-size: .7rem; font-weight: 700; color: var(--mut); font-variant-numeric: tabular-nums; }
-  .lua-av { position: relative; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--soft); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: .95rem; }
-  .lua-av i { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: #00a884; border: 2px solid var(--card); }
-  .lua-sub { display: block; font-size: .67rem; color: var(--mut); margin-top: 1px; }
-  .lua-empty { margin: 4px 0; font-size: .76rem; color: var(--mut); }
-  .lua-foot { margin: 18px 2px 0; font-size: .66rem; color: var(--mut); text-align: center; letter-spacing: .01em; }
-
-  /* Gestion : modules de l'administration, lisibles sur telephone */
-  .lua-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
-  .lua-app { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 12px 24px -22px rgba(11,61,44,.55); }
-  .lua-app h3 { display: flex; align-items: center; gap: 7px; margin: 0; padding: 11px 13px; font-size: .73rem; font-weight: 800; color: #eafff6; background: linear-gradient(135deg, #0d5640, #10805e); letter-spacing: .06em; text-transform: uppercase; }
-  .lua-app h3::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #3dffb2; flex: none; }
-  .lua-app ul { list-style: none; margin: 0; padding: 2px 0; }
-  .lua-app li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 13px; border-bottom: 1px solid var(--line); }
-  .lua-app li:last-child { border-bottom: 0; }
-  .lua-model { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: .88rem; color: #0b5d3b; white-space: nowrap; }
-  .lua-actions { display: flex; gap: 6px; flex: none; }
-  .lua-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; font-size: .71rem; font-weight: 800; background: var(--soft); color: #0b5d3b; border: 1px solid #d8e4de; white-space: nowrap; }
-  .lua-btn.add { background: #e1f6ee; color: #00795e; border-color: #b3e3d0; }
-  .lua-btn:active { opacity: .75; }
-
-  @media (max-width: 640px) {
-    .lua { padding: 12px 10px 30px; }
-    .lua-hero { padding: 16px 14px; gap: 11px; border-radius: 20px; }
-    .lua-mark { width: 42px; height: 42px; border-radius: 13px; }
-    .lua-hero h1 { font-size: 1.24rem; }
-    .lua-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .lua-kpi b { font-size: 1.68rem; }
-    .lua-grid2, .lua-apps { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 360px) {
-    .lua-quick { grid-template-columns: 1fr; }
-  }
-
+  .an { --an-panel: #ffffff; --an-soft: #f3f6f8; --an-ink: #0f1c17; --an-mut: #5d6f7c; --an-line: #dde4e9; --an-accent: #00896c; --an-blue: #2f6fdd; --an-amber: #b26a00; --an-red: #c93c3c; --an-radius: 8px;
+        max-width: 1040px; margin: 0 auto; padding: 14px 12px 30px; }
+  .an .an-l:hover { color: var(--an-accent); }
+  @media (max-width: 640px) { .an { padding: 12px 10px 26px; } }
   @media (prefers-color-scheme: dark) {
-    body { background: #121212; }
-    .lua { --card: #1b201e; --line: #2d3833; --ink: #e9f1ec; --mut: #9db0a8; --green: #3dffb2; --gold: #f0b429; --soft: #223029; }
-    .lua-kpi.live { background: linear-gradient(180deg, #143029, var(--card) 62%); }
-    .lua-kpi:hover { border-color: #3a5248; }
-    .lua-quick .ico, .lua-kpi-ico { background: rgba(61,255,178,.10); color: #3dffb2; }
-    .lua-kpi.gold .lua-kpi-ico { background: rgba(240,180,41,.14); color: #f0b429; }
-    .lua-model { color: #7fe0c0; }
-    .lua-btn { background: #26302c; color: #cfe9de; border-color: #35423c; }
-    .lua-btn.add { background: #143b30; color: #5ff0c0; border-color: #1f5a48; }
-    .lua-av i { border-color: var(--card); }
+    body { background: #101413; }
+    .an { --an-panel: #1a201d; --an-soft: #212825; --an-ink: #e8efeb; --an-mut: #94a59d; --an-line: #2c3733; --an-accent: #2dd4a8; --an-blue: #6aa5ff; --an-amber: #f0b429; --an-red: #ff6b6b; }
   }
 </style>
 {% endblock %}
 
 {% block content %}
 {% lineup_admin_dashboard as lua %}
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
-  <symbol id="lua-i-trend" viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 3.5 3.5L21 6"/><path d="M15.5 6H21v5.5"/></symbol>
-  <symbol id="lua-i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16.4 5.1a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.9c2.2.6 3.7 2.3 3.7 5.1"/></symbol>
-  <symbol id="lua-i-userplus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5 1.1 0 2.2.2 3.1.5"/><path d="M18 8v6M15 11h6"/></symbol>
-  <symbol id="lua-i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M6.8 6.8a7.3 7.3 0 0 0 0 10.4"/><path d="M17.2 6.8a7.3 7.3 0 0 1 0 10.4"/></symbol>
-  <symbol id="lua-i-chart" viewBox="0 0 24 24"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-3"/></symbol>
-  <symbol id="lua-i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/></symbol>
-  <symbol id="lua-i-go" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-</svg>
-<div class="lua">
+<div class="an">
 
-  <section class="lua-hero">
-    <span class="lua-mark" aria-hidden="true"><svg class="lua-svg"><use href="#lua-i-trend"></use></svg></span>
-    <div class="lua-hero-txt">
-      <span class="lua-kicker">Administration · visible par vous seul</span>
-      <h1>Tableau de bord de LineUp</h1>
-      <p>Mis à jour le {{ lua.generated|date:"d/m/Y à H:i" }}</p>
-      <span class="lua-live"><i></i>{{ lua.online_now }} en ligne maintenant</span>
+  <header class="an-bar">
+    <div>
+      <span class="an-eyebrow">LineUp Analytics</span>
+      <h1>Console d'administration</h1>
     </div>
+    <div class="an-bar-r">
+      <span class="an-live"><i></i>En direct</span>
+      <span class="an-stamp">{{ lua.generated|date:"d/m/Y · H:i" }}</span>
+    </div>
+  </header>
+
+  <nav class="an-tabs" aria-label="Sections">
+    <a class="an-tab is-on" href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a class="an-tab" href="{% url 'admin_stats' %}">Statistiques</a>
+    <a class="an-tab" href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a class="an-tab" href="{% url 'admin:auth_user_changelist' %}">Utilisateurs</a>
+    <a class="an-tab" href="{% url 'admin:accounts_profile_changelist' %}">Profils</a>
+  </nav>
+
+  <div class="an-sh"><h2>Indicateurs clés</h2><span>Comptes LineUp</span></div>
+  <div class="an-kpis">
+    <a class="an-kpi" href="{% url 'admin_stats_detail' 'inscrits' %}"><span class="an-kpi-k">Inscrits</span><strong>{{ lua.total_users|intcomma }}</strong><span class="an-kpi-s">Total des comptes</span></a>
+    <a class="an-kpi k-blue" href="{% url 'admin_stats_detail' 'en-ligne' %}"><span class="an-kpi-k">En ligne</span><strong>{{ lua.online_now|intcomma }}</strong><span class="an-kpi-s">Actifs ces 2 dernières minutes</span></a>
+    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' 'aujourdhui' %}"><span class="an-kpi-k">Nouveaux · jour</span><strong>{{ lua.new_today|intcomma }}</strong><span class="an-kpi-s">Depuis minuit</span></a>
+    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '7j' %}"><span class="an-kpi-k">Nouveaux · 7 jours</span><strong>{{ lua.new_7d|intcomma }}</strong><span class="an-kpi-s">7 derniers jours</span></a>
+    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' 'aujourdhui' %}"><span class="an-kpi-k">Actifs · jour</span><strong>{{ lua.active_today|intcomma }}</strong><span class="an-kpi-s">Connexion aujourd'hui</span></a>
+    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' '7j' %}"><span class="an-kpi-k">Actifs · 7 jours</span><strong>{{ lua.active_7d|intcomma }}</strong><span class="an-kpi-s">7 derniers jours</span></a>
+    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '30j' %}"><span class="an-kpi-k">Nouveaux · 30 jours</span><strong>{{ lua.new_30d|intcomma }}</strong><span class="an-kpi-s">30 derniers jours</span></a>
+    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' '30j' %}"><span class="an-kpi-k">Actifs · 30 jours</span><strong>{{ lua.active_30d|intcomma }}</strong><span class="an-kpi-s">30 derniers jours</span></a>
+  </div>
+
+  <div class="an-sh"><h2>Synthèse par période</h2><span>Nouveaux comptes et utilisateurs actifs</span></div>
+  <div class="an-grid">
+    <section class="an-panel">
+      <div class="an-ph"><h2>Périodes</h2><span>3 fenêtres d'analyse</span></div>
+      <div class="an-tw">
+        <table class="an-table">
+          <thead><tr><th>Période</th><th class="num">Nouveaux</th><th class="num">Actifs</th></tr></thead>
+          <tbody>
+            <tr><td><a class="an-l" href="{% url 'admin_stats_detail_value' 'nouveaux' 'aujourdhui' %}">Aujourd'hui</a></td><td class="num">{{ lua.new_today|intcomma }}</td><td class="num">{{ lua.active_today|intcomma }}</td></tr>
+            <tr><td><a class="an-l" href="{% url 'admin_stats_detail_value' 'nouveaux' '7j' %}">7 derniers jours</a></td><td class="num">{{ lua.new_7d|intcomma }}</td><td class="num">{{ lua.active_7d|intcomma }}</td></tr>
+            <tr><td><a class="an-l" href="{% url 'admin_stats_detail_value' 'nouveaux' '30j' %}">30 derniers jours</a></td><td class="num">{{ lua.new_30d|intcomma }}</td><td class="num">{{ lua.active_30d|intcomma }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="an-panel">
+      <div class="an-ph"><h2>Utilisateurs par pays</h2><span>Top {{ lua.countries|length }}</span></div>
+      {% if lua.countries %}
+      <div class="an-tw">
+        <table class="an-table">
+          <thead><tr><th>Pays</th><th class="num">Inscrits</th><th class="num">Part</th><th>Répartition</th></tr></thead>
+          <tbody>
+          {% for c in lua.countries %}
+            <tr>
+              <td><a class="an-l" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}"><span class="an-fl">{{ c.flag }}</span>{{ c.name }}</a></td>
+              <td class="num">{{ c.count }}</td>
+              <td class="num">{{ c.share }} %</td>
+              <td style="width:30%"><span class="an-bar"><i style="width: {{ c.share }}%"></i></span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="an-empty">Aucun utilisateur enregistré pour le moment.</div>{% endif %}
+    </section>
+  </div>
+
+  <div class="an-sh"><h2>Derniers inscrits</h2><span>{{ lua.total_users|intcomma }} compte{{ lua.total_users|pluralize }} au total</span></div>
+  <section class="an-panel">
+    {% if lua.recent %}
+    <div class="an-tw">
+      <table class="an-table">
+        <thead><tr><th>Utilisateur</th><th>Localisation</th><th>Statut</th><th class="num">Inscription</th></tr></thead>
+        <tbody>
+        {% for r in lua.recent %}
+          <tr>
+            <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }}</div></td>
+            <td><span class="an-fl">{{ r.flag }}</span>{{ r.place }}</td>
+            <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
+            <td class="num">{{ r.joined|date:"d/m/Y" }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="an-empty">Aucun inscrit pour le moment.</div>{% endif %}
   </section>
 
-  <div class="lua-kpis">
-    <a class="lua-kpi" href="{% url 'admin_stats_detail' 'inscrits' %}"><span class="lua-kpi-ico"><svg class="lua-svg"><use href="#lua-i-users"></use></svg></span><b>{{ lua.total_users }}</b><span class="lua-lbl">Inscrits au total</span></a>
-    <a class="lua-kpi live" href="{% url 'admin_stats_detail' 'en-ligne' %}"><span class="lua-kpi-ico"><svg class="lua-svg"><use href="#lua-i-live"></use></svg></span><b>{{ lua.online_now }}</b><span class="lua-lbl">En ligne maintenant</span></a>
-    <a class="lua-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' 'aujourdhui' %}"><span class="lua-kpi-ico"><svg class="lua-svg"><use href="#lua-i-userplus"></use></svg></span><b>{{ lua.new_today }}</b><span class="lua-lbl">Nouveaux aujourd'hui</span></a>
-    <a class="lua-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '7j' %}"><span class="lua-kpi-ico"><svg class="lua-svg"><use href="#lua-i-userplus"></use></svg></span><b>{{ lua.new_7d }}</b><span class="lua-lbl">Nouveaux · 7 jours</span></a>
-    <a class="lua-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' 'aujourdhui' %}"><span class="lua-kpi-ico"><svg class="lua-svg"><use href="#lua-i-chart"></use></svg></span><b>{{ lua.active_today }}</b><span class="lua-lbl">Actifs aujourd'hui</span></a>
-    <a class="lua-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' '7j' %}"><span class="lua-kpi-ico"><svg class="lua-svg"><use href="#lua-i-chart"></use></svg></span><b>{{ lua.active_7d }}</b><span class="lua-lbl">Actifs · 7 jours</span></a>
-    <a class="lua-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '30j' %}"><span class="lua-kpi-ico"><svg class="lua-svg"><use href="#lua-i-userplus"></use></svg></span><b>{{ lua.new_30d }}</b><span class="lua-lbl">Nouveaux · 30 jours</span></a>
-    <a class="lua-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' '30j' %}"><span class="lua-kpi-ico"><svg class="lua-svg"><use href="#lua-i-chart"></use></svg></span><b>{{ lua.active_30d }}</b><span class="lua-lbl">Actifs · 30 jours</span></a>
-  </div>
-
-  <div class="lua-quick">
-    <a href="{% url 'admin_stats' %}"><span class="ico" aria-hidden="true"><svg class="lua-svg"><use href="#lua-i-chart"></use></svg></span><span class="txt">Tableau de bord complet<small>Pays, graphiques, activité</small></span><svg class="lua-svg go"><use href="#lua-i-go"></use></svg></a>
-    <a href="{% url 'admin_globe' %}"><span class="ico" aria-hidden="true"><svg class="lua-svg"><use href="#lua-i-globe"></use></svg></span><span class="txt">Globe en direct<small>Positions des connectés</small></span><svg class="lua-svg go"><use href="#lua-i-go"></use></svg></a>
-  </div>
-
-  <h2 class="lua-h2">LineUp en bref</h2>
-  <div class="lua-grid2">
-    <div class="lua-card">
-      <div class="lua-card-t">Utilisateurs par pays</div>
-      {% for c in lua.countries %}
-      <a class="lua-row" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}">
-        <span class="lua-flag">{{ c.flag }}</span>
-        <span class="lua-row-main">
-          <span class="lua-row-name"><span>{{ c.name }}</span><em>{{ c.count }}</em></span>
-          <span class="lua-track"><span class="lua-fill" style="width: {{ c.share }}%"></span></span>
-        </span>
-        <span class="lua-pct">{{ c.share }} %</span>
-      </a>
-      {% empty %}<p class="lua-empty">Aucun inscrit pour le moment.</p>{% endfor %}
-    </div>
-    <div class="lua-card">
-      <div class="lua-card-t">Derniers inscrits</div>
-      {% for r in lua.recent %}
-      <a class="lua-row" href="{{ r.url }}">
-        <span class="lua-av">{{ r.flag }}{% if r.online %}<i></i>{% endif %}</span>
-        <span class="lua-row-main">
-          <span class="lua-row-name"><span>{{ r.name }}</span></span>
-          <span class="lua-sub">{{ r.place }} · {{ r.joined|date:"d/m" }}</span>
-        </span>
-      </a>
-      {% empty %}<p class="lua-empty">Aucun inscrit pour le moment.</p>{% endfor %}
-    </div>
-  </div>
-
-  <h2 class="lua-h2">Gestion de LineUp</h2>
-  <div class="lua-apps">
+  <div class="an-sh"><h2>Modules d'administration</h2><span>{{ app_list|length }} module{{ app_list|length|pluralize }} · gestion des données</span></div>
+  <div class="an-apps">
     {% for app in app_list %}
-    <section class="lua-app">
+    <section class="an-app">
       <h3>{{ app.name }}</h3>
       <ul>
         {% for model in app.models %}
         <li>
-          {% if model.admin_url %}<a class="lua-model" href="{{ model.admin_url }}">{{ model.name }}</a>{% else %}<span class="lua-model">{{ model.name }}</span>{% endif %}
-          <span class="lua-actions">
-            {% if model.add_url %}<a class="lua-btn add" href="{{ model.add_url }}">+ Ajouter</a>{% endif %}
-            {% if model.admin_url %}<a class="lua-btn" href="{{ model.admin_url }}">Modifier</a>{% endif %}
+          {% if model.admin_url %}<a class="an-m" href="{{ model.admin_url }}">{{ model.name }}</a>{% else %}<span class="an-m">{{ model.name }}</span>{% endif %}
+          <span class="an-acts">
+            {% if model.add_url %}<a class="an-btn add" href="{{ model.add_url }}">+ Ajouter</a>{% endif %}
+            {% if model.admin_url %}<a class="an-btn" href="{{ model.admin_url }}">Modifier</a>{% endif %}
           </span>
         </li>
         {% endfor %}
       </ul>
     </section>
     {% empty %}
-    <p class="lua-empty">Aucun module disponible pour ce compte.</p>
+    <div class="an-empty">Aucun module disponible pour ce compte.</div>
     {% endfor %}
   </div>
 
-  <p class="lua-foot">Administration de LineUp · {{ lua.total_users }} compte{{ lua.total_users|pluralize }} enregistré{{ lua.total_users|pluralize }}</p>
+  <p class="an-note">Console réservée aux administrateurs de LineUp. Les indicateurs sont calculés en direct depuis la base : inscriptions, sessions des deux dernières minutes et activité quotidienne. Chaque chiffre ouvre la liste réelle correspondante.</p>
 </div>
 {% endblock %}
