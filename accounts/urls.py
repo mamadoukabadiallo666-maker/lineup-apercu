@@ -25,6 +25,12 @@ urlpatterns = [
     ),
     path("creer-administrateur/<str:token>/", views.creator_setup, name="creator_setup"),
     path("administration/statistiques/", views.admin_stats, name="admin_stats"),
+    path("administration/statistiques/globe/", views.admin_globe, name="admin_globe"),
+    path(
+        "administration/statistiques/globe/donnees/",
+        views.admin_globe_data,
+        name="admin_globe_data",
+    ),
     path(
         "administration/statistiques/pays/<str:code>/",
         views.admin_stats_country,
