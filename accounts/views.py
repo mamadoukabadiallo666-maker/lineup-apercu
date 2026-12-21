@@ -942,6 +942,40 @@ def presence_ping(request):
 
 
 @login_required
+def update_location(request):
+    """Reçoit la position exacte du téléphone (GPS), uniquement avec l'accord de l'utilisateur."""
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "method"}, status=405)
+    import json
+
+    lat = lon = acc = None
+    try:
+        body = request.body or b""
+        if body[:1] in (b"{",):
+            data = json.loads(body.decode("utf-8") or "{}")
+            lat, lon, acc = data.get("lat"), data.get("lon"), data.get("acc")
+        else:
+            lat, lon, acc = request.POST.get("lat"), request.POST.get("lon"), request.POST.get("acc")
+        lat = float(lat)
+        lon = float(lon)
+        acc = float(acc) if acc not in (None, "") else None
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "coords"}, status=400)
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return JsonResponse({"ok": False, "error": "range"}, status=400)
+    if acc is not None:
+        acc = max(0.0, min(acc, 100000.0))
+    Profile.objects.filter(user=request.user).update(
+        geo_lat=lat,
+        geo_lon=lon,
+        geo_accuracy=acc,
+        geo_source="gps",
+        geo_updated=timezone.now(),
+    )
+    return JsonResponse({"ok": True})
+
+
+@login_required
 def account_settings(request):
     form = AccountForm(request.POST or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
@@ -1450,6 +1484,9 @@ def admin_globe_data(request):
             "code": code,
             "lat": prof.geo_lat,
             "lon": prof.geo_lon,
+            "source": prof.geo_source or ("ip" if prof.geo_lat is not None else ""),
+            "acc": prof.geo_accuracy,
+            "pos_time": timezone.localtime(prof.geo_updated).strftime("%H:%M") if prof.geo_updated else "",
             "online": online,
             "seen": timezone.localtime(prof.last_seen).strftime("%d/%m %H:%M") if prof.last_seen else "",
             "online_since": timezone.localtime(prof.last_seen).strftime("%H:%M") if prof.last_seen else "",
