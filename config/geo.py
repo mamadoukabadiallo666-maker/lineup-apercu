@@ -253,24 +253,32 @@ def _public_ip(ip):
 
 
 def ip_geo(ip):
-    """Interroge ip-api.com (gratuit, sans clé) : renvoie (code, pays, ville) ou des vides."""
+    """Interroge ip-api.com (gratuit, sans clé) : renvoie (code, pays, ville, latitude, longitude)."""
     if not _public_ip(ip):
-        return "", "", ""
-    url = "http://ip-api.com/json/%s?fields=status,country,countryCode,city&lang=fr" % ip
+        return "", "", "", None, None
+    url = "http://ip-api.com/json/%s?fields=status,country,countryCode,city,lat,lon&lang=fr" % ip
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "LineUp/1.0"})
         with urllib.request.urlopen(req, timeout=2.0) as resp:
             data = json.loads(resp.read().decode("utf-8", "ignore"))
     except Exception:
-        return "", "", ""
+        return "", "", "", None, None
     if data.get("status") != "success":
-        return "", "", ""
+        return "", "", "", None, None
     code, name = _pair(data.get("countryCode"), data.get("country"))
-    return code, name, (data.get("city") or "").strip()[:80]
+    city = (data.get("city") or "").strip()[:80]
+    lat = data.get("lat")
+    lon = data.get("lon")
+    try:
+        lat = float(lat)
+        lon = float(lon)
+    except (TypeError, ValueError):
+        lat, lon = None, None
+    return code, name, city, lat, lon
 
 
 def country_from_ip(ip):
-    code, name, _city = ip_geo(ip)
+    code, name, _city, _lat, _lon = ip_geo(ip)
     return code, name
 
 
@@ -282,7 +290,11 @@ def _client_ip(request):
 
 
 def geo_from_request(request):
-    """Renvoie (code ISO, nom du pays, ville) ; la ville vient de l'IP quand elle est connue."""
+    """Renvoie (code ISO, nom du pays, ville, latitude, longitude).
+
+    Le pays peut venir du fuseau horaire du téléphone ; la ville et les coordonnées
+    (approximatives, au niveau de la ville, jamais GPS) viennent de l'adresse IP.
+    """
     code, name = "", ""
     header = (request.META.get("HTTP_CF_IPCOUNTRY") or "").strip().upper()
     if header and len(header) == 2 and header.isalpha() and header not in ("XX", "T1"):
@@ -290,10 +302,10 @@ def geo_from_request(request):
     if not code:
         zone = request.POST.get("fuseau") or request.GET.get("fuseau") or ""
         code, name = country_from_timezone(zone)
-    ip_code, ip_name, ip_city = ip_geo(_client_ip(request))
-    city = ""
+    ip_code, ip_name, ip_city, ip_lat, ip_lon = ip_geo(_client_ip(request))
+    city, lat, lon = "", None, None
     if not code and ip_code:
-        code, name, city = ip_code, ip_name, ip_city
+        code, name, city, lat, lon = ip_code, ip_name, ip_city, ip_lat, ip_lon
     elif code and ip_code == code:
-        city = ip_city
-    return code, name, city
+        city, lat, lon = ip_city, ip_lat, ip_lon
+    return code, name, city, lat, lon
