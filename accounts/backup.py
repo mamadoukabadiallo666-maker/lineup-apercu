@@ -137,7 +137,8 @@ def maybe_run_daily_backup():
         pass
     try:
         last = BackupRecord.objects.filter(status="sent").order_by("-created_at").first()
-        if last and timezone.now() - last.created_at < timedelta(hours=20):
+        today = timezone.localtime().date()
+        if last and timezone.localtime(last.created_at).date() == today:
             return None
         result = run_backup(reason="auto")
         try:
