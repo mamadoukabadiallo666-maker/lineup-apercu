@@ -1,7 +1,10 @@
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
+
+from accounts.models import blocked_user_ids
 
 from .models import Notification
 
@@ -9,8 +12,12 @@ from .models import Notification
 @login_required
 def notification_list(request):
     notifications = request.user.notifications.select_related("actor", "actor__profile")
-    unread = notifications.filter(is_read=False).count()
-    context = {"notifications": notifications[:100], "unread": unread}
+    hidden = blocked_user_ids(request.user)
+    visible = notifications.filter(Q(actor__isnull=True) | ~Q(actor_id__in=hidden))
+    items = list(visible[:100])
+    # Ouvrir la page des notifications les marque comme lues (le compteur se vide).
+    request.user.notifications.filter(is_read=False).update(is_read=True)
+    context = {"notifications": items, "unread": 0}
     return render(request, "notifications/list.html", context)
 
 
@@ -25,9 +32,10 @@ def unread_poll(request):
     """Réponse compacte pour les notifications de l'application Android."""
     if not request.user.is_authenticated:
         return JsonResponse({"authenticated": False, "unread": 0, "latest": ""})
+    hidden = blocked_user_ids(request.user)
     unread = Notification.objects.filter(
         recipient=request.user, is_read=False
-    ).select_related("actor", "actor__profile")
+    ).filter(Q(actor__isnull=True) | ~Q(actor_id__in=hidden)).select_related("actor", "actor__profile")
     count = unread.count()
     latest = unread.order_by("-created_at").first()
     text = latest.text if latest is not None else ""
