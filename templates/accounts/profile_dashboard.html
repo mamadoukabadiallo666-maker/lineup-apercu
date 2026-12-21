@@ -100,6 +100,43 @@ a.dash-kpi:hover, a.dash-stat:hover { border-color: var(--accent); }
 .dash-check:hover { background: var(--panel-2); }
 .dash-post:hover, .dash-follower:hover { opacity: .9; }
 @media (max-width: 380px) { .dash-quick-item { font-size: .67rem; padding: 9px 3px; } .dash-quick-item span { width: 30px; height: 30px; } }
+
+/* — Rendu professionnel (LineUp Analytics) — */
+.dash-page { -webkit-font-smoothing: antialiased; }
+.dash-hero { border-radius: 22px; padding: 20px 18px; box-shadow: 0 20px 38px -26px rgba(0,0,0,.75); }
+.dash-kicker { font-size: .62rem; letter-spacing: .13em; }
+.dash-id h1 { font-size: 1.34rem; letter-spacing: -.015em; }
+.dash-intro { font-size: .84rem; margin: -2px 3px 13px; }
+.dash-quick-item { border-radius: 16px; padding: 11px 4px 10px; }
+.dash-kpi { align-items: flex-start; text-align: left; padding: 12px 11px 11px; border-radius: 16px; gap: 0; box-shadow: 0 14px 28px -24px rgba(0,0,0,.8); transition: border-color .12s ease, transform .1s ease; }
+.dash-kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
+.dash-kpi-ico { width: 30px; height: 30px; border-radius: 9px; margin-bottom: 9px; }
+.dash-kpi-ico .icon { width: 16px; height: 16px; }
+.dash-kpi-label { font-size: .6rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.dash-kpi strong { font-size: 1.62rem; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.dash-kpi small { font-size: .62rem; line-height: 1.25; margin-top: 3px; }
+.dash-section { align-items: center; margin: 20px 3px 8px; }
+.dash-section h2 { display: flex; align-items: center; gap: 8px; font-size: .92rem; font-weight: 800; letter-spacing: -.005em; }
+.dash-section h2::before { content: ""; width: 3px; height: 15px; border-radius: 2px; background: var(--accent); flex: none; }
+.dash-section-link { font-size: .69rem; font-weight: 700; }
+.dash-card { border-radius: 18px; box-shadow: 0 14px 30px -26px rgba(0,0,0,.8); }
+.dash-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; transition: border-color .12s ease; }
+.dash-stat:hover { border-color: var(--accent); }
+.dash-stat strong { font-size: 1.22rem; letter-spacing: -.012em; font-variant-numeric: tabular-nums; }
+.dash-stat span { font-size: .69rem; font-weight: 600; }
+.dash-chart { border-radius: 10px; background-image: repeating-linear-gradient(to top, transparent 0, transparent 24px, rgba(127,127,127,.11) 24px, rgba(127,127,127,.11) 25px); }
+.dash-bar { border-radius: 4px 4px 2px 2px; }
+.dash-legend { font-size: .69rem; }
+.dash-post-text { font-size: .83rem; }
+.dash-progress { height: 7px; }
+.dash-footnote { line-height: 1.5; }
+html[data-theme="light"] .dash-kpi, html[data-theme="light"] .dash-card { box-shadow: 0 12px 24px -22px rgba(11,61,44,.45); }
+@media (max-width: 400px) {
+  .dash-hero { padding: 16px 14px; }
+  .dash-id h1 { font-size: 1.2rem; }
+  .dash-kpi { padding: 10px 9px 10px; }
+  .dash-kpi strong { font-size: 1.44rem; }
+}
 </style>
 
 <div class="dash-page">
