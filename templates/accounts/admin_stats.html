@@ -1,117 +1,153 @@
 {% extends "base.html" %}
 {% load humanize lineup_admin %}
-{% block title %}Statistiques · LineUp Analytics{% endblock %}
+{% block title %}Statistiques · LineUp Insights{% endblock %}
 {% block content %}
-{% include "accounts/_analytics_css.html" %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
 <style>
-.an { --an-panel: var(--panel); --an-soft: var(--panel-2); --an-ink: var(--text); --an-mut: var(--muted); --an-line: var(--line); --an-accent: var(--accent); --an-blue: #4f9cf9; --an-amber: #f0b429; --an-red: #ff6b6b; }
+.ix .ix-dayrow{display:flex;gap:6px;overflow-x:auto;padding:2px 0;margin-top:11px;scrollbar-width:none}
+.ix .ix-dayrow::-webkit-scrollbar{display:none}
+.ix .ix-day{flex:none;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.075);font-size:.64rem;font-weight:600;color:#a9c1b5;white-space:nowrap}
 </style>
 {% days_peak days as peak %}{% axis_ticks peak 4 as ticks %}
-<div class="an">
+{% period_change days 'new' 7 as tr_new %}{% period_change days 'active' 7 as tr_act %}
+{% donut_style countries as donut %}
+{% area_path days 'new_h' 300 100 as spark_area %}{% series_points days 'new_h' 300 100 as spark_pts %}
+{% area_path days 'active_h' 300 100 as act_area %}{% series_points days 'active_h' 300 100 as act_pts %}
+<div class="ix">
 
-  <header class="an-bar">
-    <div>
-      <span class="an-eyebrow">LineUp Analytics</span>
-      <h1>Vue d'ensemble</h1>
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-chart"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Vue d'ensemble</h1>
+        <span class="ix-sub">Tableau de bord administrateur</span>
+      </div>
     </div>
-    <div class="an-bar-r">
-      <span class="an-live"><i></i>En direct</span>
-      <span class="an-stamp">{{ today|date:"d/m/Y" }} · {{ generated_at|date:"H:i" }}</span>
+    <div class="ix-top-r">
+      <span class="ix-chip live"><i></i>En direct</span>
+      <span class="ix-chip">{{ generated_at|date:"d/m · H:i" }}</span>
     </div>
   </header>
 
-  <nav class="an-tabs" aria-label="Sections">
-    <a class="an-tab is-on" href="{% url 'admin_stats' %}">Vue d'ensemble</a>
-    <a class="an-tab" href="{% url 'admin_globe' %}">Globe en direct</a>
-    <a class="an-tab" href="{% url 'admin:index' %}">Administration</a>
+  <nav class="ix-nav" aria-label="Sections">
+    <a class="on" href="{% url 'admin_stats' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin:index' %}">Administration</a>
   </nav>
 
-  <div class="an-kpis">
-    <a class="an-kpi" href="{% url 'admin_stats_detail' 'inscrits' %}"><span class="an-kpi-k">Inscrits</span><strong>{{ total_users|intcomma }}</strong><span class="an-kpi-s">Total des comptes</span></a>
-    <a class="an-kpi k-blue" href="{% url 'admin_stats_detail' 'en-ligne' %}"><span class="an-kpi-k">En ligne</span><strong>{{ online_now|intcomma }}</strong><span class="an-kpi-s">Actifs ces 2 dernières minutes</span></a>
-    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' 'aujourdhui' %}"><span class="an-kpi-k">Nouveaux · jour</span><strong>{{ new_today|intcomma }}</strong><span class="an-kpi-s">Depuis minuit</span></a>
-    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '7j' %}"><span class="an-kpi-k">Nouveaux · 7 jours</span><strong>{{ new_7d|intcomma }}</strong><span class="an-kpi-s">7 derniers jours</span></a>
-    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' 'aujourdhui' %}"><span class="an-kpi-k">Actifs · jour</span><strong>{{ active_today|intcomma }}</strong><span class="an-kpi-s">Connexion aujourd'hui</span></a>
-    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' '7j' %}"><span class="an-kpi-k">Actifs · 7 jours</span><strong>{{ active_7d|intcomma }}</strong><span class="an-kpi-s">7 derniers jours</span></a>
-    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '30j' %}"><span class="an-kpi-k">Nouveaux · 30 jours</span><strong>{{ new_30d|intcomma }}</strong><span class="an-kpi-s">30 derniers jours</span></a>
-    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' '30j' %}"><span class="an-kpi-k">Actifs · 30 jours</span><strong>{{ active_30d|intcomma }}</strong><span class="an-kpi-s">30 derniers jours</span></a>
+  <section class="ix-hero">
+    <div class="ix-hero-top">
+      <span class="ix-hero-lab"><svg class="ic"><use href="#ix-users"/></svg>Communauté LineUp</span>
+      <span class="ix-chip">14 derniers jours</span>
+    </div>
+    <div class="ix-hero-val">{{ total_users|intcomma }}<small>comptes inscrits</small>
+      <span class="ix-delta{% if not tr_new.up %} down{% endif %}"><svg class="ic"><use href="#ix-{% if tr_new.up %}up{% else %}down{% endif %}"/></svg>{{ tr_new.pct }} %<em>{% if tr_new.has_prev %}vs 7 j préc.{% else %}sur 7 j{% endif %}</em></span>
+    </div>
+    <svg class="ix-spark" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="ixSpark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fe3b0" stop-opacity=".45"/><stop offset="1" stop-color="#2fe3b0" stop-opacity="0"/></linearGradient></defs>
+      <path d="{{ spark_area }}" fill="url(#ixSpark)"/>
+      <polyline points="{{ spark_pts }}" fill="none" stroke="#45f2c4" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>
+    <div class="ix-hero-foot">
+      <div class="ix-mini"><span>Aujourd'hui</span><b>+{{ new_today|intcomma }}</b></div>
+      <div class="ix-mini"><span>7 jours</span><b>+{{ new_7d|intcomma }}</b></div>
+      <div class="ix-mini"><span>30 jours</span><b>+{{ new_30d|intcomma }}</b></div>
+    </div>
+  </section>
+
+  <div class="ix-kpis">
+    <a class="ix-kpi c-blue" href="{% url 'admin_stats_detail' 'en-ligne' %}">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-activity"/></svg></span></div>
+      <span class="ix-lab">En ligne maintenant</span><strong>{{ online_now|intcomma }}</strong><small>Actifs ces 2 dernières minutes</small>
+    </a>
+    <a class="ix-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '7j' %}">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-userplus"/></svg></span></div>
+      <span class="ix-lab">Nouveaux · 7 jours</span><strong>{{ new_7d|intcomma }}</strong><small>Comptes créés cette semaine</small>
+    </a>
+    <a class="ix-kpi c-amber" href="{% url 'admin_stats_detail_value' 'actifs' '7j' %}">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-users"/></svg></span></div>
+      <span class="ix-lab">Actifs · 7 jours</span><strong>{{ active_7d|intcomma }}</strong><small>Utilisateurs revenus sur LineUp</small>
+    </a>
+    <a class="ix-kpi c-blue" href="{% url 'admin_stats_detail_value' 'actifs' '30j' %}">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-eye"/></svg></span></div>
+      <span class="ix-lab">Actifs · 30 jours</span><strong>{{ active_30d|intcomma }}</strong><small>Sur le dernier mois</small>
+    </a>
   </div>
 
-  <div class="an-sh"><h2>Activité quotidienne</h2><span>14 derniers jours · pic à {{ peak }}</span></div>
-  <section class="an-panel">
-    <div class="an-ph"><h2>Inscriptions et utilisateurs actifs</h2><span>{{ today|date:"d/m/Y" }}</span></div>
-    <div class="an-plotwrap">
-      <div class="an-y">{% for t in ticks %}<span>{{ t }}</span>{% endfor %}</div>
-      <div class="an-plot">
-        {% for d in days %}
-        <a class="an-col" href="{% url 'admin_stats_day' d.date|date:'Y-m-d' %}" title="{{ d.date|date:'d/m/Y' }} — {{ d.new }} inscription(s), {{ d.active }} actif(s)">
-          <span class="an-bars"><i class="an-b an-b1" style="height: {{ d.new_h }}%"></i><i class="an-b an-b2" style="height: {{ d.active_h }}%"></i></span>
-          <span class="an-x">{{ d.date|date:"j" }}</span>
+  <div class="ix-h"><h2>Activité</h2><span>{{ days|length }} jours · pic à {{ peak }}</span></div>
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div><h3>Inscriptions et utilisateurs actifs</h3><p>Évolution quotidienne sur deux semaines</p></div>
+      <span class="ix-badge">Temps réel</span>
+    </div>
+    <div class="ix-plot">
+      <div class="ix-y">{% for t in ticks %}<span>{{ t }}</span>{% endfor %}</div>
+      <div class="ix-plot-main">
+        <div class="ix-cvw">
+          <svg class="ix-cv" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ixAreaAct" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa2ff" stop-opacity=".26"/><stop offset="1" stop-color="#5aa2ff" stop-opacity="0"/></linearGradient>
+              <linearGradient id="ixAreaNew" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fe3b0" stop-opacity=".40"/><stop offset="1" stop-color="#2fe3b0" stop-opacity="0"/></linearGradient>
+            </defs>
+            <path d="{{ act_area }}" fill="url(#ixAreaAct)"/>
+            <path d="{{ spark_area }}" fill="url(#ixAreaNew)"/>
+            <polyline points="{{ act_pts }}" fill="none" stroke="#78b4ff" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+            <polyline points="{{ spark_pts }}" fill="none" stroke="#3ff0be" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="ix-x"><span>{{ days.0.date|date:"j/m" }}</span><span>{{ days.6.date|date:"j/m" }}</span><span>{{ days.13.date|date:"j/m" }}</span></div>
+      </div>
+    </div>
+    <div class="ix-legend"><span><i style="background:#2fe3b0"></i>Nouvelles inscriptions</span><span><i style="background:#5aa2ff"></i>Utilisateurs actifs</span></div>
+    <div class="ix-dayrow" aria-label="Détail par jour">
+      {% for d in days reversed %}{% if forloop.counter <= 7 %}<a class="ix-day" href="{% url 'admin_stats_day' d.date|date:'Y-m-d' %}">{{ d.date|date:"d/m" }} · {{ d.new }} insc. · {{ d.active }} actifs</a>{% endif %}{% endfor %}
+    </div>
+  </section>
+
+  <div class="ix-h"><h2>Répartition</h2><span>{{ countries_found }} pays détecté{{ countries_found|pluralize }}</span></div>
+  <div class="ix-grid2">
+    <section class="ix-card">
+      <div class="ix-card-h"><div><h3>Utilisateurs par pays</h3><p>Part des comptes inscrits</p></div></div>
+      {% if countries %}
+      <div class="ix-donutwrap">
+        <div class="ix-donut" style="background: {{ donut }}"><div class="ix-donut-in"><strong>{{ total_users|intcomma }}</strong><span>comptes</span></div></div>
+        <ul class="ix-leg">
+          {% for c in countries|slice:":5" %}<li><a href="{% url 'admin_stats_country' c.code|default:'inconnu' %}" style="display:flex;align-items:center;gap:7px;flex:1;min-width:0"><i></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.name }}</span><b>{{ c.count }}</b><em>{{ c.share }} %</em></a></li>{% endfor %}
+        </ul>
+      </div>
+      {% else %}<div class="ix-empty">Aucun utilisateur enregistré pour le moment.</div>{% endif %}
+    </section>
+
+    <section class="ix-card">
+      <div class="ix-card-h"><div><h3>Classement des pays</h3><p>Toucher un pays pour ouvrir sa liste</p></div></div>
+      {% if countries %}
+        {% for c in countries|slice:":6" %}
+        <a class="ix-crow" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}">
+          <span class="ix-cc">{{ c.code|default:"—" }}</span>
+          <div class="ix-cmain"><div class="ix-cline">{{ c.name }}<span>{{ c.count }} · {{ c.share }} %</span></div><div class="ix-track"><i style="width: {{ c.share }}%"></i></div></div>
         </a>
         {% endfor %}
-      </div>
-    </div>
-    <div class="an-lg"><span><i style="background: var(--an-accent)"></i>Nouvelles inscriptions</span><span><i style="background: var(--an-blue)"></i>Utilisateurs actifs</span></div>
-  </section>
-
-  <div class="an-sh"><h2>Détail quotidien</h2><span>{{ days|length }} jours</span></div>
-  <section class="an-panel">
-    <div class="an-tw">
-      <table class="an-table">
-        <thead><tr><th>Date</th><th class="num">Inscriptions</th><th class="num">Actifs</th></tr></thead>
-        <tbody>
-        {% for d in days reversed %}
-        <tr><td><a class="an-l" href="{% url 'admin_stats_day' d.date|date:'Y-m-d' %}">{{ d.date|date:"d/m/Y" }}</a></td><td class="num">{{ d.new }}</td><td class="num">{{ d.active }}</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <div class="an-sh"><h2>Répartition et inscriptions</h2><span>Depuis le lancement</span></div>
-  <div class="an-grid">
-    <section class="an-panel">
-      <div class="an-ph"><h2>Utilisateurs par pays</h2><span>{{ countries_found }} pays détecté{{ countries_found|pluralize }}</span></div>
-      {% if countries %}
-      <div class="an-tw">
-        <table class="an-table">
-          <thead><tr><th>Pays</th><th class="num">Inscrits</th><th class="num">Part</th><th>Répartition</th></tr></thead>
-          <tbody>
-          {% for c in countries %}
-          <tr>
-            <td><a class="an-l" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}"><span class="an-fl">{{ c.flag }}</span>{{ c.name }}</a></td>
-            <td class="num">{{ c.count }}</td>
-            <td class="num">{{ c.share }} %</td>
-            <td style="width:30%"><span class="an-bar"><i style="width: {{ c.share }}%"></i></span></td>
-          </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<div class="an-empty">Aucun utilisateur enregistré pour le moment.</div>{% endif %}
-    </section>
-
-    <section class="an-panel">
-      <div class="an-ph"><h2>Derniers inscrits</h2><span>{{ total_users|intcomma }} compte{{ total_users|pluralize }}</span></div>
-      {% if recent %}
-      <div class="an-tw">
-        <table class="an-table">
-          <thead><tr><th>Utilisateur</th><th>Statut</th><th class="num">Inscription</th></tr></thead>
-          <tbody>
-          {% for r in recent %}
-          <tr>
-            <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }} · {{ r.country }}</div></td>
-            <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
-            <td class="num">{{ r.joined|date:"d/m H:i" }}</td>
-          </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<div class="an-empty">Aucune inscription pour le moment.</div>{% endif %}
+      {% else %}<div class="ix-empty">Aucune donnée par pays.</div>{% endif %}
     </section>
   </div>
 
-  <p class="an-note">Méthode : un utilisateur est « actif » le jour où il ouvre LineUp ; « en ligne » signifie une activité dans les deux dernières minutes. La localisation est détectée par le fuseau horaire puis par l'adresse IP. Touchez une ligne, une colonne ou une carte pour ouvrir la liste complète.</p>
+  <div class="ix-h"><h2>Derniers inscrits</h2><span>{{ total_users|intcomma }} compte{{ total_users|pluralize }}</span></div>
+  <section class="ix-card">
+    {% if recent %}
+    <ul class="ix-list">
+      {% for r in recent %}
+      <li><a class="ix-row" href="{{ r.url }}">
+        <span class="ix-av">{{ r.name|slice:":1"|upper }}</span>
+        <span class="ix-row-main"><b>{{ r.name }}</b><span>@{{ r.username }} · {{ r.country }}</span></span>
+        <span class="ix-row-r"><time>{{ r.joined|date:"d/m H:i" }}</time>{% if r.online %}<span class="ix-dot on"><i></i>En ligne</span>{% else %}<span class="ix-dot"><i></i>Hors ligne</span>{% endif %}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="ix-empty">Aucune inscription pour le moment.</div>{% endif %}
+  </section>
+
+  <p class="ix-note">Méthode : un utilisateur est « actif » le jour où il ouvre LineUp ; « en ligne » signifie une activité dans les deux dernières minutes. La localisation est détectée par le fuseau horaire puis par l'adresse IP. Chaque tuile, pays ou journée ouvre la liste réelle correspondante.</p>
 </div>
 {% endblock %}
