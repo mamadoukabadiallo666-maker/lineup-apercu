@@ -403,9 +403,11 @@
 {% if user.is_authenticated %}
 <script>
   (function () {
+    var fuseau = '';
+    try { fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
     function ping() {
       if (document.visibilityState === 'hidden') return;
-      fetch("{% url 'presence_ping' %}", { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(function () {});
+      fetch("{% url 'presence_ping' %}?fuseau=" + encodeURIComponent(fuseau), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(function () {});
     }
     setInterval(ping, 25000);
     document.addEventListener('visibilitychange', function () {
