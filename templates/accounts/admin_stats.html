@@ -1,195 +1,117 @@
 {% extends "base.html" %}
-{% block title %}Statistiques de LineUp · Administration{% endblock %}
+{% load humanize lineup_admin %}
+{% block title %}Statistiques · LineUp Analytics{% endblock %}
 {% block content %}
+{% include "accounts/_analytics_css.html" %}
 <style>
-.st-page { max-width: 720px; margin: 0 auto; padding-bottom: 26px; color: var(--text); }
-.st-hero { position: relative; display: flex; align-items: center; gap: 13px; padding: 16px 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(0,168,132,.24), rgba(0,168,132,.04) 58%), var(--panel); border: 1px solid var(--line); margin-bottom: 12px; overflow: hidden; }
-.st-hero::after { content: ""; position: absolute; right: -34px; top: -44px; width: 150px; height: 150px; border-radius: 50%; background: rgba(0,168,132,.12); pointer-events: none; }
-.st-hero-ico { position: relative; z-index: 1; width: 52px; height: 52px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--panel-2); border: 2px solid var(--accent); }
-.st-hero-ico svg { width: 26px; height: 26px; stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.st-kicker { position: relative; z-index: 1; display: block; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
-.st-hero h1 { position: relative; z-index: 1; margin: 2px 0 2px; font-size: 1.22rem; line-height: 1.2; }
-.st-hero p { position: relative; z-index: 1; margin: 0; font-size: .74rem; opacity: .72; }
-.st-sec { margin-top: 14px; }
-.st-sec h2 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: .86rem; font-weight: 800; letter-spacing: .02em; }
-.st-sec h2::before { content: ""; width: 4px; height: 15px; border-radius: 3px; background: var(--accent); }
-.st-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.st-kpi { padding: 11px 9px 10px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
-.st-kpi b { display: block; font-size: 1.32rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.st-kpi span { display: block; margin-top: 3px; font-size: .67rem; line-height: 1.25; opacity: .74; font-weight: 600; }
-.st-kpi.gold b { color: #f0b429; }
-.st-kpi.live { box-shadow: inset 0 0 0 1px rgba(0,168,132,.5); }
-.st-kpi.live b { color: var(--accent); }
-.st-card { padding: 11px 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
-.st-row { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.st-row:last-child { border-bottom: 0; padding-bottom: 0; }
-.st-row:first-child { padding-top: 0; }
-.st-flag { width: 26px; flex: none; font-size: 1.18rem; line-height: 1; text-align: center; }
-.st-main { flex: 1; min-width: 0; }
-.st-name { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; font-weight: 700; }
-.st-name em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.st-track { height: 6px; margin-top: 4px; border-radius: 4px; background: rgba(127,127,127,.18); overflow: hidden; }
-.st-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), #35d0ad); min-width: 2px; }
-.st-pct { width: 38px; flex: none; text-align: right; font-size: .72rem; font-weight: 700; opacity: .66; font-variant-numeric: tabular-nums; }
-.st-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.st-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: .74rem; font-weight: 700; }
-.st-chip i { font-style: normal; font-weight: 800; color: var(--accent); }
-.st-chart { display: flex; align-items: flex-end; gap: 3px; }
-.st-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.st-bars { width: 100%; height: 78px; display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--line); padding-bottom: 1px; box-sizing: border-box; }
-.st-bar { flex: 1; max-width: 9px; min-height: 2px; border-radius: 3px 3px 0 0; }
-.st-bar-new { background: var(--accent); }
-.st-bar-act { background: #f0b429; }
-.st-day { font-size: .6rem; opacity: .62; font-variant-numeric: tabular-nums; }
-.st-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: .7rem; opacity: .8; }
-.st-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.st-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
-.st-recent { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.st-recent:last-child { border-bottom: 0; padding-bottom: 0; }
-.st-recent:first-child { padding-top: 0; }
-.st-av { position: relative; width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 1rem; }
-.st-dot { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
-.st-recent-info { flex: 1; min-width: 0; }
-.st-recent-info strong { display: block; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-recent-info small { display: block; font-size: .68rem; opacity: .68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-recent-date { flex: none; font-size: .68rem; opacity: .64; }
-.st-note { margin: 14px 2px 0; font-size: .7rem; line-height: 1.5; opacity: .62; }
-.st-empty { padding: 6px 0; font-size: .78rem; opacity: .68; }
-a.st-kpi, a.st-row, a.st-col, a.st-chip, a.st-recent { color: inherit; text-decoration: none; display: block; -webkit-tap-highlight-color: transparent; }
-a.st-row, a.st-recent { display: flex; }
-a.st-col { display: flex; }
-a.st-chip { display: inline-flex; }
-a.st-kpi { transition: transform .08s ease, border-color .08s ease; }
-a.st-kpi:active, a.st-row:active, a.st-col:active, a.st-chip:active, a.st-recent:active { opacity: .72; }
-a.st-kpi::after { content: "›"; float: right; font-size: 1rem; line-height: 1; opacity: .35; font-weight: 700; }
-.st-hint { margin: -2px 2px 8px; font-size: .68rem; opacity: .6; }
-.st-globe { display: flex; align-items: center; gap: 10px; padding: 12px 13px; border-radius: 16px; background: linear-gradient(135deg, rgba(53,208,173,.22), rgba(53,208,173,.04)), var(--panel); border: 1px solid var(--line); text-decoration: none; color: var(--text); margin-bottom: 12px; }
-.st-globe:active { opacity: .75; }
-.st-globe-ico { width: 38px; height: 38px; flex: none; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
-.st-globe-txt { flex: 1; min-width: 0; }
-.st-globe-txt strong { display: block; font-size: .84rem; }
-.st-globe-txt small { display: block; font-size: .68rem; opacity: .72; }
-.st-globe-arrow { font-size: 1.3rem; opacity: .5; }
-@media (max-width: 560px) { .st-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-kpi b { font-size: 1.45rem; } }
-@media (max-width: 560px) { .st-kpi b { font-size: 1.7rem; } }
-
-/* — Rendu professionnel des statistiques — */
-.st-page { -webkit-font-smoothing: antialiased; }
-.st-hero { border-radius: 20px; box-shadow: 0 18px 34px -24px rgba(0,0,0,.6); }
-.st-hero h1 { letter-spacing: -.012em; font-weight: 800; }
-.st-kpi { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 12px 11px 11px; border-radius: 16px; box-shadow: 0 12px 26px -24px rgba(0,0,0,.7); transition: border-color .12s ease, transform .1s ease; }
-.st-kpi::after, a.st-kpi::after { display: none; }
-.st-kpi .st-kpi-ico { width: 30px; height: 30px; margin: 0 0 8px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: rgba(0,168,132,.14); color: var(--accent); font-weight: 400; opacity: 1; }
-.st-kpi .st-kpi-ico .icon { width: 16px; height: 16px; }
-.st-kpi b { font-size: 1.62rem; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 0; }
-.st-kpi > span.st-lbl { display: block; margin-top: 3px; font-size: .62rem; line-height: 1.3; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; opacity: .62; }
-.st-kpi.gold .st-kpi-ico { background: rgba(240,180,41,.16); color: #f0b429; }
-.st-kpi.live .st-kpi-ico { background: rgba(0,168,132,.22); }
-.st-globe { border-radius: 18px; box-shadow: 0 14px 28px -24px rgba(0,0,0,.7); }
-.st-globe-ico { width: 40px; height: 40px; border-radius: 12px; }
-.st-globe-ico svg { width: 20px; height: 20px; color: var(--accent); }
-.st-chart { border-radius: 8px; background-image: repeating-linear-gradient(to top, transparent 0, transparent 25px, rgba(127,127,127,.10) 25px, rgba(127,127,127,.10) 26px); }
-.st-card { box-shadow: 0 12px 26px -24px rgba(0,0,0,.7); }
-.st-recent-info strong { letter-spacing: -.005em; }
-.st-note { margin: 14px 3px 0; font-size: .68rem; opacity: .6; line-height: 1.5; }
+.an { --an-panel: var(--panel); --an-soft: var(--panel-2); --an-ink: var(--text); --an-mut: var(--muted); --an-line: var(--line); --an-accent: var(--accent); --an-blue: #4f9cf9; --an-amber: #f0b429; --an-red: #ff6b6b; }
 </style>
+{% days_peak days as peak %}{% axis_ticks peak 4 as ticks %}
+<div class="an">
 
-<div class="st-page">
-  <div class="st-hero">
-    <div class="st-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg></div>
+  <header class="an-bar">
     <div>
-      <span class="st-kicker">Administration · visible par vous seul</span>
-      <h1>Statistiques de LineUp</h1>
-      <p>Mise à jour le {{ today|date:"d/m/Y" }} · {{ generated_at|date:"H:i" }}</p>
+      <span class="an-eyebrow">LineUp Analytics</span>
+      <h1>Vue d'ensemble</h1>
     </div>
-  </div>
-
-  <a class="st-globe" href="{% url 'admin_globe' %}">
-    <span class="st-globe-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/></svg></span>
-    <span class="st-globe-txt"><strong>Globe en direct</strong><small>Voir tous les utilisateurs connectés sur la carte du monde</small></span>
-    <span class="st-globe-arrow">›</span>
-  </a>
-
-  <div class="st-kpis">
-    <a class="st-kpi" href="{% url 'admin_stats_detail' 'inscrits' %}"><span class="st-kpi-ico"><svg class="icon"><use href="#i-users"></use></svg></span><b>{{ total_users }}</b><span class="st-lbl">Inscrits au total</span></a>
-    <a class="st-kpi live" href="{% url 'admin_stats_detail' 'en-ligne' %}"><span class="st-kpi-ico"><svg class="icon"><use href="#i-live"></use></svg></span><b>{{ online_now }}</b><span class="st-lbl">En ligne maintenant</span></a>
-    <a class="st-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' 'aujourdhui' %}"><span class="st-kpi-ico"><svg class="icon"><use href="#i-userplus"></use></svg></span><b>{{ new_today }}</b><span class="st-lbl">Nouveaux aujourd'hui</span></a>
-    <a class="st-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '7j' %}"><span class="st-kpi-ico"><svg class="icon"><use href="#i-userplus"></use></svg></span><b>{{ new_7d }}</b><span class="st-lbl">Nouveaux · 7 jours</span></a>
-    <a class="st-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '30j' %}"><span class="st-kpi-ico"><svg class="icon"><use href="#i-userplus"></use></svg></span><b>{{ new_30d }}</b><span class="st-lbl">Nouveaux · 30 jours</span></a>
-    <a class="st-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' 'aujourdhui' %}"><span class="st-kpi-ico"><svg class="icon"><use href="#i-chart"></use></svg></span><b>{{ active_today }}</b><span class="st-lbl">Actifs aujourd'hui</span></a>
-    <a class="st-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' '7j' %}"><span class="st-kpi-ico"><svg class="icon"><use href="#i-chart"></use></svg></span><b>{{ active_7d }}</b><span class="st-lbl">Actifs · 7 jours</span></a>
-    <a class="st-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' '30j' %}"><span class="st-kpi-ico"><svg class="icon"><use href="#i-chart"></use></svg></span><b>{{ active_30d }}</b><span class="st-lbl">Actifs · 30 jours</span></a>
-  </div>
-
-  <p class="st-hint">Touchez une carte, un pays ou un jour pour voir la liste complète.</p>
-
-  <div class="st-sec">
-    <h2>Utilisateurs par pays</h2>
-    <div class="st-card">
-      {% for c in countries %}
-      <a class="st-row" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}">
-        <div class="st-flag">{{ c.flag }}</div>
-        <div class="st-main">
-          <div class="st-name"><span>{{ c.name }}</span><em>{{ c.count }}</em></div>
-          <div class="st-track"><div class="st-fill" style="width: {{ c.share }}%"></div></div>
-        </div>
-        <div class="st-pct">{{ c.share }} %</div>
-      </a>
-      {% empty %}
-      <div class="st-empty">Aucun utilisateur enregistré pour le moment.</div>
-      {% endfor %}
+    <div class="an-bar-r">
+      <span class="an-live"><i></i>En direct</span>
+      <span class="an-stamp">{{ today|date:"d/m/Y" }} · {{ generated_at|date:"H:i" }}</span>
     </div>
+  </header>
+
+  <nav class="an-tabs" aria-label="Sections">
+    <a class="an-tab is-on" href="{% url 'admin_stats' %}">Vue d'ensemble</a>
+    <a class="an-tab" href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a class="an-tab" href="{% url 'admin:index' %}">Administration</a>
+  </nav>
+
+  <div class="an-kpis">
+    <a class="an-kpi" href="{% url 'admin_stats_detail' 'inscrits' %}"><span class="an-kpi-k">Inscrits</span><strong>{{ total_users|intcomma }}</strong><span class="an-kpi-s">Total des comptes</span></a>
+    <a class="an-kpi k-blue" href="{% url 'admin_stats_detail' 'en-ligne' %}"><span class="an-kpi-k">En ligne</span><strong>{{ online_now|intcomma }}</strong><span class="an-kpi-s">Actifs ces 2 dernières minutes</span></a>
+    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' 'aujourdhui' %}"><span class="an-kpi-k">Nouveaux · jour</span><strong>{{ new_today|intcomma }}</strong><span class="an-kpi-s">Depuis minuit</span></a>
+    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '7j' %}"><span class="an-kpi-k">Nouveaux · 7 jours</span><strong>{{ new_7d|intcomma }}</strong><span class="an-kpi-s">7 derniers jours</span></a>
+    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' 'aujourdhui' %}"><span class="an-kpi-k">Actifs · jour</span><strong>{{ active_today|intcomma }}</strong><span class="an-kpi-s">Connexion aujourd'hui</span></a>
+    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' '7j' %}"><span class="an-kpi-k">Actifs · 7 jours</span><strong>{{ active_7d|intcomma }}</strong><span class="an-kpi-s">7 derniers jours</span></a>
+    <a class="an-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '30j' %}"><span class="an-kpi-k">Nouveaux · 30 jours</span><strong>{{ new_30d|intcomma }}</strong><span class="an-kpi-s">30 derniers jours</span></a>
+    <a class="an-kpi k-amber" href="{% url 'admin_stats_detail_value' 'actifs' '30j' %}"><span class="an-kpi-k">Actifs · 30 jours</span><strong>{{ active_30d|intcomma }}</strong><span class="an-kpi-s">30 derniers jours</span></a>
   </div>
 
-  <div class="st-sec">
-    <h2>Actifs des 30 derniers jours par pays</h2>
-    <div class="st-card">
-      {% if active_countries %}
-      <div class="st-chips">
-        {% for c in active_countries %}<a class="st-chip" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}">{{ c.flag }} {{ c.name }} <i>{{ c.count }}</i></a>{% endfor %}
-      </div>
-      {% else %}
-      <div class="st-empty">Aucune activité enregistrée sur les 30 derniers jours.</div>
-      {% endif %}
-    </div>
-  </div>
-
-  <div class="st-sec">
-    <h2>14 derniers jours</h2>
-    <div class="st-card">
-      <div class="st-legend"><span><i class="st-bar-new" style="background: var(--accent)"></i>Nouveaux inscrits</span><span><i style="background: #f0b429"></i>Actifs</span></div>
-      <div class="st-chart">
+  <div class="an-sh"><h2>Activité quotidienne</h2><span>14 derniers jours · pic à {{ peak }}</span></div>
+  <section class="an-panel">
+    <div class="an-ph"><h2>Inscriptions et utilisateurs actifs</h2><span>{{ today|date:"d/m/Y" }}</span></div>
+    <div class="an-plotwrap">
+      <div class="an-y">{% for t in ticks %}<span>{{ t }}</span>{% endfor %}</div>
+      <div class="an-plot">
         {% for d in days %}
-        <a class="st-col" href="{% url 'admin_stats_day' d.date|date:'Y-m-d' %}" title="{{ d.date|date:'d/m/Y' }} : {{ d.new }} nouveau(x), {{ d.active }} actif(s)">
-          <span class="st-bars">
-            <span class="st-bar st-bar-new" style="height: {{ d.new_h }}%"></span>
-            <span class="st-bar st-bar-act" style="height: {{ d.active_h }}%"></span>
-          </span>
-          <span class="st-day">{{ d.date|date:"j" }}</span>
+        <a class="an-col" href="{% url 'admin_stats_day' d.date|date:'Y-m-d' %}" title="{{ d.date|date:'d/m/Y' }} — {{ d.new }} inscription(s), {{ d.active }} actif(s)">
+          <span class="an-bars"><i class="an-b an-b1" style="height: {{ d.new_h }}%"></i><i class="an-b an-b2" style="height: {{ d.active_h }}%"></i></span>
+          <span class="an-x">{{ d.date|date:"j" }}</span>
         </a>
         {% endfor %}
       </div>
     </div>
-  </div>
+    <div class="an-lg"><span><i style="background: var(--an-accent)"></i>Nouvelles inscriptions</span><span><i style="background: var(--an-blue)"></i>Utilisateurs actifs</span></div>
+  </section>
 
-  <div class="st-sec">
-    <h2>Derniers inscrits</h2>
-    <div class="st-card">
-      {% for r in recent %}
-      <a class="st-recent" href="{{ r.url }}">
-        <div class="st-av">{{ r.flag }}{% if r.online %}<span class="st-dot"></span>{% endif %}</div>
-        <div class="st-recent-info">
-          <strong>{{ r.name }}</strong>
-          <small>@{{ r.username }} · {{ r.country }}</small>
-        </div>
-        <div class="st-recent-date">{{ r.joined|date:"d/m" }}</div>
-      </a>
-      {% empty %}
-      <div class="st-empty">Aucune inscription pour le moment.</div>
-      {% endfor %}
+  <div class="an-sh"><h2>Détail quotidien</h2><span>{{ days|length }} jours</span></div>
+  <section class="an-panel">
+    <div class="an-tw">
+      <table class="an-table">
+        <thead><tr><th>Date</th><th class="num">Inscriptions</th><th class="num">Actifs</th></tr></thead>
+        <tbody>
+        {% for d in days reversed %}
+        <tr><td><a class="an-l" href="{% url 'admin_stats_day' d.date|date:'Y-m-d' %}">{{ d.date|date:"d/m/Y" }}</a></td><td class="num">{{ d.new }}</td><td class="num">{{ d.active }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
     </div>
+  </section>
+
+  <div class="an-sh"><h2>Répartition et inscriptions</h2><span>Depuis le lancement</span></div>
+  <div class="an-grid">
+    <section class="an-panel">
+      <div class="an-ph"><h2>Utilisateurs par pays</h2><span>{{ countries_found }} pays détecté{{ countries_found|pluralize }}</span></div>
+      {% if countries %}
+      <div class="an-tw">
+        <table class="an-table">
+          <thead><tr><th>Pays</th><th class="num">Inscrits</th><th class="num">Part</th><th>Répartition</th></tr></thead>
+          <tbody>
+          {% for c in countries %}
+          <tr>
+            <td><a class="an-l" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}"><span class="an-fl">{{ c.flag }}</span>{{ c.name }}</a></td>
+            <td class="num">{{ c.count }}</td>
+            <td class="num">{{ c.share }} %</td>
+            <td style="width:30%"><span class="an-bar"><i style="width: {{ c.share }}%"></i></span></td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="an-empty">Aucun utilisateur enregistré pour le moment.</div>{% endif %}
+    </section>
+
+    <section class="an-panel">
+      <div class="an-ph"><h2>Derniers inscrits</h2><span>{{ total_users|intcomma }} compte{{ total_users|pluralize }}</span></div>
+      {% if recent %}
+      <div class="an-tw">
+        <table class="an-table">
+          <thead><tr><th>Utilisateur</th><th>Statut</th><th class="num">Inscription</th></tr></thead>
+          <tbody>
+          {% for r in recent %}
+          <tr>
+            <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }} · {{ r.country }}</div></td>
+            <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
+            <td class="num">{{ r.joined|date:"d/m H:i" }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="an-empty">Aucune inscription pour le moment.</div>{% endif %}
+    </section>
   </div>
 
-  <p class="st-note">La localisation (pays et ville) est détectée à partir du fuseau horaire du téléphone puis de la connexion internet, et complétée pour les comptes existants dès leur prochaine connexion. Le détail des actifs jour par jour commence aujourd'hui.</p>
+  <p class="an-note">Méthode : un utilisateur est « actif » le jour où il ouvre LineUp ; « en ligne » signifie une activité dans les deux dernières minutes. La localisation est détectée par le fuseau horaire puis par l'adresse IP. Touchez une ligne, une colonne ou une carte pour ouvrir la liste complète.</p>
 </div>
 {% endblock %}
