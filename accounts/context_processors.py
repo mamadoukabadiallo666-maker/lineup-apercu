@@ -14,7 +14,10 @@ def ui_language(request):
 
 
 def email_status(request):
-    """Indique aux gabarits si l'envoi d'e-mails est configuré sur le serveur."""
-    from django.conf import settings
+    """Indique aux gabarits si l'envoi d'e-mails est actif (configuré dans l'administration)."""
+    try:
+        from config.mail_backend import get_mail_config
 
-    return {"email_configured": bool(getattr(settings, "EMAIL_CONFIGURED", False))}
+        return {"email_configured": bool(get_mail_config())}
+    except Exception:
+        return {"email_configured": False}
