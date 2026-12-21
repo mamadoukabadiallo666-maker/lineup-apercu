@@ -83,10 +83,10 @@ def signup(request):
         try:
             from config.geo import geo_from_request
 
-            code, name, city = geo_from_request(request)
+            code, name, city, lat, lon = geo_from_request(request)
             if code:
                 Profile.objects.filter(user=user).update(
-                    country=code, country_name=name, geo_city=city
+                    country=code, country_name=name, geo_city=city, geo_lat=lat, geo_lon=lon
                 )
         except Exception:
             pass
@@ -924,10 +924,10 @@ def presence_ping(request):
         if not known:
             from config.geo import geo_from_request
 
-            code, name, city = geo_from_request(request)
+            code, name, city, lat, lon = geo_from_request(request)
             if code:
                 Profile.objects.filter(user=request.user).update(
-                    country=code, country_name=name, geo_city=city
+                    country=code, country_name=name, geo_city=city, geo_lat=lat, geo_lon=lon
                 )
     except Exception:
         pass
@@ -1407,4 +1407,52 @@ def admin_stats_day(request, jour):
         "total": None,
         "day": day,
         "today": timezone.localdate(),
+    })
+
+
+@login_required
+def admin_globe(request):
+    """Globe en direct : position approximative de chaque utilisateur (administrateur seul)."""
+    _staff_only(request)
+    return render(request, "accounts/admin_globe.html", {"today": timezone.localdate()})
+
+
+@login_required
+def admin_globe_data(request):
+    """Données JSON du globe (rafraîchies toutes les 15 s), réservées à l'administrateur."""
+    _staff_only(request)
+    from config.geo import COUNTRY_NAMES
+
+    now = timezone.now()
+    items = []
+    online_count = 0
+    located = 0
+    for prof in Profile.objects.filter(user__isnull=False).select_related("user"):
+        code = (prof.country or "").upper()
+        online = prof.is_online
+        if online:
+            online_count += 1
+        if prof.geo_lat is not None and prof.geo_lon is not None:
+            located += 1
+        items.append({
+            "id": prof.user_id,
+            "name": prof.name,
+            "username": prof.user.username,
+            "city": prof.geo_city or "",
+            "country": prof.country_name or COUNTRY_NAMES.get(code) or "Pays non détecté",
+            "code": code,
+            "lat": prof.geo_lat,
+            "lon": prof.geo_lon,
+            "online": online,
+            "seen": timezone.localtime(prof.last_seen).strftime("%d/%m %H:%M") if prof.last_seen else "",
+            "online_since": timezone.localtime(prof.last_seen).strftime("%H:%M") if prof.last_seen else "",
+            "url": reverse("profile", args=[prof.user.username]),
+        })
+    items.sort(key=lambda x: (not x["online"], x["name"].lower()))
+    return JsonResponse({
+        "time": timezone.localtime(now).strftime("%H:%M:%S"),
+        "total": len(items),
+        "online": online_count,
+        "located": located,
+        "users": items,
     })
