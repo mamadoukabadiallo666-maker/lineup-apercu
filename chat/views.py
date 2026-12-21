@@ -509,6 +509,15 @@ def _call_payload(request):
     return data if isinstance(data, dict) else {}
 
 
+def _clean_sdp(raw):
+    """Garde le SDP intact : Chrome exige des fins de ligne \\r\\n et un \\r\\n final."""
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
+    return text + "\r\n"
+
+
 def _safe_list(raw):
     try:
         value = json.loads(raw or "[]")
@@ -529,7 +538,7 @@ def start_call(request, pk):
         )
     payload = _call_payload(request)
     kind = payload.get("kind") if payload.get("kind") in ("audio", "video") else "audio"
-    offer = (payload.get("offer") or "").strip()
+    offer = _clean_sdp(payload.get("offer"))
     callee = conversation.members.exclude(pk=request.user.pk).first()
     if callee is None or not are_friends(request.user, callee):
         return JsonResponse(
@@ -651,7 +660,7 @@ def call_response(request, call_id):
     now = timezone.now()
     if payload.get("action") == "accept":
         call.status = "accepted"
-        call.answer = (payload.get("answer") or "").strip()
+        call.answer = _clean_sdp(payload.get("answer"))
         call.accepted_at = now
         call.save(update_fields=["status", "answer", "accepted_at"])
         return JsonResponse({"ok": True, "status": "accepted"})
