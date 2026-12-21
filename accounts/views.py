@@ -62,7 +62,20 @@ class ThrottledLoginView(LoginView):
 
     def form_valid(self, form):
         cache.delete(self._key())
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        user = self.request.user
+        if user.is_staff or user.is_superuser:
+            # Un administrateur doit toujours franchir l'étape du code à 6 chiffres.
+            self.request.session["lu_2fa_ok"] = False
+            target = self.request.POST.get("next") or self.request.GET.get("next") or ""
+            if target:
+                self.request.session["lu_2fa_next"] = target
+            try:
+                enabled = bool(user.profile.totp_enabled and user.profile.totp_secret)
+            except Exception:
+                enabled = False
+            return redirect("two_factor_verify" if enabled else "two_factor_setup")
+        return response
 
     def form_invalid(self, form):
         key = self._key()
@@ -1499,4 +1512,128 @@ def admin_globe_data(request):
         "online": online_count,
         "located": located,
         "users": items,
+    })
+
+
+# ---------------------------------------------------------------------------
+# Double authentification des administrateurs (code TOTP à 6 chiffres)
+# ---------------------------------------------------------------------------
+
+def _twofa_account(request):
+    user = request.user
+    if not user.is_authenticated or not (user.is_staff or user.is_superuser):
+        raise Http404
+    return user
+
+
+def _twofa_profile(user):
+    prof, _created = Profile.objects.get_or_create(user=user)
+    return prof
+
+
+def _twofa_redirect(request):
+    target = request.session.pop("lu_2fa_next", "") or ""
+    if target and target.startswith("/") and not target.startswith("//"):
+        return redirect(target)
+    if request.user.is_staff or request.user.is_superuser:
+        return redirect("/admin/")
+    return redirect("inbox")
+
+
+@login_required
+def two_factor_setup(request):
+    """Première connexion d'un administrateur : activer le code à 6 chiffres."""
+    from .twofa import (
+        generate_backup_codes,
+        generate_secret,
+        hash_backup_codes,
+        pretty_secret,
+        provisioning_uri,
+        qr_data_uri,
+        verify_code,
+    )
+
+    user = _twofa_account(request)
+    prof = _twofa_profile(user)
+    if prof.totp_enabled and prof.totp_secret:
+        return redirect("two_factor_verify")
+    if not prof.totp_secret:
+        prof.totp_secret = generate_secret()
+        prof.totp_enabled = False
+        prof.save(update_fields=["totp_secret", "totp_enabled"])
+    uri = provisioning_uri(prof.totp_secret, user.username)
+    error = ""
+    backup_codes = None
+    if request.method == "POST":
+        matched = verify_code(prof.totp_secret, request.POST.get("code", ""))
+        if matched is None:
+            error = "Code incorrect. Vérifiez l'heure de votre téléphone puis réessayez."
+        else:
+            backup_codes = generate_backup_codes()
+            prof.totp_enabled = True
+            prof.totp_confirmed_at = timezone.now()
+            prof.totp_last_step = matched
+            prof.totp_backup_codes = hash_backup_codes(backup_codes)
+            prof.save(update_fields=[
+                "totp_enabled", "totp_confirmed_at", "totp_last_step", "totp_backup_codes",
+            ])
+            request.session["lu_2fa_ok"] = True
+            messages.success(request, "Double authentification activée.")
+    return render(request, "accounts/two_factor_setup.html", {
+        "secret_pretty": pretty_secret(prof.totp_secret),
+        "qr_data": qr_data_uri(uri),
+        "error": error,
+        "backup_codes": backup_codes,
+        "is_setup": True,
+    })
+
+
+@login_required
+def two_factor_verify(request):
+    """Deuxième étape de connexion : code à 6 chiffres ou code de secours."""
+    from .twofa import consume_backup_code, verify_code
+
+    user = _twofa_account(request)
+    if request.session.get("lu_2fa_ok"):
+        return _twofa_redirect(request)
+    prof = _twofa_profile(user)
+    if not (prof.totp_enabled and prof.totp_secret):
+        return redirect("two_factor_setup")
+    error = ""
+    if request.method == "POST":
+        key = f"lu-2fa-fail:{user.pk}"
+        tries = cache.get(key, 0)
+        if tries >= 6:
+            error = "Trop de codes incorrects. Réessayez dans 10 minutes."
+        else:
+            raw = request.POST.get("code", "")
+            matched = verify_code(prof.totp_secret, raw, last_step=prof.totp_last_step)
+            if matched is not None:
+                try:
+                    cache.delete(key)
+                except Exception:
+                    pass
+                prof.totp_last_step = matched
+                prof.save(update_fields=["totp_last_step"])
+                request.session["lu_2fa_ok"] = True
+                return _twofa_redirect(request)
+            remaining, used_backup = consume_backup_code(prof.totp_backup_codes, raw)
+            if used_backup:
+                try:
+                    cache.delete(key)
+                except Exception:
+                    pass
+                prof.totp_backup_codes = remaining
+                prof.save(update_fields=["totp_backup_codes"])
+                request.session["lu_2fa_ok"] = True
+                messages.success(request, "Code de secours utilisé. Il ne fonctionnera plus.")
+                return _twofa_redirect(request)
+            try:
+                cache.set(key, tries + 1, 600)
+            except Exception:
+                pass
+            error = "Code incorrect ou déjà utilisé. Réessayez."
+    return render(request, "accounts/two_factor_verify.html", {
+        "error": error,
+        "is_setup": False,
     })
