@@ -137,10 +137,14 @@ class PresenceMiddleware:
                         request.session["_lu_geo_try"] = now_ts
                         from config.geo import geo_from_request
 
-                        code, name, city = geo_from_request(request)
+                        code, name, city, lat, lon = geo_from_request(request)
                         if code:
                             Profile.objects.filter(user_id=user.pk).update(
-                                country=code, country_name=name, geo_city=city
+                                country=code,
+                                country_name=name,
+                                geo_city=city,
+                                geo_lat=lat,
+                                geo_lon=lon,
                             )
                 except Exception:
                     pass
