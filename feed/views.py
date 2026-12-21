@@ -342,10 +342,13 @@ def delete_post(request, pk):
     return redirect("home")
 
 
+@login_required
 def search(request):
     query = request.GET.get("q", "").strip()
     context = {"query": query, "posts": [], "people": [], "groups": [], "pages": [], "events": []}
     if query:
+        from accounts.models import blocked_user_ids
+
         search_posts = list(
             visible_posts_for(request.user)
             .filter(Q(body__icontains=query) | Q(author__username__icontains=query))
@@ -357,12 +360,16 @@ def search(request):
             )[:20]
         )
         context["posts"] = _decorate(search_posts, request.user)
-        context["people"] = User.objects.filter(
-            Q(username__icontains=query) | Q(profile__display_name__icontains=query)
-        ).select_related("profile")[:10]
+        context["people"] = (
+            User.objects.filter(
+                Q(username__icontains=query) | Q(profile__display_name__icontains=query)
+            )
+            .exclude(pk__in=blocked_user_ids(request.user))
+            .select_related("profile")[:10]
+        )
         context["groups"] = Conversation.objects.filter(
-            kind="group", title__icontains=query
-        )[:10]
+            kind="group", title__icontains=query, participants__user=request.user
+        ).distinct()[:10]
         from directory.models import Event, Page
 
         context["pages"] = Page.objects.filter(name__icontains=query)[:10]
