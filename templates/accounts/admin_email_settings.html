@@ -56,8 +56,8 @@
       </div>
       <div class="ix-field">
         <label for="id_password">Clé API Brevo</label>
-        <input id="id_password" name="password" type="password" inputmode="latin" placeholder="xkeysib-…" autocomplete="new-password" autocapitalize="none" spellcheck="false">
-        <small>Ce n'est pas votre mot de passe Gmail. Elle est chiffrée avant d'être enregistrée et n'est plus jamais affichée.{% if configured %} Laissez vide pour garder la clé déjà enregistrée.{% endif %}</small>
+        <input id="id_password" name="password" type="text" inputmode="latin" placeholder="xkeysib-…" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <small>Ce n'est pas votre mot de passe Gmail. La clé est longue (environ 70 caractères) et commence par <strong>xkeysib-</strong> : vérifiez qu'elle est copiée en entier. Elle est chiffrée avant d'être enregistrée.{% if configured %} Laissez vide pour garder la clé déjà enregistrée.{% endif %}</small>
       </div>
       <div class="ix-field">
         <label for="id_from">Nom affiché (facultatif)</label>
