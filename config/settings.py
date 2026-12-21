@@ -60,6 +60,7 @@ MIDDLEWARE = [
     "config.middleware.AdminLoginThrottleMiddleware",
     "config.middleware.SecurityHeadersMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "accounts.middleware.TwoFactorMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
