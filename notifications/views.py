@@ -1,7 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import Notification
 
@@ -43,3 +43,24 @@ def unread_poll(request):
             "kind": latest.kind if latest is not None else "",
         }
     )
+
+
+@login_required
+@require_POST
+def register_device(request):
+    """Enregistre le telephone de l'utilisateur connecte pour les notifications push."""
+    import json
+
+    from .models import DeviceToken
+
+    try:
+        data = json.loads((request.body or b"{}").decode("utf-8"))
+    except Exception:
+        return JsonResponse({"ok": False, "error": "donnees invalides"}, status=400)
+    token = str((data or {}).get("token") or "").strip()
+    if len(token) < 20 or len(token) > 255:
+        return JsonResponse({"ok": False, "error": "jeton invalide"}, status=400)
+    DeviceToken.objects.update_or_create(
+        token=token, defaults={"user": request.user, "platform": "android"}
+    )
+    return JsonResponse({"ok": True})
