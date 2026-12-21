@@ -20,6 +20,8 @@ class Profile(models.Model):
     theme = models.CharField("thème", max_length=10, default="dark")
     language = models.CharField("langue de l'interface", max_length=12, default="fr")
     data_saver = models.BooleanField("économiser les données mobiles", default=False)
+    country = models.CharField("pays (code ISO)", max_length=2, blank=True, default="")
+    country_name = models.CharField("pays", max_length=80, blank=True, default="")
 
     class Meta:
         verbose_name = "profil"
@@ -265,3 +267,26 @@ class StoredFile(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class DailyActivity(models.Model):
+    """Une ligne par utilisateur et par jour : sert à compter les actifs jour après jour."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="daily_activity",
+        verbose_name="utilisateur",
+    )
+    day = models.DateField("jour", db_index=True)
+
+    class Meta:
+        verbose_name = "activité quotidienne"
+        verbose_name_plural = "activités quotidiennes"
+        ordering = ["-day"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "day"], name="unique_daily_activity")
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.day}"
