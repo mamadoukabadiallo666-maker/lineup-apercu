@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordResetView
 from django.core.cache import cache
 from django.contrib.auth.models import User
 from django.db.models import Count, Q
@@ -1637,3 +1637,108 @@ def two_factor_verify(request):
         "error": error,
         "is_setup": False,
     })
+
+
+class LineUpPasswordResetView(PasswordResetView):
+    """Réinitialisation du mot de passe : expéditeur pris dans la configuration e-mail."""
+
+    def get_from_email(self):
+        try:
+            from config.mail_backend import get_mail_config
+
+            conf = get_mail_config()
+            if conf and conf.get("from_email"):
+                return conf["from_email"]
+        except Exception:
+            pass
+        return super().get_from_email()
+
+    def form_valid(self, form):
+        try:
+            return super().form_valid(form)
+        except Exception:
+            messages.error(
+                self.request,
+                "L'envoi de l'e-mail a échoué. L'administrateur doit vérifier la configuration e-mail dans LineUp (Administration → E-mails).",
+            )
+            return redirect("password_reset")
+
+
+@login_required
+def admin_email_settings(request):
+    """Administration → E-mails : l'administrateur branche sa boîte Gmail sans quitter LineUp."""
+    _staff_only(request)
+    from django.core.mail import EmailMessage
+
+    from config.mail_backend import encrypt_password, get_mail_config
+
+    from .models import MailSettings
+
+    conf = MailSettings.objects.order_by("-pk").first() or MailSettings()
+    error = ""
+    posted_username = ""
+    posted_from = ""
+    if request.method == "POST":
+        action = request.POST.get("action") or "save"
+        if action == "delete":
+            MailSettings.objects.all().delete()
+            messages.success(request, "Configuration e-mail supprimée. Aucun e-mail ne sera plus envoyé.")
+            return redirect("admin_email_settings")
+        posted_username = (request.POST.get("username") or "").strip()
+        posted_from = (request.POST.get("from_email") or "").strip()
+        raw = "".join((request.POST.get("password") or "").split())
+        if not posted_username or "@" not in posted_username or "." not in posted_username.split("@")[-1]:
+            error = "Entrez une adresse Gmail complète, par exemple nom@gmail.com."
+        elif not raw and not conf.password_enc:
+            error = "Collez le code à 16 lettres affiché par Google."
+        elif raw and len(raw) != 16:
+            error = "Le code Google compte exactement 16 lettres. Copiez-le en entier, sans espace."
+        else:
+            conf.host = "smtp.gmail.com"
+            conf.port = 587
+            conf.username = posted_username
+            if raw:
+                conf.password_enc = encrypt_password(raw)
+            conf.from_email = posted_from or posted_username
+            conf.save()
+            cfg = get_mail_config()
+            try:
+                EmailMessage(
+                    subject="LineUp — e-mail de test",
+                    body=(
+                        "Bonjour,\n\nCet e-mail de test confirme que LineUp peut désormais envoyer des e-mails "
+                        "(réinitialisation du mot de passe, alertes).\n\nAucune action n'est nécessaire : tout fonctionne.\n\n— LineUp"
+                    ),
+                    from_email=(cfg or {}).get("from_email") or posted_username,
+                    to=[posted_username],
+                ).send(fail_silently=False)
+                messages.success(
+                    request,
+                    "C'est enregistré. Un e-mail de test part maintenant vers " + posted_username + " : ouvrez votre boîte de réception (et les courriers indésirables).",
+                )
+                return redirect("admin_email_settings")
+            except Exception as exc:
+                text = str(exc)
+                hint = "Google a refusé la connexion : vérifiez l'adresse Gmail et le code à 16 lettres."
+                if "Application-specific password required" in text or "534" in text:
+                    hint = "Google demande un mot de passe d'application : activez d'abord la validation en deux étapes, puis créez un code dans « Mots de passe des applications »."
+                elif "Username and Password not accepted" in text or "535" in text:
+                    hint = "Google a refusé l'adresse ou le code : vérifiez les 16 lettres, ou créez un nouveau code."
+                elif "getaddrinfo" in text or "timed out" in text or "timeout" in text.lower():
+                    hint = "Le serveur n'a pas pu joindre Google pour le moment. Réessayez dans un instant."
+                MailSettings.objects.all().delete()
+                error = hint + " (Détail technique : " + text[:160] + ")"
+    configured = bool(get_mail_config())
+    current = MailSettings.objects.order_by("-pk").first() if configured else None
+    return render(
+        request,
+        "accounts/admin_email_settings.html",
+        {
+            "configured": configured,
+            "has_username": bool((current.username if current else posted_username)),
+            "current_username": (current.username if current else posted_username),
+            "username_value": posted_username if request.method == "POST" else ((current.username if current else "") or ""),
+            "from_value": posted_from if request.method == "POST" else ((current.from_email if current else "") or ""),
+            "error": error,
+        },
+    )
