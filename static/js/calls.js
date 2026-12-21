@@ -26,10 +26,10 @@
   var ICE = { iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-  ] };
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:freestun.net:3478' },
+    { urls: ['turn:freestun.net:3478', 'turn:freestun.net:3478?transport=tcp'], username: 'free', credential: 'free' }
+  ], bundlePolicy: 'max-bundle' };
   function csrf() { var el = document.querySelector('[name=csrfmiddlewaretoken]'); return el ? el.value : ''; }
   function post(url, data) {
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(data || {}) })
@@ -93,6 +93,54 @@
   }
   function vibrate() { if (navigator.vibrate) { try { navigator.vibrate([650, 380, 650, 380]); } catch (e) {} } }
   var ringCtx = null, ringBuffer = null, ringLoading = null, ringSources = [], ringKind = null, ringRun = 0, ringTimer = null, fallbackTimer = null, outToneTimer = null;
+  var ringAudio = null, ringUsingAudio = false, graceTimer = null, failTimer = null;
+  function clearConnWatch() { if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; } if (failTimer) { clearTimeout(failTimer); failTimer = null; } }
+  function getRingAudio() {
+    if (ringAudio) return ringAudio;
+    if (!cfg.ringtoneUrl || typeof Audio === 'undefined') return null;
+    try {
+      ringAudio = new Audio(cfg.ringtoneUrl);
+      ringAudio.loop = true; ringAudio.preload = 'auto'; ringAudio.volume = 1;
+      ringAudio.setAttribute('playsinline', '');
+    } catch (e) { ringAudio = null; }
+    return ringAudio;
+  }
+  function primeAudio() {
+    var ctx = getRingCtx();
+    if (ctx) {
+      try {
+        if (ctx.state === 'suspended') ctx.resume();
+        var b = ctx.createBuffer(1, 1, 22050); var src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0);
+      } catch (e) {}
+    }
+    preloadRingtone();
+    getRingAudio();
+  }
+  function startAudioElementRing(run) {
+    var a = getRingAudio();
+    if (!a || ringKind !== 'incoming') return;
+    try { a.pause(); a.currentTime = 0; a.volume = 1; } catch (e) {}
+    var begin = function () {
+      if (run !== ringRun || ringKind !== 'incoming') { try { a.pause(); } catch (e) {} return; }
+      ringUsingAudio = true; stopFallback(); stopRingSources();
+    };
+    try {
+      var p = a.play();
+      if (p && typeof p.then === 'function') { p.then(begin).catch(function () {}); } else { begin(); }
+    } catch (e) {}
+  }
+  function keepRingAlive() {
+    var ctx = getRingCtx();
+    if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    var a = ringAudio;
+    if (a && ringKind === 'incoming' && !ringUsingAudio) {
+      var run = ringRun;
+      try {
+        var p = a.play();
+        if (p && typeof p.then === 'function') { p.then(function () { if (run === ringRun && ringKind === 'incoming') { ringUsingAudio = true; stopFallback(); stopRingSources(); } }).catch(function () {}); }
+      } catch (e) {}
+    }
+  }
   function getRingCtx() {
     var C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
@@ -179,12 +227,13 @@
     if (kindNow === 'outgoing') { startOutgoingTone(); return; }
     stopRing();
     ringKind = kindNow;
+    ringUsingAudio = false;
     var run = ringRun;
     var volume = kindNow === 'incoming' ? 0.85 : 0.65;
     var ctx = getRingCtx();
     if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
     function play(buf) {
-      if (run !== ringRun || !ringKind || !buf || !ringCtx) return;
+      if (run !== ringRun || !ringKind || !buf || !ringCtx || ringUsingAudio) return;
       try {
         if (ringCtx.state === 'suspended') { try { ringCtx.resume(); } catch (e) {} }
         var src = ringCtx.createBufferSource(); src.buffer = buf; src.loop = true;
@@ -193,18 +242,19 @@
         ringSources.push(src);
       } catch (e) { startFallbackPattern(kindNow); }
     }
+    if (kindNow === 'incoming') startAudioElementRing(run);
     if (ringBuffer) play(ringBuffer);
     else {
-      fallbackTimer = setTimeout(function () { if (run === ringRun && ringKind === kindNow && !ringBuffer) startFallbackPattern(kindNow); }, 400);
+      fallbackTimer = setTimeout(function () { if (run === ringRun && ringKind === kindNow && !ringBuffer && !ringUsingAudio) startFallbackPattern(kindNow); }, 400);
       preloadRingtone().then(function (buf) {
         if (run !== ringRun || !ringKind || ringKind !== kindNow) return;
         stopFallback();
-        if (buf) play(buf); else startFallbackPattern(kindNow);
+        if (buf) play(buf); else if (!ringUsingAudio) startFallbackPattern(kindNow);
       });
     }
     if (kindNow === 'incoming') {
       vibrate();
-      ringTimer = setInterval(function () { if (ringKind === 'incoming') vibrate(); }, 3200);
+      ringTimer = setInterval(function () { if (ringKind === 'incoming') { vibrate(); keepRingAlive(); } }, 3200);
     }
   }
   function startRing() { startRingLoop('incoming'); }
@@ -212,6 +262,8 @@
   function stopRing() {
     ringRun++;
     ringKind = null;
+    ringUsingAudio = false;
+    if (ringAudio) { try { ringAudio.pause(); ringAudio.currentTime = 0; } catch (e) {} }
     if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
     if (outToneTimer) { clearInterval(outToneTimer); outToneTimer = null; }
     stopFallback();
@@ -219,6 +271,7 @@
     if (navigator.vibrate) { try { navigator.vibrate(0); } catch (e) {} }
   }
   function resetMedia() {
+    clearConnWatch();
     if (localStream) { localStream.getTracks().forEach(function (t) { t.stop(); }); localStream = null; }
     if (pc) { try { pc.ontrack = null; pc.onicecandidate = null; pc.close(); } catch (e) {} pc = null; }
     if (remoteVideo) remoteVideo.srcObject = null;
@@ -252,8 +305,16 @@
     };
     pc.onconnectionstatechange = function () {
       if (!pc || !call) return;
-      if (pc.connectionState === 'connected') { stopRing(); callStart = callStart || Date.now(); setStatus(fmtTime(0)); setScreen('incall'); updateButtons('incall'); }
-      else if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') { setStatus('Connexion perdue'); setTimeout(function () { if (call) finish(); }, 1500); }
+      var st = pc.connectionState;
+      if (st === 'connected') { clearConnWatch(); stopRing(); callStart = callStart || Date.now(); setStatus(fmtTime(0)); setScreen('incall'); updateButtons('incall'); }
+      else if (st === 'disconnected') {
+        setStatus('Réseau instable — reprise…');
+        if (!graceTimer) graceTimer = setTimeout(function () { graceTimer = null; if (pc && call) { setStatus('Connexion perdue'); setTimeout(function () { if (call) finish(); }, 600); } }, 10000);
+      } else if (st === 'failed') {
+        setStatus('Connexion impossible : réseau trop restrictif');
+        if (failTimer) clearTimeout(failTimer);
+        failTimer = setTimeout(function () { if (call) finish(); }, 5000);
+      }
     };
   }
   function flushRemoteIce() { if (!pc || !pc.remoteDescription) return; pendingRemote.forEach(function (c) { try { pc.addIceCandidate(c).catch(function () {}); } catch (e) {} }); pendingRemote = []; }
@@ -321,8 +382,9 @@
     if (tick % 2 !== 0) return;
     get(cfg.incomingUrl).then(function (data) { if (data && data.call && !call && !incoming) onIncoming(data.call); }).catch(function () {});
   }
-  document.addEventListener('pointerdown', unlockRingAudio, { passive: true });
-  preloadRingtone();
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, primeAudio, { passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { primeAudio(); if (ringKind === 'incoming') keepRingAlive(); } });
+  primeAudio();
   setInterval(ticker, 1000);
   if (btnAudio) btnAudio.addEventListener('click', function () { startCall('audio'); });
   if (btnVideo) btnVideo.addEventListener('click', function () { startCall('video'); });
