@@ -26,11 +26,11 @@
 <section class="fb-reels-home" aria-label="Reels">
   <div class="fb-reels-head">
     <h2><svg class="icon"><use href="#i-play"></use></svg> Reels</h2>
-    <a href="{% url 'reels' %}">Voir tous</a>
+    <a href="{% url 'reels' %}?v=2">Voir tous</a>
   </div>
   <div class="fb-reels-strip">
     {% for reel in reels %}
-      <a class="fb-reel-mini" href="{% url 'reels' %}#reel-{{ reel.pk }}" aria-label="Reel de {{ reel.author.profile.name }}">
+      <a class="fb-reel-mini" href="{% url 'reels' %}?v=2#reel-{{ reel.pk }}" aria-label="Reel de {{ reel.author.profile.name }}">
         <video src="{{ reel.video.url }}" muted playsinline loop preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
         <span class="fb-reel-mini-shade"></span>
         <span class="fb-reel-mini-play"><svg class="icon"><use href="#i-play"></use></svg></span>

@@ -12,6 +12,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from chat.models import Conversation, Message
@@ -438,6 +439,7 @@ def _visible_live_streams(user):
 
 
 @login_required
+@never_cache
 def reels(request):
     items = _decorate_reels(list(_visible_reels(request.user)), request.user)
     return render(request, "feed/reels.html", {"reels": items, "reaction_choices": Reaction._meta.get_field("kind").choices})
