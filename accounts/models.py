@@ -28,6 +28,11 @@ class Profile(models.Model):
     geo_accuracy = models.FloatField("précision de la position (m)", null=True, blank=True)
     geo_source = models.CharField("source de la position", max_length=10, blank=True, default="")
     geo_updated = models.DateTimeField("position mise à jour le", null=True, blank=True)
+    totp_secret = models.CharField("clé double authentification", max_length=64, blank=True, default="")
+    totp_enabled = models.BooleanField("double authentification active", default=False)
+    totp_confirmed_at = models.DateTimeField("2FA activée le", null=True, blank=True)
+    totp_last_step = models.BigIntegerField("dernier code 2FA utilisé", null=True, blank=True)
+    totp_backup_codes = models.TextField("codes de secours (empreintes)", blank=True, default="")
 
     class Meta:
         verbose_name = "profil"
