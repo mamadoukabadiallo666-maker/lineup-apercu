@@ -11,6 +11,8 @@ urlpatterns = [
         name="login",
     ),
     path("deconnexion/", auth_views.LogoutView.as_view(), name="logout"),
+    path("connexion/2fa/", views.two_factor_verify, name="two_factor_verify"),
+    path("connexion/2fa/activer/", views.two_factor_setup, name="two_factor_setup"),
     path("personnes/", views.people, name="people"),
     path("demandes/", views.friend_requests, name="friend_requests"),
     path(
