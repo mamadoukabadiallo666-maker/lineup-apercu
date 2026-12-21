@@ -1,0 +1,21 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Administration de LineUp{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* LineUp : en-tete vert de l'administration, sur tous les ecrans */
+  #header { background: linear-gradient(135deg, #0b3d2c, #0f6b4f) !important; color: #fff !important; padding: 12px 14px; }
+  #branding h1, #branding h1 a { color: #fff !important; font-size: 1.22rem !important; font-weight: 800; letter-spacing: .01em; }
+  #user-tools { color: #cfeadd !important; font-size: .72rem; }
+  #user-tools a, #user-tools button { color: #fff !important; border-bottom: 0 !important; }
+  #header .theme-toggle { color: #fff !important; }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">Administration de LineUp</a></div>
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
