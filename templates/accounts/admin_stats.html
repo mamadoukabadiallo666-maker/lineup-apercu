@@ -55,6 +55,14 @@
 .st-recent-date { flex: none; font-size: .68rem; opacity: .64; }
 .st-note { margin: 14px 2px 0; font-size: .7rem; line-height: 1.5; opacity: .62; }
 .st-empty { padding: 6px 0; font-size: .78rem; opacity: .68; }
+a.st-kpi, a.st-row, a.st-col, a.st-chip, a.st-recent { color: inherit; text-decoration: none; display: block; -webkit-tap-highlight-color: transparent; }
+a.st-row, a.st-recent { display: flex; }
+a.st-col { display: flex; }
+a.st-chip { display: inline-flex; }
+a.st-kpi { transition: transform .08s ease, border-color .08s ease; }
+a.st-kpi:active, a.st-row:active, a.st-col:active, a.st-chip:active, a.st-recent:active { opacity: .72; }
+a.st-kpi::after { content: "›"; float: right; font-size: 1rem; line-height: 1; opacity: .35; font-weight: 700; }
+.st-hint { margin: -2px 2px 8px; font-size: .68rem; opacity: .6; }
 @media (max-width: 560px) { .st-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-kpi b { font-size: 1.45rem; } }
 </style>
 
@@ -69,28 +77,30 @@
   </div>
 
   <div class="st-kpis">
-    <div class="st-kpi"><b>{{ total_users }}</b><span>Utilisateurs inscrits</span></div>
-    <div class="st-kpi live"><b>{{ online_now }}</b><span>En ligne maintenant</span></div>
-    <div class="st-kpi"><b>{{ new_today }}</b><span>Nouveaux aujourd'hui</span></div>
-    <div class="st-kpi"><b>{{ new_7d }}</b><span>Nouveaux · 7 jours</span></div>
-    <div class="st-kpi"><b>{{ new_30d }}</b><span>Nouveaux · 30 jours</span></div>
-    <div class="st-kpi gold"><b>{{ active_today }}</b><span>Actifs aujourd'hui</span></div>
-    <div class="st-kpi gold"><b>{{ active_7d }}</b><span>Actifs · 7 jours</span></div>
-    <div class="st-kpi gold"><b>{{ active_30d }}</b><span>Actifs · 30 jours</span></div>
+    <a class="st-kpi" href="{% url 'admin_stats_detail' 'inscrits' %}"><b>{{ total_users }}</b><span>Utilisateurs inscrits</span></a>
+    <a class="st-kpi live" href="{% url 'admin_stats_detail' 'en-ligne' %}"><b>{{ online_now }}</b><span>En ligne maintenant</span></a>
+    <a class="st-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' 'aujourdhui' %}"><b>{{ new_today }}</b><span>Nouveaux aujourd'hui</span></a>
+    <a class="st-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '7j' %}"><b>{{ new_7d }}</b><span>Nouveaux · 7 jours</span></a>
+    <a class="st-kpi" href="{% url 'admin_stats_detail_value' 'nouveaux' '30j' %}"><b>{{ new_30d }}</b><span>Nouveaux · 30 jours</span></a>
+    <a class="st-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' 'aujourdhui' %}"><b>{{ active_today }}</b><span>Actifs aujourd'hui</span></a>
+    <a class="st-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' '7j' %}"><b>{{ active_7d }}</b><span>Actifs · 7 jours</span></a>
+    <a class="st-kpi gold" href="{% url 'admin_stats_detail_value' 'actifs' '30j' %}"><b>{{ active_30d }}</b><span>Actifs · 30 jours</span></a>
   </div>
+
+  <p class="st-hint">Touchez une carte, un pays ou un jour pour voir la liste complète.</p>
 
   <div class="st-sec">
     <h2>Utilisateurs par pays</h2>
     <div class="st-card">
       {% for c in countries %}
-      <div class="st-row">
+      <a class="st-row" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}">
         <div class="st-flag">{{ c.flag }}</div>
         <div class="st-main">
           <div class="st-name"><span>{{ c.name }}</span><em>{{ c.count }}</em></div>
           <div class="st-track"><div class="st-fill" style="width: {{ c.share }}%"></div></div>
         </div>
         <div class="st-pct">{{ c.share }} %</div>
-      </div>
+      </a>
       {% empty %}
       <div class="st-empty">Aucun utilisateur enregistré pour le moment.</div>
       {% endfor %}
@@ -102,7 +112,7 @@
     <div class="st-card">
       {% if active_countries %}
       <div class="st-chips">
-        {% for c in active_countries %}<span class="st-chip">{{ c.flag }} {{ c.name }} <i>{{ c.count }}</i></span>{% endfor %}
+        {% for c in active_countries %}<a class="st-chip" href="{% url 'admin_stats_country' c.code|default:'inconnu' %}">{{ c.flag }} {{ c.name }} <i>{{ c.count }}</i></a>{% endfor %}
       </div>
       {% else %}
       <div class="st-empty">Aucune activité enregistrée sur les 30 derniers jours.</div>
@@ -116,13 +126,13 @@
       <div class="st-legend"><span><i class="st-bar-new" style="background: var(--accent)"></i>Nouveaux inscrits</span><span><i style="background: #f0b429"></i>Actifs</span></div>
       <div class="st-chart">
         {% for d in days %}
-        <div class="st-col" title="{{ d.date|date:'d/m/Y' }} : {{ d.new }} nouveau(x), {{ d.active }} actif(s)">
-          <div class="st-bars">
-            <div class="st-bar st-bar-new" style="height: {{ d.new_h }}%"></div>
-            <div class="st-bar st-bar-act" style="height: {{ d.active_h }}%"></div>
-          </div>
+        <a class="st-col" href="{% url 'admin_stats_day' d.date|date:'Y-m-d' %}" title="{{ d.date|date:'d/m/Y' }} : {{ d.new }} nouveau(x), {{ d.active }} actif(s)">
+          <span class="st-bars">
+            <span class="st-bar st-bar-new" style="height: {{ d.new_h }}%"></span>
+            <span class="st-bar st-bar-act" style="height: {{ d.active_h }}%"></span>
+          </span>
           <span class="st-day">{{ d.date|date:"j" }}</span>
-        </div>
+        </a>
         {% endfor %}
       </div>
     </div>
@@ -132,20 +142,20 @@
     <h2>Derniers inscrits</h2>
     <div class="st-card">
       {% for r in recent %}
-      <div class="st-recent">
+      <a class="st-recent" href="{{ r.url }}">
         <div class="st-av">{{ r.flag }}{% if r.online %}<span class="st-dot"></span>{% endif %}</div>
         <div class="st-recent-info">
           <strong>{{ r.name }}</strong>
           <small>@{{ r.username }} · {{ r.country }}</small>
         </div>
         <div class="st-recent-date">{{ r.joined|date:"d/m" }}</div>
-      </div>
+      </a>
       {% empty %}
       <div class="st-empty">Aucune inscription pour le moment.</div>
       {% endfor %}
     </div>
   </div>
 
-  <p class="st-note">Le pays est détecté à l'inscription à partir du fuseau horaire du téléphone, puis de la connexion internet. Les comptes créés avant l'ajout de cette fonction apparaissent en « Pays non détecté ». Le détail des actifs jour par jour commence aujourd'hui.</p>
+  <p class="st-note">La localisation (pays et ville) est détectée à partir du fuseau horaire du téléphone puis de la connexion internet, et complétée pour les comptes existants dès leur prochaine connexion. Le détail des actifs jour par jour commence aujourd'hui.</p>
 </div>
 {% endblock %}
