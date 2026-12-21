@@ -10,8 +10,12 @@
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
     {{ form.as_p }}
+    <input type="hidden" name="fuseau" id="luFuseau" value="">
     <button class="btn btn-block" type="submit">Rejoindre LineUp</button>
   </form>
+  <script>
+  try { document.getElementById("luFuseau").value = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+  </script>
   <p class="muted center">Déjà inscrit ? <a href="{% url 'login' %}">Se connecter</a></p>
 </div>
 {% endblock %}
