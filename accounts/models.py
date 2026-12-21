@@ -22,6 +22,7 @@ class Profile(models.Model):
     data_saver = models.BooleanField("économiser les données mobiles", default=False)
     country = models.CharField("pays (code ISO)", max_length=2, blank=True, default="")
     country_name = models.CharField("pays", max_length=80, blank=True, default="")
+    geo_city = models.CharField("ville détectée", max_length=80, blank=True, default="")
 
     class Meta:
         verbose_name = "profil"
