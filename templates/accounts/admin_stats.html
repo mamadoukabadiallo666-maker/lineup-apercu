@@ -63,6 +63,13 @@ a.st-kpi { transition: transform .08s ease, border-color .08s ease; }
 a.st-kpi:active, a.st-row:active, a.st-col:active, a.st-chip:active, a.st-recent:active { opacity: .72; }
 a.st-kpi::after { content: "›"; float: right; font-size: 1rem; line-height: 1; opacity: .35; font-weight: 700; }
 .st-hint { margin: -2px 2px 8px; font-size: .68rem; opacity: .6; }
+.st-globe { display: flex; align-items: center; gap: 10px; padding: 12px 13px; border-radius: 16px; background: linear-gradient(135deg, rgba(53,208,173,.22), rgba(53,208,173,.04)), var(--panel); border: 1px solid var(--line); text-decoration: none; color: var(--text); margin-bottom: 12px; }
+.st-globe:active { opacity: .75; }
+.st-globe-ico { width: 38px; height: 38px; flex: none; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
+.st-globe-txt { flex: 1; min-width: 0; }
+.st-globe-txt strong { display: block; font-size: .84rem; }
+.st-globe-txt small { display: block; font-size: .68rem; opacity: .72; }
+.st-globe-arrow { font-size: 1.3rem; opacity: .5; }
 @media (max-width: 560px) { .st-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-kpi b { font-size: 1.45rem; } }
 </style>
 
@@ -75,6 +82,12 @@ a.st-kpi::after { content: "›"; float: right; font-size: 1rem; line-height: 1;
       <p>Mise à jour le {{ today|date:"d/m/Y" }} · {{ generated_at|date:"H:i" }}</p>
     </div>
   </div>
+
+  <a class="st-globe" href="{% url 'admin_globe' %}">
+    <span class="st-globe-ico">🌍</span>
+    <span class="st-globe-txt"><strong>Globe en direct</strong><small>Voir tous les utilisateurs connectés sur la carte du monde</small></span>
+    <span class="st-globe-arrow">›</span>
+  </a>
 
   <div class="st-kpis">
     <a class="st-kpi" href="{% url 'admin_stats_detail' 'inscrits' %}"><b>{{ total_users }}</b><span>Utilisateurs inscrits</span></a>
