@@ -117,6 +117,15 @@ def maybe_run_daily_backup():
         last = BackupRecord.objects.filter(status="sent").order_by("-created_at").first()
         if last and timezone.now() - last.created_at < timedelta(hours=20):
             return None
-        return run_backup(reason="auto")
-    except Exception:
+        result = run_backup(reason="auto")
+        try:
+            cache.delete("lu-backup-error")
+        except Exception:
+            pass
+        return result
+    except Exception as exc:
+        try:
+            cache.set("lu-backup-error", (type(exc).__name__ + ": " + str(exc))[:300], 86400)
+        except Exception:
+            pass
         return None
