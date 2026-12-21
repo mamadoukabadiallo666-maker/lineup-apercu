@@ -123,8 +123,9 @@ def maybe_run_daily_backup():
 
     from .models import BackupRecord
 
+    lock_key = "lu-backup-lock-v2"
     try:
-        if not cache.add("lu-backup-lock", 1, 1800):
+        if not cache.add(lock_key, 1, 1200):
             return None
     except Exception:
         pass
@@ -144,3 +145,8 @@ def maybe_run_daily_backup():
         except Exception:
             pass
         return None
+    finally:
+        try:
+            cache.delete(lock_key)
+        except Exception:
+            pass
