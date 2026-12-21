@@ -1686,11 +1686,15 @@ def admin_email_settings(request):
             return redirect("admin_email_settings")
         posted_username = (request.POST.get("username") or "").strip()
         posted_from = (request.POST.get("from_email") or "").strip()
-        raw = "".join((request.POST.get("password") or "").split())
+        raw = "".join((request.POST.get("password") or "").split()).strip('"').strip("'")
         if not posted_username or "@" not in posted_username or "." not in posted_username.split("@")[-1]:
             error = "Entrez une adresse Gmail complète, par exemple nom@gmail.com."
         elif not raw and not conf.password_enc:
             error = "Collez la clé API Brevo (elle commence par xkeysib-)."
+        elif raw and raw.startswith("xsmtpsib-"):
+            error = "Vous avez collé une clé SMTP. Il faut la clé API : dans Brevo → SMTP & API → onglet API Keys → Generate a new API key (elle commence par xkeysib-)."
+        elif raw and not raw.startswith("xkeysib-"):
+            error = "Cette clé ne ressemble pas à une clé API Brevo : elle doit commencer par xkeysib-. Générez-la dans Brevo → SMTP & API → onglet API Keys."
         elif raw and len(raw) < 20:
             error = "La clé API Brevo est incomplète. Copiez-la en entier depuis Brevo."
         else:
@@ -1731,7 +1735,8 @@ def admin_email_settings(request):
                 elif "getaddrinfo" in low or "timed out" in low or "timeout" in low or "network" in low or "urlopen" in low:
                     hint = "Impossible de joindre Brevo pour le moment. Réessayez dans un instant."
                 MailSettings.objects.all().delete()
-                error = hint + " (Détail technique : " + text[:200] + ")"
+                extra = (" Longueur de la clé reçue : " + str(len(raw)) + " caractères.") if ("401" in text and raw) else ""
+                error = hint + extra + " (Détail technique : " + text[:200] + ")"
     configured = bool(get_mail_config())
     current = MailSettings.objects.order_by("-pk").first() if configured else None
     display = ""
