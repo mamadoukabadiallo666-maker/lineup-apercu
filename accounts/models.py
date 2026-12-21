@@ -323,3 +323,21 @@ class MailSettings(models.Model):
 
     def __str__(self):
         return self.username or "Configuration e-mail (incomplète)"
+
+
+class BackupRecord(models.Model):
+    """Journal des sauvegardes automatiques ou manuelles de la base."""
+
+    filename = models.CharField("fichier", max_length=160)
+    size_bytes = models.PositiveBigIntegerField("taille (octets)", default=0)
+    status = models.CharField("statut", max_length=12, default="sent")
+    detail = models.CharField("détail", max_length=300, blank=True, default="")
+    created_at = models.DateTimeField("date", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "sauvegarde de la base"
+        verbose_name_plural = "sauvegardes de la base"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.filename} · {self.status}"
