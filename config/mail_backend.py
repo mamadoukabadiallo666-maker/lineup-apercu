@@ -95,6 +95,13 @@ class LineUpEmailBackend(BaseEmailBackend):
             for content, mimetype in getattr(msg, "alternatives", []) or []:
                 if mimetype == "text/html":
                     payload["htmlContent"] = content
+            attachments = []
+            for fname, content, mimetype in getattr(msg, "attachments", []) or []:
+                if isinstance(content, str):
+                    content = content.encode("utf-8")
+                attachments.append({"content": base64.b64encode(content).decode("ascii"), "name": fname})
+            if attachments:
+                payload["attachment"] = attachments[:20]
             req = urllib.request.Request(
                 BREVO_ENDPOINT,
                 data=json.dumps(payload).encode("utf-8"),
