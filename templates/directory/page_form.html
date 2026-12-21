@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Créer une page · LineUp{% endblock %}
+{% block title %}{% if is_edit %}Modifier la page{% else %}Créer une page{% endif %} · LineUp{% endblock %}
 {% block content %}
 <div class="narrow">
-  <h1>Créer une page</h1>
+  <h1>{% if is_edit %}Modifier la page{% else %}Créer une page{% endif %}</h1>
   <form class="card form" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {{ form.as_p }}
     <div class="form-actions">
-      <a class="btn btn-ghost" href="{% url 'page_list' %}">Annuler</a>
-      <button class="btn" type="submit">Créer</button>
+      <a class="btn btn-ghost" href="{% if is_edit %}{% url 'page_detail' page.pk %}{% else %}{% url 'page_list' %}{% endif %}">Annuler</a>
+      <button class="btn" type="submit">{% if is_edit %}Enregistrer{% else %}Créer{% endif %}</button>
     </div>
   </form>
 </div>

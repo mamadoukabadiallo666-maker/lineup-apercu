@@ -11,6 +11,7 @@ urlpatterns = [
     path("discussions/<int:pk>/messages/", views.poll_messages, name="poll_messages"),
     path("discussions/<int:pk>/frappe/", views.typing_ping, name="typing_ping"),
     path("discussions/<int:pk>/membre/", views.add_member, name="add_member"),
+    path("discussions/<int:pk>/groupe/", views.group_info, name="group_info"),
     path("messages/<int:pk>/reaction/", views.react_message, name="react_message"),
     path("messages/<int:pk>/epingle/", views.toggle_pin, name="toggle_pin"),
     path("discuter/<str:username>/", views.start_private, name="start_private"),

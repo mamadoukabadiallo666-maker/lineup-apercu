@@ -8,11 +8,18 @@
     <h1>{{ page.name }} {% if page.verified %}<span class="verified">✔</span>{% endif %}</h1>
     <p class="muted">{{ page.get_category_display }}{% if page.city %} · {{ page.city }}{% endif %} · {{ followers }} abonné{{ followers|pluralize }}</p>
     {% if page.description %}<p>{{ page.description|linebreaksbr }}</p>{% endif %}
-    {% if page.phone %}<p class="meta">📞 {{ page.phone }}</p>{% endif %}
-    {% if page.website %}<p class="meta">🔗 <a href="{{ page.website }}" target="_blank" rel="noopener">{{ page.website }}</a></p>{% endif %}
+    <div class="profile-stats" style="display:flex;gap:16px;flex-wrap:wrap;margin:12px 0">
+      <span><strong>{{ stats.posts }}</strong> publication{{ stats.posts|pluralize }}</span>
+      <span><strong>{{ stats.reactions }}</strong> réaction{{ stats.reactions|pluralize }}</span>
+      <span><strong>{{ stats.comments }}</strong> commentaire{{ stats.comments|pluralize }}</span>
+      <span><strong>{{ stats.shares }}</strong> partage{{ stats.shares|pluralize }}</span>
+    </div>
+    {% if page.phone %}<p class="meta"><svg class="icon"><use href="#i-phone"></use></svg> {{ page.phone }}</p>{% endif %}
+    {% if page.website %}<p class="meta">Site web : <a href="{{ page.website }}" target="_blank" rel="noopener">{{ page.website }}</a></p>{% endif %}
 
     <div class="profile-actions">
       {% if is_owner %}
+        <a class="btn btn-ghost" href="{% url 'page_edit' page.pk %}">Modifier la page</a>
         <a class="btn btn-ghost" href="{% url 'profile' page.owner.username %}">Mon profil</a>
       {% else %}
         <a class="btn btn-ghost" href="{% url 'start_private' page.owner.username %}">Message</a>

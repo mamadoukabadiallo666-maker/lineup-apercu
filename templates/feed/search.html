@@ -56,6 +56,18 @@
     </div>
   {% endif %}
 
+  {% if listings %}
+    <h2 class="subhead">Marketplace</h2>
+    <div class="list">
+      {% for listing in listings %}
+        <a class="row" href="{{ listing.get_absolute_url }}">
+          <span class="avatar">{% if listing.image %}<img src="{{ listing.image.url }}" alt="">{% else %}{{ listing.title|slice:":2"|upper }}{% endif %}</span>
+          <span class="row-main"><span class="name">{{ listing.title }}</span><span class="meta">{{ listing.price|floatformat:0 }} {{ listing.currency }}{% if listing.location %} · {{ listing.location }}{% endif %}</span></span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   {% if posts %}
     <h2 class="subhead">Publications</h2>
     {% for post in posts %}
@@ -63,7 +75,7 @@
     {% endfor %}
   {% endif %}
 
-  {% if not posts and not people and not groups and not pages and not events %}
+  {% if not posts and not people and not groups and not pages and not events and not listings %}
     <div class="card empty"><p>Aucun résultat pour « {{ query }} ».</p></div>
   {% endif %}
 {% endif %}

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Nouvelle annonce · LineUp{% endblock %}
+{% block title %}{% if is_edit %}Modifier l'annonce{% else %}Nouvelle annonce{% endif %} · LineUp{% endblock %}
 {% block content %}
 <div class="narrow">
-  <h1>Nouvelle annonce</h1>
+  <h1>{% if is_edit %}Modifier l'annonce{% else %}Nouvelle annonce{% endif %}</h1>
   <form class="card form" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {{ form.as_p }}
     <div class="form-actions">
-      <a class="btn btn-ghost" href="{% url 'listing_list' %}">Annuler</a>
-      <button class="btn" type="submit">Publier</button>
+      <a class="btn btn-ghost" href="{% if is_edit %}{% url 'listing_detail' listing.pk %}{% else %}{% url 'listing_list' %}{% endif %}">Annuler</a>
+      <button class="btn" type="submit">{% if is_edit %}Enregistrer{% else %}Publier{% endif %}</button>
     </div>
   </form>
 </div>

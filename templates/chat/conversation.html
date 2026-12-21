@@ -55,6 +55,9 @@ body { padding-bottom: 0 !important; }
       <button type="button" class="icon-btn call-btn" id="btn-call-video" title="Appel vidéo" aria-label="Appel vidéo"><svg class="icon"><use href="#i-video"></use></svg></button>
     </div>
   {% endif %}
+  {% if conversation.kind == "group" %}
+    <a class="icon-btn" href="{% url 'group_info' conversation.pk %}" title="Infos du groupe" aria-label="Infos du groupe"><svg class="icon"><use href="#i-users"></use></svg></a>
+  {% endif %}
   {% if conversation.kind == "group" and participant.is_admin %}
     <form class="add-member" method="post" action="{% url 'add_member' conversation.pk %}">
       {% csrf_token %}

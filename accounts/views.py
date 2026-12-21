@@ -1021,8 +1021,11 @@ def edit_profile(request):
 
 @login_required
 def people(request):
+    from collections import Counter
+
     from .models import friend_ids
 
+    query = (request.GET.get("q") or "").strip()
     friends = set(friend_ids(request.user))
     sent = set(
         Friendship.objects.filter(requester=request.user, status=Friendship.PENDING)
@@ -1035,13 +1038,54 @@ def people(request):
         )
     }
     hidden = blocked_user_ids(request.user)
-    others = (
+    base = (
         User.objects.exclude(pk=request.user.pk)
         .exclude(pk__in=hidden)
         .select_related("profile")
-        .annotate(nb_followers=Count("followers"))
-        .order_by("-nb_followers")[:40]
     )
+    mutual = Counter()
+    if query:
+        others = list(
+            base.filter(
+                Q(username__icontains=query)
+                | Q(profile__display_name__icontains=query)
+                | Q(profile__city__icontains=query)
+            )
+            .annotate(nb_followers=Count("followers"))
+            .order_by("-nb_followers")[:60]
+        )
+    else:
+        friend_list = list(friends)
+        if friend_list:
+            links = (
+                Friendship.objects.filter(status=Friendship.ACCEPTED)
+                .filter(Q(requester_id__in=friend_list) | Q(addressee_id__in=friend_list))
+                .values_list("requester_id", "addressee_id")
+            )
+            for requester_id, addressee_id in links:
+                if requester_id in friends:
+                    candidate_id = addressee_id
+                else:
+                    candidate_id = requester_id
+                if (
+                    candidate_id != request.user.pk
+                    and candidate_id not in friends
+                    and candidate_id not in hidden
+                ):
+                    mutual[candidate_id] += 1
+        others = list(
+            base.exclude(pk__in=friends)
+            .annotate(nb_followers=Count("followers"))
+            .order_by("-nb_followers")[:80]
+        )
+        others.sort(
+            key=lambda person: (
+                -mutual.get(person.pk, 0),
+                -person.nb_followers,
+                person.username,
+            )
+        )
+        others = others[:40]
     items = []
     for person in others:
         if person.pk in friends:
@@ -1053,14 +1097,18 @@ def people(request):
         else:
             state = "none"
         items.append(
-            {"person": person, "state": state, "pending_id": received.get(person.pk, 0)}
+            {
+                "person": person,
+                "state": state,
+                "pending_id": received.get(person.pk, 0),
+                "mutual": mutual.get(person.pk, 0),
+            }
         )
     return render(
         request,
         "accounts/people.html",
-        {"items": items, "pending_count": len(received)},
+        {"items": items, "pending_count": len(received), "query": query},
     )
-
 
 @login_required
 @require_POST

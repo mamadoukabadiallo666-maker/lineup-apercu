@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Créer un événement · LineUp{% endblock %}
+{% block title %}{% if is_edit %}Modifier l'événement{% else %}Créer un événement{% endif %} · LineUp{% endblock %}
 {% block content %}
 <div class="narrow">
-  <h1>Créer un événement</h1>
+  <h1>{% if is_edit %}Modifier l'événement{% else %}Créer un événement{% endif %}</h1>
   <form class="card form" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {{ form.as_p }}
     <div class="form-actions">
-      <a class="btn btn-ghost" href="{% url 'event_list' %}">Annuler</a>
-      <button class="btn" type="submit">Créer</button>
+      <a class="btn btn-ghost" href="{% if is_edit %}{% url 'event_detail' event.pk %}{% else %}{% url 'event_list' %}{% endif %}">Annuler</a>
+      <button class="btn" type="submit">{% if is_edit %}Enregistrer{% else %}Créer{% endif %}</button>
     </div>
   </form>
 </div>

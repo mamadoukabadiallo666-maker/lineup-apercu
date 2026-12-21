@@ -5,6 +5,10 @@
   <h1>Personnes</h1>
   <a class="btn btn-ghost btn-small" href="{% url 'friend_requests' %}">Demandes d'ami{% if pending_count %} ({{ pending_count }}){% endif %}</a>
 </div>
+<form class="search-bar" method="get" action="{% url 'people' %}">
+  <input type="search" name="q" value="{{ query }}" placeholder="Rechercher une personne…" aria-label="Rechercher une personne">
+  <button class="btn btn-small" type="submit">Chercher</button>
+</form>
 <div class="list">
   {% for item in items %}
     <div class="row">
@@ -13,7 +17,7 @@
       </a>
       <div class="row-main">
         <a class="name" href="{% url 'profile' item.person.username %}">{{ item.person.profile.name }}</a>
-        <div class="meta">@{{ item.person.username }} · {{ item.person.nb_followers }} abonné{{ item.person.nb_followers|pluralize }}</div>
+        <div class="meta">@{{ item.person.username }} · {{ item.person.nb_followers }} abonné{{ item.person.nb_followers|pluralize }}{% if item.mutual %} · {{ item.mutual }} ami{{ item.mutual|pluralize }} en commun{% endif %}</div>
       </div>
       {% if item.state == "friends" %}
         <span class="meta">Ami</span>
@@ -39,7 +43,7 @@
       {% endif %}
     </div>
   {% empty %}
-    <div class="card empty"><p>Personne à suggérer pour l'instant.</p></div>
+    <div class="card empty"><p>{% if query %}Aucun résultat pour « {{ query }} ».{% else %}Personne à suggérer pour l'instant.{% endif %}</p></div>
   {% endfor %}
 </div>
 {% endblock %}

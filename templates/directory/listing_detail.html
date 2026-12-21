@@ -12,6 +12,7 @@
   <div class="profile-actions">
     <a class="btn" href="{% url 'start_private' listing.seller.username %}">Contacter le vendeur</a>
     {% if listing.seller == user %}
+      <a class="btn btn-ghost" href="{% url 'listing_edit' listing.pk %}">Modifier</a>
       <form method="post" action="{% url 'listing_mark_sold' listing.pk %}">
         {% csrf_token %}
         <button class="btn btn-ghost" type="submit">

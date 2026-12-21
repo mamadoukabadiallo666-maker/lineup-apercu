@@ -345,9 +345,18 @@ def delete_post(request, pk):
 @login_required
 def search(request):
     query = request.GET.get("q", "").strip()
-    context = {"query": query, "posts": [], "people": [], "groups": [], "pages": [], "events": []}
+    context = {
+        "query": query,
+        "posts": [],
+        "people": [],
+        "groups": [],
+        "pages": [],
+        "events": [],
+        "listings": [],
+    }
     if query:
         from accounts.models import blocked_user_ids
+        from directory.models import Event, Listing, Page
 
         search_posts = list(
             visible_posts_for(request.user)
@@ -362,20 +371,30 @@ def search(request):
         context["posts"] = _decorate(search_posts, request.user)
         context["people"] = (
             User.objects.filter(
-                Q(username__icontains=query) | Q(profile__display_name__icontains=query)
+                Q(username__icontains=query)
+                | Q(profile__display_name__icontains=query)
+                | Q(profile__city__icontains=query)
             )
             .exclude(pk__in=blocked_user_ids(request.user))
-            .select_related("profile")[:10]
+            .select_related("profile")[:20]
         )
         context["groups"] = Conversation.objects.filter(
             kind="group", title__icontains=query, participants__user=request.user
         ).distinct()[:10]
-        from directory.models import Event, Page
-
-        context["pages"] = Page.objects.filter(name__icontains=query)[:10]
-        context["events"] = Event.objects.filter(title__icontains=query)[:10]
+        context["pages"] = Page.objects.filter(
+            Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(city__icontains=query)
+        )[:10]
+        context["events"] = Event.objects.filter(
+            Q(title__icontains=query) | Q(place__icontains=query)
+        ).filter(Q(visibility="public") | Q(created_by=request.user))[:10]
+        context["listings"] = Listing.objects.filter(status="active").filter(
+            Q(title__icontains=query)
+            | Q(category__icontains=query)
+            | Q(location__icontains=query)
+        )[:10]
     return render(request, "feed/search.html", context)
-
 
 # --- Reels ---
 @login_required

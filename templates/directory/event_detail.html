@@ -5,8 +5,8 @@
 <section class="card">
   {% if event.cover %}<img class="post-image" src="{{ event.cover.url }}" alt="">{% endif %}
   <h1>{{ event.title }}</h1>
-  <p class="meta">📅 {{ event.starts_at|date:"l d F Y à H:i" }}{% if event.ends_at %} → {{ event.ends_at|date:"H:i" }}{% endif %}</p>
-  <p class="meta">📍 {{ event.place }}</p>
+  <p class="meta"><svg class="icon"><use href="#i-calendar"></use></svg> {{ event.starts_at|date:"l d F Y à H:i" }}{% if event.ends_at %} → {{ event.ends_at|date:"H:i" }}{% endif %}</p>
+  <p class="meta"><svg class="icon"><use href="#i-tag"></use></svg> {{ event.place }}</p>
   <p class="meta">{{ going }} participant{{ going|pluralize }} · {{ interested }} intéressé{{ interested|pluralize }}</p>
   {% if event.description %}<p>{{ event.description|linebreaksbr }}</p>{% endif %}
 
@@ -17,6 +17,11 @@
       <button class="btn {% if attendance.status != 'interested' %}btn-ghost{% endif %}" name="status" value="interested" type="submit">Intéressé</button>
       <button class="btn btn-ghost" name="status" value="not_going" type="submit">Ne pas participer</button>
     </form>
+  {% endif %}
+  {% if is_organizer %}
+    <div class="profile-actions" style="margin-top:10px">
+      <a class="btn btn-ghost" href="{% url 'event_edit' event.pk %}">Modifier l'événement</a>
+    </div>
   {% endif %}
 </section>
 {% endblock %}

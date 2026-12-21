@@ -16,12 +16,23 @@ def page_list(request):
 
 
 def page_detail(request, pk):
+    from feed.models import Comment, Reaction, Share
+
     page = get_object_or_404(Page.objects.select_related("owner"), pk=pk)
     posts = page.posts.filter(audience="public").select_related("author", "author__profile")
+    followers_count = page.followers.count()
+    stats = {
+        "posts": page.posts.filter(audience="public").count(),
+        "followers": followers_count,
+        "reactions": Reaction.objects.filter(post__page=page, post__audience="public").count(),
+        "comments": Comment.objects.filter(post__page=page, post__audience="public").count(),
+        "shares": Share.objects.filter(post__page=page, post__audience="public").count(),
+    }
     context = {
         "page": page,
         "posts": posts,
-        "followers": page.followers.count(),
+        "followers": followers_count,
+        "stats": stats,
         "is_following": request.user.is_authenticated
         and PageFollow.objects.filter(page=page, user=request.user).exists(),
         "is_owner": request.user == page.owner,
@@ -40,6 +51,24 @@ def page_create(request):
         flash.success(request, "Page créée.")
         return redirect("page_detail", pk=page.pk)
     return render(request, "directory/page_form.html", {"form": form})
+
+
+@login_required
+def page_edit(request, pk):
+    page = get_object_or_404(Page, pk=pk)
+    if page.owner != request.user:
+        flash.error(request, "Vous ne pouvez modifier que vos propres pages.")
+        return redirect("page_detail", pk=page.pk)
+    form = PageForm(request.POST or None, request.FILES or None, instance=page)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        flash.success(request, "Page mise à jour.")
+        return redirect("page_detail", pk=page.pk)
+    return render(
+        request,
+        "directory/page_form.html",
+        {"form": form, "page": page, "is_edit": True},
+    )
 
 
 @login_required
@@ -95,6 +124,24 @@ def event_create(request):
 
 
 @login_required
+def event_edit(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    if event.created_by != request.user:
+        flash.error(request, "Vous ne pouvez modifier que vos propres événements.")
+        return redirect("event_detail", pk=event.pk)
+    form = EventForm(request.POST or None, request.FILES or None, instance=event)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        flash.success(request, "Événement mis à jour.")
+        return redirect("event_detail", pk=event.pk)
+    return render(
+        request,
+        "directory/event_form.html",
+        {"form": form, "event": event, "is_edit": True},
+    )
+
+
+@login_required
 @require_POST
 def rsvp_event(request, pk):
     event = get_object_or_404(_visible_events(request.user), pk=pk)
@@ -144,6 +191,24 @@ def listing_create(request):
         flash.success(request, "Annonce publiée.")
         return redirect("listing_detail", pk=listing.pk)
     return render(request, "directory/listing_form.html", {"form": form})
+
+
+@login_required
+def listing_edit(request, pk):
+    listing = get_object_or_404(Listing, pk=pk)
+    if listing.seller != request.user:
+        flash.error(request, "Vous ne pouvez modifier que vos propres annonces.")
+        return redirect("listing_detail", pk=listing.pk)
+    form = ListingForm(request.POST or None, request.FILES or None, instance=listing)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        flash.success(request, "Annonce mise à jour.")
+        return redirect("listing_detail", pk=listing.pk)
+    return render(
+        request,
+        "directory/listing_form.html",
+        {"form": form, "listing": listing, "is_edit": True},
+    )
 
 
 @login_required

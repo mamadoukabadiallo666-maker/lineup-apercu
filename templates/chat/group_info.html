@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Infos du groupe · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <div class="section-head">
+    <h1>Infos du groupe</h1>
+    <a class="btn btn-ghost btn-small" href="{% url 'conversation' conversation.pk %}">Retour à la discussion</a>
+  </div>
+
+  <section class="card" style="padding:16px">
+    <div style="display:flex;gap:14px;align-items:center">
+      <span class="avatar avatar-lg">{% if conversation.avatar %}<img src="{{ conversation.avatar.url }}" alt="">{% else %}{{ conversation.title|slice:":2"|upper }}{% endif %}</span>
+      <div>
+        <strong>{{ conversation.title|default:"Groupe sans nom" }}</strong>
+        <div class="meta">{{ members_list|length }} membre{{ members_list|length|pluralize }} · {{ messages_count }} message{{ messages_count|pluralize }}</div>
+        <div class="meta">Créé le {{ conversation.created_at|date:"d/m/Y" }}</div>
+      </div>
+    </div>
+    {% if is_admin %}
+      <form method="post" enctype="multipart/form-data" class="form" style="margin-top:16px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="rename">
+        <p>
+          <label for="group-title">Nom du groupe</label>
+          <input id="group-title" type="text" name="title" value="{{ conversation.title }}" maxlength="80" required>
+        </p>
+        <p>
+          <label for="group-avatar">Nouvelle photo (facultatif)</label>
+          <input id="group-avatar" type="file" name="avatar" accept="image/*">
+        </p>
+        <button class="btn btn-small" type="submit">Enregistrer</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <h2 class="subhead">Membres ({{ members_list|length }})</h2>
+  <div class="list">
+    {% for member in members_list %}
+      <div class="row">
+        <a class="avatar" href="{% url 'profile' member.user.username %}">
+          {% if member.user.profile.avatar %}<img src="{{ member.user.profile.avatar.url }}" alt="">{% else %}{{ member.user.profile.initials }}{% endif %}
+        </a>
+        <div class="row-main">
+          <a class="name" href="{% url 'profile' member.user.username %}">{{ member.user.profile.name }}</a>
+          <div class="meta">@{{ member.user.username }} · {% if member.is_admin %}Administrateur{% else %}Membre{% endif %}</div>
+        </div>
+        {% if is_admin and member.user_id != user.pk %}
+          {% if not member.is_admin %}
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="promote">
+              <input type="hidden" name="participant_id" value="{{ member.pk }}">
+              <button class="btn btn-ghost btn-small" type="submit">Promouvoir</button>
+            </form>
+          {% elif admin_count > 1 %}
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="demote">
+              <input type="hidden" name="participant_id" value="{{ member.pk }}">
+              <button class="btn btn-ghost btn-small" type="submit">Rétrograder</button>
+            </form>
+          {% endif %}
+          <form method="post" onsubmit="return confirm('Retirer ce membre du groupe ?');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="participant_id" value="{{ member.pk }}">
+            <button class="btn btn-ghost btn-small" type="submit">Retirer</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <form method="post" style="margin-top:16px" onsubmit="return confirm('Quitter ce groupe ?');">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="leave">
+    <button class="btn btn-ghost" type="submit">Quitter le groupe</button>
+  </form>
+</div>
+{% endblock %}
