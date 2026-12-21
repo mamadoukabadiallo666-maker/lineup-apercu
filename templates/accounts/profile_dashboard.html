@@ -137,6 +137,36 @@ html[data-theme="light"] .dash-kpi, html[data-theme="light"] .dash-card { box-sh
   .dash-kpi { padding: 10px 9px 10px; }
   .dash-kpi strong { font-size: 1.44rem; }
 }
+
+/* — Style console d'analyse — */
+.dash-page { font-variant-numeric: tabular-nums; }
+.dash-hero { border-radius: 8px; padding: 15px 16px; background: #0b2f24; border: 0; box-shadow: none; }
+.dash-hero::after { display: none; }
+.dash-kicker { color: #7fe3c3; letter-spacing: .15em; font-size: .58rem; }
+.dash-id h1 { color: #fff; font-size: 1.2rem; letter-spacing: -.01em; }
+.dash-id p { color: #9fc7b8; }
+.dash-avatar { background: rgba(255,255,255,.08); color: #fff; border: 2px solid #3dffb2; }
+.dash-hero .btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); color: #eafff6; }
+.dash-intro { font-size: .76rem; margin: 9px 1px 12px; }
+.dash-quick-item { border-radius: 8px; }
+.dash-quick-item span { border-radius: 8px; }
+.dash-kpi { position: relative; border-radius: 8px; box-shadow: none; padding: 11px 10px 10px 13px; }
+.dash-kpi::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--accent); }
+.dash-kpi:hover { transform: none; }
+.dash-kpi-ico { width: 28px; height: 28px; border-radius: 8px; margin-bottom: 8px; }
+.dash-kpi-label { font-size: .56rem; letter-spacing: .09em; color: var(--muted); }
+.dash-kpi strong { font-size: 1.5rem; margin-top: 1px; }
+.dash-kpi small { font-size: .59rem; }
+.dash-section { margin: 18px 0 6px; }
+.dash-section h2 { font-size: .64rem; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; color: var(--muted); }
+.dash-section h2::before { width: 2px; height: 12px; }
+.dash-section-link { font-size: .63rem; }
+.dash-card { border-radius: 8px; box-shadow: none; padding: 12px; }
+.dash-stat { border-radius: 8px; padding: 10px 11px; }
+.dash-stat strong { font-size: 1.18rem; }
+.dash-stat span { font-size: .67rem; }
+.dash-chart { border-radius: 4px; background-image: repeating-linear-gradient(to top, transparent 0, transparent 24px, rgba(127,127,127,.13) 24px, rgba(127,127,127,.13) 25px); }
+html[data-theme="light"] .dash-kpi, html[data-theme="light"] .dash-card { box-shadow: none; }
 </style>
 
 <div class="dash-page">
