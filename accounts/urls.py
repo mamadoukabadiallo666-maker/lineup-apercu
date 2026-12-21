@@ -15,7 +15,7 @@ urlpatterns = [
     path("connexion/2fa/activer/", views.two_factor_setup, name="two_factor_setup"),
     path(
         "mot-de-passe-oublie/",
-        auth_views.PasswordResetView.as_view(
+        views.LineUpPasswordResetView.as_view(
             template_name="accounts/password_reset_form.html",
             email_template_name="accounts/emails/password_reset_email.txt",
             subject_template_name="accounts/emails/password_reset_subject.txt",
@@ -75,6 +75,7 @@ urlpatterns = [
         views.admin_stats_day,
         name="admin_stats_day",
     ),
+    path("administration/emails/", views.admin_email_settings, name="admin_email_settings"),
     path(
         "administration/statistiques/<slug:section>/",
         views.admin_stats_detail,
