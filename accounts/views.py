@@ -918,17 +918,24 @@ def data_saver_settings(request):
 @login_required
 def presence_ping(request):
     Profile.objects.filter(user=request.user).update(last_seen=timezone.now())
-    # Localisation : complète le pays et la ville dès que possible (une fois par compte).
+    # Localisation : complète le pays, la ville et les coordonnées tant qu'ils manquent
+    # (y compris pour les comptes créés avant l'arrivée du globe).
     try:
-        known = Profile.objects.filter(user=request.user).values_list("country", flat=True).first()
-        if not known:
+        row = (
+            Profile.objects.filter(user=request.user)
+            .values_list("country", "geo_lat")
+            .first()
+        )
+        if row and (not row[0] or row[1] is None):
             from config.geo import geo_from_request
 
             code, name, city, lat, lon = geo_from_request(request)
             if code:
-                Profile.objects.filter(user=request.user).update(
-                    country=code, country_name=name, geo_city=city, geo_lat=lat, geo_lon=lon
-                )
+                values = {"country": code, "country_name": name, "geo_city": city}
+                if lat is not None and lon is not None:
+                    values["geo_lat"] = lat
+                    values["geo_lon"] = lon
+                Profile.objects.filter(user=request.user).update(**values)
     except Exception:
         pass
     return JsonResponse({"ok": True})
