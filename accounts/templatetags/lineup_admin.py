@@ -110,3 +110,71 @@ def axis_ticks(peak, steps=4):
     except Exception:
         steps = 4
     return [round(peak * (steps - i) / steps) for i in range(steps + 1)]
+
+def _scaled_series(days, key, width=300, height=100):
+    """Points (x, y) d'une serie 0-100 pour un graphique SVG, avec une marge en haut."""
+    days = list(days or [])
+    n = len(days)
+    if n == 0:
+        return [], float(width), float(height)
+    try:
+        width = float(width)
+        height = float(height)
+    except Exception:
+        width, height = 300.0, 100.0
+    top = 6.0
+    usable = max(height - top, 1.0)
+    step = width / (n - 1) if n > 1 else 0.0
+    pts = []
+    for i, day in enumerate(days):
+        try:
+            value = float(day.get(key, 0) or 0)
+        except Exception:
+            value = 0.0
+        value = max(0.0, min(100.0, value))
+        x = round(i * step, 2)
+        y = round(top + (1.0 - value / 100.0) * usable, 2)
+        pts.append((x, y))
+    return pts, width, height
+
+
+@register.simple_tag
+def series_points(days, key, width=300, height=100):
+    """Liste de points 'x,y x,y' pour une polyligne SVG."""
+    pts, _w, _h = _scaled_series(days, key, width, height)
+    return " ".join(str(x) + "," + str(y) for x, y in pts)
+
+
+@register.simple_tag
+def area_path(days, key, width=300, height=100):
+    """Chemin SVG ferme sous la courbe, pour un remplissage degrade."""
+    pts, _w, h = _scaled_series(days, key, width, height)
+    if not pts:
+        return ""
+    parts = ["M " + str(pts[0][0]) + "," + str(h)]
+    parts += ["L " + str(x) + "," + str(y) for x, y in pts]
+    parts.append("L " + str(pts[-1][0]) + "," + str(h) + " Z")
+    return " ".join(parts)
+
+
+@register.simple_tag
+def donut_style(countries):
+    """Degrade conique pour l'anneau de repartition par pays (memes couleurs que la legende)."""
+    colors = ["#2fe3b0", "#5aa2ff", "#ffc453", "#ff8080", "#b48cff"]
+    parts = []
+    acc = 0.0
+    for i, row in enumerate(countries or []):
+        try:
+            share = float(row.get("share", 0) or 0)
+        except Exception:
+            share = 0.0
+        if share <= 0:
+            continue
+        color = colors[i] if i < len(colors) else "rgba(255,255,255,.22)"
+        parts.append(color + " " + format(acc, ".1f") + "% " + format(acc + share, ".1f") + "%")
+        acc += share
+    if acc < 100.0:
+        parts.append("rgba(255,255,255,.10) " + format(acc, ".1f") + "% 100%")
+    if not parts:
+        return "conic-gradient(rgba(255,255,255,.12) 0 100%)"
+    return "conic-gradient(" + ", ".join(parts) + ")"
