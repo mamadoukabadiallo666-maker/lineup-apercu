@@ -1,101 +1,91 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} · Statistiques de LineUp{% endblock %}
+{% block title %}{{ title }} · LineUp Analytics{% endblock %}
 {% block content %}
+{% include "accounts/_analytics_css.html" %}
 <style>
-.dt-page { max-width: 720px; margin: 0 auto; padding-bottom: 26px; color: var(--text); }
-.dt-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.dt-back { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: .78rem; font-weight: 700; }
-.dt-back:active { opacity: .7; }
-.dt-hero { display: flex; align-items: center; gap: 12px; padding: 15px 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(0,168,132,.22), rgba(0,168,132,.04) 58%), var(--panel); border: 1px solid var(--line); margin-bottom: 12px; }
-.dt-hero-ico { width: 46px; height: 46px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: var(--panel-2); border: 2px solid var(--accent); font-size: 1.35rem; }
-.dt-hero h1 { margin: 0; font-size: 1.08rem; line-height: 1.25; }
-.dt-hero p { margin: 3px 0 0; font-size: .74rem; opacity: .72; }
-.dt-card { padding: 4px 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
-.dt-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-.dt-row:last-child { border-bottom: 0; }
-.dt-row:active { opacity: .72; }
-.dt-av { position: relative; width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
-.dt-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
-.dt-main { flex: 1; min-width: 0; }
-.dt-main strong { display: block; font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dt-main small { display: block; margin-top: 1px; font-size: .69rem; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dt-side { flex: none; text-align: right; font-size: .66rem; opacity: .68; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.dt-side b { display: block; font-weight: 700; color: var(--accent); opacity: 1; }
-.dt-sec { margin: 14px 0 7px; font-size: .85rem; font-weight: 800; display: flex; align-items: center; gap: 7px; }
-.dt-sec::before { content: ""; width: 4px; height: 15px; border-radius: 3px; background: var(--accent); }
-.dt-sec.gold::before { background: #f0b429; }
-.dt-sec span { margin-left: auto; font-size: .7rem; font-weight: 700; opacity: .66; }
-.dt-empty { padding: 18px 8px; text-align: center; font-size: .8rem; opacity: .7; }
-.dt-note { margin: 12px 3px 0; font-size: .69rem; opacity: .6; line-height: 1.5; }
-
-/* — Rendu professionnel — */
-.dt-page { -webkit-font-smoothing: antialiased; }
-.dt-back { padding: 7px 13px 7px 10px; background: var(--panel); box-shadow: 0 10px 22px -22px rgba(0,0,0,.7); transition: border-color .12s ease; }
-.dt-back .icon { width: 15px; height: 15px; }
-.dt-hero { border-radius: 20px; padding: 16px 15px; box-shadow: 0 18px 34px -24px rgba(0,0,0,.6); }
-.dt-hero-ico { width: 48px; height: 48px; border-radius: 14px; font-size: 1.35rem; }
-.dt-hero-ico .icon { width: 22px; height: 22px; color: var(--accent); }
-.dt-hero h1 { font-size: 1.14rem; font-weight: 800; letter-spacing: -.012em; }
-.dt-card { box-shadow: 0 12px 26px -24px rgba(0,0,0,.7); }
-.dt-main strong { letter-spacing: -.005em; }
-.dt-av { box-shadow: inset 0 0 0 1px rgba(127,127,127,.06); }
-.dt-note { margin: 14px 3px 0; }
+.an { --an-panel: var(--panel); --an-soft: var(--panel-2); --an-ink: var(--text); --an-mut: var(--muted); --an-line: var(--line); --an-accent: var(--accent); --an-blue: #4f9cf9; --an-amber: #f0b429; --an-red: #ff6b6b; }
 </style>
+<div class="an">
 
-<div class="dt-page">
-  <div class="dt-top">
-    <a class="dt-back" href="{% url 'admin_stats' %}"><svg class="icon"><use href="#i-back"></use></svg> Statistiques</a>
-  </div>
-
-  <div class="dt-hero">
-    <div class="dt-hero-ico">{% if flag %}{{ flag }}{% else %}<svg class="icon"><use href="#i-users"></use></svg>{% endif %}</div>
+  <header class="an-bar">
     <div>
-      <h1>{{ title }}</h1>
-      <p>{{ subtitle }}</p>
+      <span class="an-eyebrow">LineUp Analytics</span>
+      <h1>{% if flag %}<span class="an-fl">{{ flag }}</span>{% endif %}{{ title }}</h1>
     </div>
-  </div>
+    <div class="an-bar-r"><span class="an-stamp">{{ subtitle }}</span></div>
+  </header>
+
+  <nav class="an-tabs" aria-label="Sections">
+    <a class="an-tab" href="{% url 'admin_stats' %}">← Vue d'ensemble</a>
+    <a class="an-tab is-on" href="{{ request.get_full_path }}">Liste détaillée</a>
+  </nav>
 
   {% if day %}
-    <div class="dt-sec">Nouveaux inscrits ce jour-là <span>{{ new_rows|length }}</span></div>
-    <div class="dt-card">
-      {% for r in new_rows %}
-      <a class="dt-row" href="{{ r.url }}">
-        <span class="dt-av">{{ r.flag }}{% if r.online %}<i class="dt-dot"></i>{% endif %}</span>
-        <span class="dt-main"><strong>{{ r.name }}</strong><small>@{{ r.username }} · {{ r.place }}</small></span>
-        <span class="dt-side">{{ r.joined|date:"H:i" }}</span>
-      </a>
-      {% empty %}
-      <div class="dt-empty">Aucune inscription ce jour-là.</div>
-      {% endfor %}
-    </div>
+    <div class="an-sh"><h2>Nouveaux inscrits ce jour-là</h2><span>{{ new_rows|length }} compte{{ new_rows|length|pluralize }}</span></div>
+    <section class="an-panel">
+      {% if new_rows %}
+      <div class="an-tw">
+        <table class="an-table">
+          <thead><tr><th>Utilisateur</th><th>Localisation</th><th>Statut</th><th class="num">Inscrit à</th></tr></thead>
+          <tbody>
+          {% for r in new_rows %}
+            <tr>
+              <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }}</div></td>
+              <td><span class="an-fl">{{ r.flag }}</span>{{ r.place }}</td>
+              <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
+              <td class="num">{{ r.joined|date:"H:i" }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="an-empty">Aucune inscription ce jour-là.</div>{% endif %}
+    </section>
 
-    <div class="dt-sec gold">Actifs ce jour-là <span>{{ active_rows|length }}</span></div>
-    <div class="dt-card">
-      {% for r in active_rows %}
-      <a class="dt-row" href="{{ r.url }}">
-        <span class="dt-av">{{ r.flag }}{% if r.online %}<i class="dt-dot"></i>{% endif %}</span>
-        <span class="dt-main"><strong>{{ r.name }}</strong><small>@{{ r.username }} · {{ r.place }}</small></span>
-        <span class="dt-side">{{ r.last_seen|date:"H:i" }}</span>
-      </a>
-      {% empty %}
-      <div class="dt-empty">Aucune activité enregistrée ce jour-là (le suivi quotidien commence aujourd'hui).</div>
-      {% endfor %}
-    </div>
-    <p class="dt-note">Les actifs sont les personnes qui ont ouvert LineUp ce jour-là. Le suivi jour par jour commence aujourd'hui.</p>
+    <div class="an-sh"><h2>Actifs ce jour-là</h2><span>{{ active_rows|length }} utilisateur{{ active_rows|length|pluralize }}</span></div>
+    <section class="an-panel">
+      {% if active_rows %}
+      <div class="an-tw">
+        <table class="an-table">
+          <thead><tr><th>Utilisateur</th><th>Localisation</th><th>Statut</th><th class="num">Dernière activité</th></tr></thead>
+          <tbody>
+          {% for r in active_rows %}
+            <tr>
+              <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }}</div></td>
+              <td><span class="an-fl">{{ r.flag }}</span>{{ r.place }}</td>
+              <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
+              <td class="num">{{ r.last_seen|date:"H:i" }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="an-empty">Aucune activité enregistrée ce jour-là (le suivi quotidien commence aujourd'hui).</div>{% endif %}
+    </section>
+    <p class="an-note">Les actifs sont les personnes qui ont ouvert LineUp ce jour-là. Le suivi jour par jour commence aujourd'hui.</p>
   {% else %}
-    <div class="dt-card">
-      {% for r in rows %}
-      <a class="dt-row" href="{{ r.url }}">
-        <span class="dt-av">{{ r.flag }}{% if r.online %}<i class="dt-dot"></i>{% endif %}</span>
-        <span class="dt-main"><strong>{{ r.name }}</strong><small>@{{ r.username }} · {{ r.place }}</small></span>
-        <span class="dt-side"><b>{% if r.online %}En ligne{% endif %}</b>{% if r.last_seen %}{{ r.last_seen|date:"d/m H:i" }}{% else %}Jamais vu{% endif %}</span>
-      </a>
-      {% empty %}
-      <div class="dt-empty">Personne dans cette liste pour le moment.</div>
-      {% endfor %}
-    </div>
-    {% if rows|length >= 300 %}<p class="dt-note">Affichage limité aux 300 premiers comptes.</p>{% endif %}
-    <p class="dt-note">Touchez une ligne pour ouvrir le profil de la personne.</p>
+    <div class="an-sh"><h2>Liste</h2><span>{{ rows|length }} élément{{ rows|length|pluralize }}</span></div>
+    <section class="an-panel">
+      {% if rows %}
+      <div class="an-tw">
+        <table class="an-table">
+          <thead><tr><th>Utilisateur</th><th>Localisation</th><th>Statut</th><th class="num">Dernière activité</th></tr></thead>
+          <tbody>
+          {% for r in rows %}
+            <tr>
+              <td><a class="an-l" href="{{ r.url }}">{{ r.name }}</a><div class="an-sub">@{{ r.username }}</div></td>
+              <td><span class="an-fl">{{ r.flag }}</span>{{ r.place }}</td>
+              <td>{% if r.online %}<span class="an-pill on">En ligne</span>{% else %}<span class="an-pill">Hors ligne</span>{% endif %}</td>
+              <td class="num">{% if r.last_seen %}{{ r.last_seen|date:"d/m H:i" }}{% else %}Jamais vu{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="an-empty">Personne dans cette liste pour le moment.</div>{% endif %}
+    </section>
+    {% if rows|length >= 300 %}<p class="an-note">Affichage limité aux 300 premiers comptes.</p>{% endif %}
+    <p class="an-note">Touchez un nom pour ouvrir le profil de la personne.</p>
   {% endif %}
 </div>
 {% endblock %}
