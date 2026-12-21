@@ -1666,7 +1666,7 @@ class LineUpPasswordResetView(PasswordResetView):
 
 @login_required
 def admin_email_settings(request):
-    """Administration → E-mails : l'administrateur branche sa boîte Gmail sans quitter LineUp."""
+    """Administration → E-mails : l'administrateur branche Brevo (API HTTPS, compatible Render gratuit)."""
     _staff_only(request)
     from django.core.mail import EmailMessage
 
@@ -1690,16 +1690,19 @@ def admin_email_settings(request):
         if not posted_username or "@" not in posted_username or "." not in posted_username.split("@")[-1]:
             error = "Entrez une adresse Gmail complète, par exemple nom@gmail.com."
         elif not raw and not conf.password_enc:
-            error = "Collez le code à 16 lettres affiché par Google."
-        elif raw and len(raw) != 16:
-            error = "Le code Google compte exactement 16 lettres. Copiez-le en entier, sans espace."
+            error = "Collez la clé API Brevo (elle commence par xkeysib-)."
+        elif raw and len(raw) < 20:
+            error = "La clé API Brevo est incomplète. Copiez-la en entier depuis Brevo."
         else:
-            conf.host = "smtp.gmail.com"
-            conf.port = 587
+            conf.host = "api.brevo.com"
+            conf.port = 443
             conf.username = posted_username
             if raw:
                 conf.password_enc = encrypt_password(raw)
-            conf.from_email = posted_from or posted_username
+            if posted_from and "@" not in posted_from:
+                conf.from_email = posted_from + " <" + posted_username + ">"
+            else:
+                conf.from_email = posted_username
             conf.save()
             cfg = get_mail_config()
             try:
@@ -1719,26 +1722,29 @@ def admin_email_settings(request):
                 return redirect("admin_email_settings")
             except Exception as exc:
                 text = str(exc)
-                hint = "Google a refusé la connexion : vérifiez l'adresse Gmail et le code à 16 lettres."
-                if "Application-specific password required" in text or "534" in text:
-                    hint = "Google demande un mot de passe d'application : activez d'abord la validation en deux étapes, puis créez un code dans « Mots de passe des applications »."
-                elif "Username and Password not accepted" in text or "535" in text:
-                    hint = "Google a refusé l'adresse ou le code : vérifiez les 16 lettres, ou créez un nouveau code."
-                elif "getaddrinfo" in text or "timed out" in text or "timeout" in text.lower():
-                    hint = "Le serveur n'a pas pu joindre Google pour le moment. Réessayez dans un instant."
+                low = text.lower()
+                hint = "L'envoi a échoué. Vérifiez l'adresse Gmail et la clé API Brevo."
+                if "401" in text or "unauthorized" in low or ("key" in low and "api" in low) or "xkeysib" in low:
+                    hint = "Brevo n'a pas reconnu la clé API : recopiez-la en entier (elle commence par xkeysib-), ou générez-en une nouvelle dans Brevo → SMTP & API → API Keys."
+                elif "sender" in low or "not valid" in low or "invalid" in low or "unrecognised" in low or "unrecognized" in low or "verified" in low:
+                    hint = "L'adresse Gmail n'est pas encore vérifiée dans Brevo : ouvrez brevo.com → Expéditeurs (Senders) → ajoutez votre Gmail, puis cliquez sur le lien de confirmation reçu par e-mail."
+                elif "getaddrinfo" in low or "timed out" in low or "timeout" in low or "network" in low or "urlopen" in low:
+                    hint = "Impossible de joindre Brevo pour le moment. Réessayez dans un instant."
                 MailSettings.objects.all().delete()
-                error = hint + " (Détail technique : " + text[:160] + ")"
+                error = hint + " (Détail technique : " + text[:200] + ")"
     configured = bool(get_mail_config())
     current = MailSettings.objects.order_by("-pk").first() if configured else None
+    display = ""
+    if current and "<" in (current.from_email or ""):
+        display = current.from_email.split("<")[0].strip()
     return render(
         request,
         "accounts/admin_email_settings.html",
         {
             "configured": configured,
-            "has_username": bool((current.username if current else posted_username)),
             "current_username": (current.username if current else posted_username),
             "username_value": posted_username if request.method == "POST" else ((current.username if current else "") or ""),
-            "from_value": posted_from if request.method == "POST" else ((current.from_email if current else "") or ""),
+            "from_value": posted_from if request.method == "POST" else display,
             "error": error,
         },
     )
