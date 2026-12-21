@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Sauvegarde · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix .ix-btn{cursor:pointer;border:0;border-radius:999px;padding:12px 20px;font-weight:700;font-size:.9rem;background:#2fe3b0;color:#04211a;display:inline-block;text-decoration:none}
+.ix .ix-btn.ghost{background:rgba(255,255,255,.06);color:#cfe9df;border:1px solid rgba(255,255,255,.14)}
+.ix .ix-ok{border-color:rgba(47,227,176,.4)!important;background:rgba(47,227,176,.08)!important;color:#a6f5dc}
+.ix .ix-err{border-color:rgba(255,107,107,.45)!important;background:rgba(255,107,107,.08)!important;color:#ffb3b3}
+.ix .ix-help{margin:0;padding-left:20px;line-height:1.75;color:#cfe9df;font-size:.9rem}
+.ix .ix-help strong{color:#eafaf4}
+.ix .ix-brow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 0;border-top:1px solid rgba(255,255,255,.08);font-size:.86rem;color:#cfe9df}
+.ix .ix-brow:first-child{border-top:0}
+.ix .ix-btag{font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:999px}
+.ix .ix-btag.ok{background:rgba(47,227,176,.16);color:#78f2d0}
+.ix .ix-btag.ko{background:rgba(255,107,107,.16);color:#ff9f9f}
+</style>
+<div class="ix">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-shield"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Sauvegarde</h1>
+        <span class="ix-sub">Copie de sécurité automatique de toute la base LineUp</span>
+      </div>
+    </div>
+    <div class="ix-top-r"><span class="ix-chip live"><i></i>Automatique</span></div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a href="{% url 'admin_push_settings' %}">Notifications</a>
+    <a class="on" href="{% url 'admin_sauvegarde' %}">Sauvegarde</a>
+  </nav>
+
+  {% if messages %}{% for m in messages %}<section class="ix-card ix-ok"><p style="margin:0">{{ m }}</p></section>{% endfor %}{% endif %}
+
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div>
+        <h3>Comment ça marche</h3>
+        <p>Chaque jour à 3 h (heure de Conakry), LineUp exporte toute la base — comptes, messages, publications, photos, vidéos — la compresse, puis l'envoie en pièce jointe à votre Gmail. Une sauvegarde est aussi faite dès que vous ouvrez cette page après plus de 20 heures sans sauvegarde réussie.</p>
+      </div>
+    </div>
+    <p style="margin:10px 0 14px;color:#89a79b;font-size:.84rem">Si vous supprimez un compte ou un message par erreur, la sauvegarde permet de le retrouver. Conservez les e-mails « LineUp — sauvegarde automatique ».</p>
+    <form method="post">{% csrf_token %}
+      <button class="ix-btn" type="submit">Sauvegarder maintenant</button>
+    </form>
+  </section>
+
+  <div class="ix-h"><h2>Dernières sauvegardes</h2><span>{{ records|length }} enregistrement(s)</span></div>
+  <section class="ix-card">
+    {% if records %}
+      {% for r in records %}
+      <div class="ix-brow">
+        <div>
+          <strong>{{ r.created_at|date:"d/m/Y · H:i" }}</strong>
+          <span style="color:#89a79b"> · {{ r.filename }} · {{ r.size_bytes|filesizeformat }}</span>
+          <div style="color:#89a79b;font-size:.78rem;margin-top:2px">{{ r.detail }}</div>
+        </div>
+        {% if r.status == "sent" %}<span class="ix-btag ok">Envoyée</span>{% else %}<span class="ix-btag ko">Échec</span>{% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <p style="margin:0;color:#89a79b;font-size:.88rem">Aucune sauvegarde pour l'instant. Appuyez sur « Sauvegarder maintenant » pour la première.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
