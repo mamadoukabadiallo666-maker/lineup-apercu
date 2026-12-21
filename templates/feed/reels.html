@@ -2,30 +2,98 @@
 {% load static %}
 {% block title %}Reels · LineUp{% endblock %}
 {% block content %}
+<style>
+.reel-card .reel-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.reel-del-form { margin: 0; pointer-events: auto; }
+.reel-del-btn { width: 34px; height: 34px; border: 0; border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.reel-del-btn .icon { width: 17px; height: 17px; }
+.reel-fb-summary { display: flex; align-items: center; gap: 5px; margin: 4px 0 2px; font-size: .82rem; color: rgba(255,255,255,.86); }
+.reel-fb-summary[hidden] { display: none !important; }
+.reel-rxn-badges { display: inline-flex; align-items: center; }
+.reel-rxn-badges .fb-rxn-icon { margin-left: -5px; }
+.reel-rxn-badges .fb-rxn-icon:first-child { margin-left: 0; }
+.reel-card .fb-actions.reel-engage-bar { margin: 4px 0 0; padding: 3px 2px; border-top: 1px solid rgba(255,255,255,.18); border-radius: 12px; background: rgba(0,0,0,.32); backdrop-filter: blur(8px); gap: 0; }
+.reel-card .reel-engage-bar .fb-act { color: #fff; font-size: .78rem; height: 36px; gap: 5px; padding: 0 3px; }
+.reel-card .reel-engage-bar .fb-act:hover { background: rgba(255,255,255,.14); color: #fff; }
+.reel-card .reel-engage-bar .fb-act .icon { width: 19px; height: 19px; }
+.reel-card .reel-engage-bar .fb-react-more { color: #fff; height: 36px; }
+.reel-card .reel-engage-bar .fb-react-more:hover { background: rgba(255,255,255,.14); color: #fff; }
+.reel-card .fb-like-btn.is-active.kind-like { color: #6fb8ff; }
+.reel-card .fb-like-btn.is-active.kind-love { color: #ff6b81; }
+.reel-card .fb-like-btn.is-active.kind-haha, .reel-card .fb-like-btn.is-active.kind-wow, .reel-card .fb-like-btn.is-active.kind-sad { color: #ffd166; }
+.reel-card .fb-like-btn.is-active.kind-angry { color: #ff9f43; }
+.reel-card .fb-reaction-pop { z-index: 40; }
+.reel-comments-panel { margin-top: 8px; border-radius: 12px; background: rgba(0,0,0,.72); padding: 8px; backdrop-filter: blur(10px); }
+.reel-comments-panel[hidden] { display: none !important; }
+.reel-comments-list { max-height: 132px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; }
+.reel-comments-list:empty { display: none; }
+.reel-comment { display: flex; align-items: flex-start; gap: 7px; color: #fff; font-size: .82rem; line-height: 1.35; }
+.reel-comment .avatar { width: 28px; height: 28px; flex: none; font-size: .66rem; }
+.reel-comment img.avatar { object-fit: cover; border-radius: 50%; }
+.reel-comment strong { font-weight: 700; margin-right: 4px; }
+.reel-comment span { color: rgba(255,255,255,.9); }
+.reel-comment-form { display: flex; align-items: center; gap: 6px; }
+.reel-comment-form input { flex: 1; min-width: 0; height: 36px; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; padding: 0 12px; font: inherit; font-size: .84rem; }
+.reel-comment-form input::placeholder { color: rgba(255,255,255,.65); }
+.reel-send-btn { height: 36px; border: 0; border-radius: 999px; background: #1877f2; color: #fff; font: inherit; font-size: .8rem; font-weight: 700; padding: 0 12px; cursor: pointer; flex: none; }
+</style>
 <div class="section-head"><h1>Reels</h1><a class="btn btn-small" href="{% url 'reel_create' %}"><svg class="icon"><use href="#i-plus"></use></svg> Créer un reel</a></div>
 <div class="reels-feed">
 {% for reel in reels %}
-  <article class="reel-card" id="reel-{{ reel.pk }}">
+  <article class="reel-card" id="reel-{{ reel.pk }}" data-reel-id="{{ reel.pk }}" data-react-url="{% url 'reel_react' reel.pk %}" data-comment-url="{% url 'reel_comment' reel.pk %}" data-authenticated="{% if user.is_authenticated %}1{% else %}0{% endif %}" data-login-url="{% url 'login' %}" data-my-reaction="{{ reel.mine }}" data-reactions-count="{{ reel.rxn_total }}" data-comments-count="{{ reel.comment_count }}">
     <video class="reel-video" src="{{ reel.video.url }}" playsinline loop muted controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
     <div class="reel-overlay">
-      <div class="reel-topline"><span class="reel-badge"><svg class="icon"><use href="#i-play"></use></svg> Reel</span></div>
+      <div class="reel-topline">
+        <span class="reel-badge"><svg class="icon"><use href="#i-play"></use></svg> Reel</span>
+        {% if reel.can_delete %}
+          <form method="post" action="{% url 'reel_delete' reel.pk %}" class="reel-del-form" onsubmit="return confirm('Supprimer ce reel ?');">
+            {% csrf_token %}
+            <button class="reel-del-btn" type="submit" aria-label="Supprimer le reel"><svg class="icon"><use href="#i-trash"></use></svg></button>
+          </form>
+        {% endif %}
+      </div>
       <div class="reel-bottom">
         <div class="reel-author">
           <a class="avatar avatar-sm" href="{% url 'profile' reel.author.username %}">{% if reel.author.profile.avatar %}<img src="{{ reel.author.profile.avatar.url }}" alt="">{% else %}{{ reel.author.profile.initials }}{% endif %}</a>
           <a class="name" href="{% url 'profile' reel.author.username %}">{{ reel.author.profile.name }}</a>
         </div>
         {% if reel.caption %}<p class="reel-caption">{{ reel.caption|linebreaksbr }}</p>{% endif %}
-        <div class="reel-actions">
-          <form method="post" action="{% url 'reel_like' reel.pk %}" class="reel-like-form">
+        <div class="reel-fb-summary" data-rxn-summary-row {% if not reel.rxn_list %}hidden{% endif %}>
+          <span class="reel-rxn-badges" data-rxn-summary>
+            {% for kind, count in reel.rxn_list %}<span class="fb-rxn-icon fb-rxn-{{ kind }}" aria-hidden="true"><svg class="icon"><use href="#i-rxn-{{ kind }}"></use></svg></span>{% endfor %}
+          </span>
+          <span class="fb-rxn-total" data-rxn-total>{{ reel.rxn_total }}</span>
+        </div>
+        <div class="fb-actions reel-engage-bar">
+          <div class="fb-like-wrap">
+            <button type="button" class="fb-act fb-like-btn {% if reel.mine %}is-active kind-{{ reel.mine }}{% endif %}" data-like-btn aria-pressed="{% if reel.mine %}true{% else %}false{% endif %}">
+              <svg class="icon"><use href="#i-rxn-{{ reel.mine|default:'like' }}"></use></svg>
+              <span class="fb-like-label">{% if reel.mine == 'love' %}J'adore{% elif reel.mine == 'haha' %}Haha{% elif reel.mine == 'wow' %}Wouah{% elif reel.mine == 'sad' %}Triste{% elif reel.mine == 'angry' %}Grr{% else %}J'aime{% endif %}</span>
+            </button>
+            <button type="button" class="fb-react-more" data-react-more aria-label="Choisir une réaction"><svg class="icon"><use href="#i-chevron"></use></svg></button>
+            <div class="fb-reaction-pop" data-reaction-pop hidden>
+              {% for kind, label in reaction_choices %}
+                <button type="button" class="fb-rxn-choice" data-rxn-kind="{{ kind }}" aria-label="{{ label }}"><span class="fb-rxn-icon fb-rxn-{{ kind }}"><svg class="icon"><use href="#i-rxn-{{ kind }}"></use></svg></span><span>{{ label }}</span></button>
+              {% endfor %}
+            </div>
+          </div>
+          <button type="button" class="fb-act" data-reel-comment-toggle><svg class="icon"><use href="#i-comment"></use></svg><span data-reel-comment-label>{{ reel.comment_count }} commentaire{{ reel.comment_count|pluralize }}</span></button>
+          <button type="button" class="fb-act" data-reel-share><svg class="icon"><use href="#i-share"></use></svg><span>Partager</span></button>
+        </div>
+        <div class="reel-comments-panel" data-reel-comments hidden>
+          <div class="reel-comments-list" data-reel-comments-list>
+            {% for comment in reel.comment_items %}
+              <div class="reel-comment">
+                {% if comment.author.profile.avatar %}<img class="avatar" src="{{ comment.author.profile.avatar.url }}" alt="">{% else %}<span class="avatar">{{ comment.author.profile.initials }}</span>{% endif %}
+                <div><strong>{{ comment.author.profile.name }}</strong><span>{{ comment.body }}</span></div>
+              </div>
+            {% endfor %}
+          </div>
+          <form class="reel-comment-form" data-reel-comment-form method="post" action="{% url 'reel_comment' reel.pk %}">
             {% csrf_token %}
-            <button class="reel-btn {% if reel.liked %}liked{% endif %}" type="submit" aria-label="J'aime"><svg class="icon"><use href="#i-heart"></use></svg> <span>{{ reel.likes_count }}</span></button>
+            <input type="text" name="body" maxlength="500" placeholder="Écrire un commentaire..." autocomplete="off" required>
+            <button type="submit" class="reel-send-btn">Envoyer</button>
           </form>
-          {% if reel.author == user %}
-            <form method="post" action="{% url 'reel_delete' reel.pk %}" onsubmit="return confirm('Supprimer ce reel ?');">
-              {% csrf_token %}
-              <button class="reel-btn reel-del" type="submit">Supprimer</button>
-            </form>
-          {% endif %}
         </div>
       </div>
     </div>
@@ -36,11 +104,240 @@
 </div>
 <script>
 (function () {
+  var REACTIONS = { like: "J'aime", love: "J'adore", haha: 'Haha', wow: 'Wouah', sad: 'Triste', angry: 'Grr' };
+  var ORDER = ['like', 'love', 'haha', 'wow', 'sad', 'angry'];
+  function each(list, fn) { Array.prototype.forEach.call(list || [], fn); }
+  function closest(el, sel) { return el && el.closest ? el.closest(sel) : null; }
+  function toast(text) {
+    var t = document.getElementById('luToast');
+    if (!t) { alert(text); return; }
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(t._reelTimer);
+    t._reelTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  function csrfFrom(card) {
+    var el = card ? card.querySelector('input[name="csrfmiddlewaretoken"]') : null;
+    if (el && el.value) return el.value;
+    var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function authGuard(card) {
+    if (card && card.getAttribute('data-authenticated') === '1') return true;
+    if (card) window.location.href = card.getAttribute('data-login-url') + '?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+    return false;
+  }
+  function request(url, opts) {
+    opts = opts || {};
+    opts.credentials = 'same-origin';
+    opts.headers = opts.headers || {};
+    opts.headers['X-Requested-With'] = 'XMLHttpRequest';
+    return fetch(url, opts).then(function (r) {
+      return r.text().then(function (txt) {
+        var data = null;
+        try { data = JSON.parse(txt); } catch (e) {}
+        if (!r.ok || !data) {
+          if (r.url && r.url.indexOf('/connexion') >= 0) window.location.href = r.url;
+          throw new Error((data && data.error) || 'La requête a échoué.');
+        }
+        return data;
+      });
+    });
+  }
+  function closeAllPops(except) {
+    each(document.querySelectorAll('[data-reaction-pop]'), function (pop) { if (pop !== except) pop.hidden = true; });
+  }
+  function updateReaction(card, data) {
+    var mine = data.mine || '';
+    card.setAttribute('data-my-reaction', mine);
+    card.setAttribute('data-reactions-count', String(data.reactions || 0));
+    var btn = card.querySelector('[data-like-btn]');
+    if (btn) {
+      var use = btn.querySelector('.fb-act-icon use') || btn.querySelector('use');
+      if (use) use.setAttribute('href', '#i-rxn-' + (mine || 'like'));
+      var label = btn.querySelector('.fb-like-label');
+      if (label) label.textContent = mine ? (REACTIONS[mine] || "J'aime") : "J'aime";
+      btn.classList.remove('is-active', 'kind-like', 'kind-love', 'kind-haha', 'kind-wow', 'kind-sad', 'kind-angry');
+      if (mine) btn.classList.add('is-active', 'kind-' + mine);
+      btn.setAttribute('aria-pressed', mine ? 'true' : 'false');
+    }
+    var row = card.querySelector('[data-rxn-summary-row]');
+    var summary = card.querySelector('[data-rxn-summary]');
+    var total = card.querySelector('[data-rxn-total]');
+    if (summary) {
+      var sum = data.summary || {};
+      summary.innerHTML = '';
+      var any = false;
+      ORDER.forEach(function (k) {
+        if (sum[k]) {
+          any = true;
+          var badge = document.createElement('span');
+          badge.className = 'fb-rxn-icon fb-rxn-' + k;
+          badge.setAttribute('aria-hidden', 'true');
+          badge.innerHTML = '<svg class="icon"><use href="#i-rxn-' + k + '"></use></svg>';
+          summary.appendChild(badge);
+        }
+      });
+      if (total) total.textContent = String(data.reactions || 0);
+      if (row) row.hidden = !any;
+    }
+  }
+  function sendReaction(card, kind) {
+    if (!card || !authGuard(card) || card._reactBusy) return;
+    card._reactBusy = true;
+    var body = new URLSearchParams();
+    body.set('kind', kind);
+    request(card.getAttribute('data-react-url'), {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrfFrom(card) },
+      body: body
+    }).then(function (data) { updateReaction(card, data); })
+      .catch(function (err) { toast(err.message || "Impossible d'enregistrer la réaction."); })
+      .then(function () { card._reactBusy = false; });
+  }
+  function updateCommentCount(card, count) {
+    count = Number(count) || 0;
+    card.setAttribute('data-comments-count', String(count));
+    each(card.querySelectorAll('[data-reel-comment-label]'), function (el) {
+      el.textContent = count + ' commentaire' + (count > 1 ? 's' : '');
+    });
+  }
+  function appendComment(card, c) {
+    var list = card.querySelector('[data-reel-comments-list]');
+    if (!list) return;
+    var row = document.createElement('div');
+    row.className = 'reel-comment';
+    if (c.avatar) {
+      var img = document.createElement('img');
+      img.className = 'avatar';
+      img.src = c.avatar;
+      img.alt = '';
+      row.appendChild(img);
+    } else {
+      var av = document.createElement('span');
+      av.className = 'avatar';
+      av.textContent = c.initial || '?';
+      row.appendChild(av);
+    }
+    var body = document.createElement('div');
+    var strong = document.createElement('strong');
+    strong.textContent = c.author || '';
+    var span = document.createElement('span');
+    span.textContent = c.body || '';
+    body.appendChild(strong);
+    body.appendChild(span);
+    row.appendChild(body);
+    list.appendChild(row);
+    list.scrollTop = list.scrollHeight;
+  }
+  function initReactions(card) {
+    var wrap = card.querySelector('.fb-like-wrap');
+    if (!wrap) return;
+    var btn = wrap.querySelector('[data-like-btn]');
+    var more = wrap.querySelector('[data-react-more]');
+    var pop = wrap.querySelector('[data-reaction-pop]');
+    if (!btn || !pop) return;
+    var timer = null, longFired = false;
+    function clearTimer() { if (timer) { clearTimeout(timer); timer = null; } }
+    function openPop() { closeAllPops(pop); pop.hidden = false; }
+    function closePop() { pop.hidden = true; }
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      longFired = false;
+      clearTimer();
+      timer = setTimeout(function () { longFired = true; openPop(); }, 430);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (evt) { btn.addEventListener(evt, clearTimer); });
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (longFired) { longFired = false; e.stopPropagation(); return; }
+      closePop();
+      var current = card.getAttribute('data-my-reaction') || '';
+      sendReaction(card, current || 'like');
+    });
+    if (more) more.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pop.hidden) openPop(); else closePop();
+    });
+    pop.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var choice = closest(e.target, '[data-rxn-kind]');
+      if (!choice) return;
+      e.preventDefault();
+      var kind = choice.getAttribute('data-rxn-kind');
+      closePop();
+      sendReaction(card, kind);
+    });
+  }
+  function initCard(card) {
+    initReactions(card);
+    var video = card.querySelector('.reel-video');
+    if (video) {
+      video.addEventListener('click', function () {
+        video.muted = !video.muted;
+        if (video.paused) video.play().catch(function () {});
+      });
+    }
+    each(card.querySelectorAll('[data-reel-comment-toggle]'), function (toggle) {
+      toggle.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var panel = card.querySelector('[data-reel-comments]');
+        if (!panel) return;
+        panel.hidden = !panel.hidden;
+        if (!panel.hidden) {
+          var input = panel.querySelector('input[name="body"]');
+          if (input) setTimeout(function () { input.focus(); }, 60);
+        }
+      });
+    });
+    var form = card.querySelector('[data-reel-comment-form]');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!authGuard(card) || form._busy) return;
+        var input = form.querySelector('input[name="body"]');
+        var text = (input && input.value || '').trim();
+        if (!text) return;
+        form._busy = true;
+        var body = new URLSearchParams();
+        body.set('body', text);
+        request(form.action, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrfFrom(card) },
+          body: body
+        }).then(function (data) {
+          if (data.ok && data.comment) {
+            appendComment(card, data.comment);
+            updateCommentCount(card, data.count);
+            if (input) input.value = '';
+          }
+        }).catch(function (err) { toast(err.message || "Impossible d'envoyer le commentaire."); })
+          .then(function () { form._busy = false; });
+      });
+    }
+    var shareBtn = card.querySelector('[data-reel-share]');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var url = window.location.href.split('#')[0] + '#reel-' + card.getAttribute('data-reel-id');
+        if (navigator.share) {
+          navigator.share({ title: 'Reel · LineUp', url: url }).catch(function () {});
+        } else if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(url).then(function () { toast('Lien du reel copié.'); }, function () { prompt('Copie ce lien :', url); });
+        } else {
+          prompt('Copie ce lien :', url);
+        }
+      });
+    }
+  }
+  var cards = document.querySelectorAll('.reel-card');
+  each(cards, initCard);
+  document.addEventListener('click', function (e) {
+    if (closest(e.target, '[data-reaction-pop]')) return;
+    closeAllPops(null);
+  });
   var saveData = document.documentElement.getAttribute('data-saver') === '1';
   var videos = document.querySelectorAll('.reel-video');
-  videos.forEach(function (v) {
-    v.addEventListener('click', function () { v.muted = !v.muted; if (v.paused) v.play(); else v.play(); });
-  });
   if (!saveData && 'IntersectionObserver' in window) {
     var obs = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
@@ -51,19 +348,6 @@
     }, { threshold: 0.6 });
     videos.forEach(function (v) { obs.observe(v); });
   }
-  document.querySelectorAll('.reel-like-form').forEach(function (form) {
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-        .then(function (r) { return r.json(); })
-        .then(function (j) {
-          if (!j.ok) return;
-          var btn = form.querySelector('.reel-btn');
-          btn.classList.toggle('liked', j.liked);
-          var span = btn.querySelector('span'); if (span) span.textContent = j.likes;
-        }).catch(function () {});
-    });
-  });
 })();
 </script>
 {% endblock %}

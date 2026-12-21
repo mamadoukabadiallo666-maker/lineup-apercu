@@ -18,7 +18,7 @@ from chat.models import Conversation, Message
 from notifications.services import notify
 
 from .forms import CommentForm, PostForm, ReelForm
-from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelLike, SavedPost, Share
+from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelComment, ReelLike, SavedPost, Share
 from config.uploads import validate_upload
 
 from .services import visible_posts_for
@@ -64,9 +64,13 @@ def _home_view(request):
         .annotate(nb_comments=Count("comments", distinct=True))
     )
     page = _pages(queryset, request)
+    reels_strip = _decorate_reels(
+        list(_visible_reels(request.user).order_by("-created_at")[:8]), request.user
+    )
     context = {
         "page_obj": page,
         "posts": _decorate(page.object_list, request.user),
+        "reels": reels_strip,
         "form": PostForm(),
         "reaction_choices": Reaction._meta.get_field("kind").choices,
     }
@@ -400,10 +404,28 @@ def search(request):
 def _visible_reels(user):
     from accounts.models import blocked_user_ids
 
-    queryset = Reel.objects.select_related("author__profile").prefetch_related("likes")
+    queryset = Reel.objects.select_related("author__profile").prefetch_related(
+        "likes", "comments__author__profile"
+    )
     if getattr(user, "is_authenticated", False):
         queryset = queryset.exclude(author_id__in=blocked_user_ids(user))
     return queryset
+
+
+def _decorate_reels(reels, user):
+    for reel in reels:
+        summary = reel.reaction_summary()
+        reel.rxn_summary = summary
+        reel.rxn_total = sum(summary.values())
+        reel.rxn_list = [
+            (kind, summary[kind]) for kind in REACTION_ORDER if summary.get(kind)
+        ]
+        reel.mine = reel.my_reaction_kind(user)
+        reel.liked = bool(reel.mine)
+        reel.can_delete = getattr(user, "is_authenticated", False) and reel.author_id == user.id
+        reel.comment_items = list(reel.comments.all())
+        reel.comment_count = len(reel.comment_items)
+    return reels
 
 
 def _visible_live_streams(user):
@@ -417,10 +439,8 @@ def _visible_live_streams(user):
 
 @login_required
 def reels(request):
-    items = list(_visible_reels(request.user))
-    for reel in items:
-        reel.liked = reel.liked_by(request.user)
-    return render(request, "feed/reels.html", {"reels": items})
+    items = _decorate_reels(list(_visible_reels(request.user)), request.user)
+    return render(request, "feed/reels.html", {"reels": items, "reaction_choices": Reaction._meta.get_field("kind").choices})
 
 
 @login_required
@@ -445,6 +465,89 @@ def reel_like(request, pk):
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({"ok": True, "likes": reel.likes.count(), "liked": created})
     return redirect("reels")
+
+
+@login_required
+@require_POST
+def reel_react(request, pk):
+    reel = get_object_or_404(_visible_reels(request.user), pk=pk)
+    valid_kinds = dict(Reaction._meta.get_field("kind").choices)
+    kind = (request.POST.get("kind") or "like").strip()
+    if kind not in valid_kinds:
+        kind = "like"
+    reaction = ReelLike.objects.filter(reel=reel, user=request.user).first()
+    if reaction and reaction.kind == kind:
+        reaction.delete()
+    elif reaction:
+        reaction.kind = kind
+        reaction.save(update_fields=["kind"])
+    else:
+        ReelLike.objects.create(reel=reel, user=request.user, kind=kind)
+        if reel.author_id != request.user.id:
+            notify(
+                reel.author,
+                request.user,
+                "like",
+                f"{request.user.profile.name} a réagi à votre reel.",
+                reverse("reels") + f"#reel-{reel.pk}",
+            )
+    summary = reel.reaction_summary()
+    mine = reel.my_reaction_kind(request.user)
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse(
+            {
+                "ok": True,
+                "reactions": sum(summary.values()),
+                "summary": summary,
+                "mine": mine,
+            }
+        )
+    return redirect(f"{reverse('reels')}#reel-{reel.pk}")
+
+
+@login_required
+@require_POST
+def reel_comment(request, pk):
+    reel = get_object_or_404(_visible_reels(request.user), pk=pk)
+    body = (request.POST.get("body") or "").strip()
+    if not body:
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"ok": False, "error": "Écris un commentaire."}, status=400)
+        flash.error(request, "Écris un commentaire.")
+        return redirect(f"{reverse('reels')}#reel-{reel.pk}")
+    comment = ReelComment.objects.create(reel=reel, author=request.user, body=body[:500])
+    if reel.author_id != request.user.pk:
+        notify(
+            reel.author,
+            request.user,
+            "comment",
+            f"{request.user.profile.name} a commenté votre reel.",
+            reverse("reels") + f"#reel-{reel.pk}",
+        )
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        profile = getattr(request.user, "profile", None)
+        display_name = profile.name if profile else request.user.username
+        initials = "".join(part[:1].upper() for part in (display_name or "").split()[:2]) or request.user.username[:1].upper()
+        avatar_url = ""
+        try:
+            if profile and profile.avatar:
+                avatar_url = profile.avatar.url
+        except Exception:
+            avatar_url = ""
+        return JsonResponse(
+            {
+                "ok": True,
+                "comment": {
+                    "id": comment.pk,
+                    "author": display_name,
+                    "initial": initials,
+                    "avatar": avatar_url,
+                    "body": comment.body,
+                },
+                "count": reel.comments.count(),
+            }
+        )
+    return redirect(f"{reverse('reels')}#reel-{reel.pk}")
 
 
 @login_required

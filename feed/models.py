@@ -175,17 +175,43 @@ class Reel(models.Model):
     def likes_count(self):
         return self.likes.count()
 
+    def reaction_summary(self):
+        summary = {}
+        for reaction in self.likes.all():
+            summary[reaction.kind] = summary.get(reaction.kind, 0) + 1
+        return summary
+
+    def my_reaction_kind(self, user):
+        if not getattr(user, "is_authenticated", False):
+            return ""
+        reaction = self.likes.filter(user=user).first()
+        return reaction.kind if reaction else ""
+
     def liked_by(self, user):
-        return user.is_authenticated and self.likes.filter(user=user).exists()
+        return bool(self.my_reaction_kind(user))
 
 
 class ReelLike(models.Model):
     reel = models.ForeignKey(Reel, on_delete=models.CASCADE, related_name="likes")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reel_likes")
+    kind = models.CharField("réaction", max_length=10, choices=REACTION_CHOICES, default="like")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ("reel", "user")
+
+
+class ReelComment(models.Model):
+    reel = models.ForeignKey(Reel, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reel_comments")
+    body = models.CharField("commentaire", max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.author} · {self.body[:40]}"
 
 
 class LiveStream(models.Model):
