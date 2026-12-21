@@ -415,6 +415,8 @@
     });
   })();
 </script>
+<script id="geolocCfg" type="application/json">{"url": "{% url 'update_location' %}", "token": "{{ csrf_token }}"}</script>
+<script src="{% static 'js/geoloc.js' %}?v=1" defer></script>
 {% endif %}
 {% if user.is_authenticated %}
 <script>
