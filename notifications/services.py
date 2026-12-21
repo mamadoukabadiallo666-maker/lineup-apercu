@@ -11,9 +11,16 @@ def notify(recipient, actor, kind, text, url=""):
         return None
     if actor is not None and is_blocked_between(recipient, actor):
         return None
-    return Notification.objects.create(
+    notif = Notification.objects.create(
         recipient=recipient, actor=actor, kind=kind, text=text, url=url
     )
+    try:
+        from .push import push_for_notification
+
+        push_for_notification(notif)
+    except Exception:
+        pass
+    return notif
 
 
 def notify_many(recipients, actor, kind, text, url=""):
