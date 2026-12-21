@@ -2,6 +2,10 @@ from django.contrib import admin
 
 from .models import Block, Follow, Friendship, Profile, Report
 
+admin.site.site_header = "Administration de LineUp"
+admin.site.site_title = "LineUp"
+admin.site.index_title = "Gestion de LineUp"
+
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
