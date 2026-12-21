@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Statistiques de LineUp · Administration{% endblock %}
+{% block content %}
+<style>
+.st-page { max-width: 720px; margin: 0 auto; padding-bottom: 26px; color: var(--text); }
+.st-hero { position: relative; display: flex; align-items: center; gap: 13px; padding: 16px 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(0,168,132,.24), rgba(0,168,132,.04) 58%), var(--panel); border: 1px solid var(--line); margin-bottom: 12px; overflow: hidden; }
+.st-hero::after { content: ""; position: absolute; right: -34px; top: -44px; width: 150px; height: 150px; border-radius: 50%; background: rgba(0,168,132,.12); pointer-events: none; }
+.st-hero-ico { position: relative; z-index: 1; width: 52px; height: 52px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--panel-2); border: 2px solid var(--accent); }
+.st-hero-ico svg { width: 26px; height: 26px; stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.st-kicker { position: relative; z-index: 1; display: block; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.st-hero h1 { position: relative; z-index: 1; margin: 2px 0 2px; font-size: 1.22rem; line-height: 1.2; }
+.st-hero p { position: relative; z-index: 1; margin: 0; font-size: .74rem; opacity: .72; }
+.st-sec { margin-top: 14px; }
+.st-sec h2 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: .86rem; font-weight: 800; letter-spacing: .02em; }
+.st-sec h2::before { content: ""; width: 4px; height: 15px; border-radius: 3px; background: var(--accent); }
+.st-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.st-kpi { padding: 11px 9px 10px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.st-kpi b { display: block; font-size: 1.32rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.st-kpi span { display: block; margin-top: 3px; font-size: .67rem; line-height: 1.25; opacity: .74; font-weight: 600; }
+.st-kpi.gold b { color: #f0b429; }
+.st-kpi.live { box-shadow: inset 0 0 0 1px rgba(0,168,132,.5); }
+.st-kpi.live b { color: var(--accent); }
+.st-card { padding: 11px 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.st-row { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.st-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.st-row:first-child { padding-top: 0; }
+.st-flag { width: 26px; flex: none; font-size: 1.18rem; line-height: 1; text-align: center; }
+.st-main { flex: 1; min-width: 0; }
+.st-name { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; font-weight: 700; }
+.st-name em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-track { height: 6px; margin-top: 4px; border-radius: 4px; background: rgba(127,127,127,.18); overflow: hidden; }
+.st-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), #35d0ad); min-width: 2px; }
+.st-pct { width: 38px; flex: none; text-align: right; font-size: .72rem; font-weight: 700; opacity: .66; font-variant-numeric: tabular-nums; }
+.st-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: .74rem; font-weight: 700; }
+.st-chip i { font-style: normal; font-weight: 800; color: var(--accent); }
+.st-chart { display: flex; align-items: flex-end; gap: 3px; }
+.st-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.st-bars { width: 100%; height: 78px; display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--line); padding-bottom: 1px; box-sizing: border-box; }
+.st-bar { flex: 1; max-width: 9px; min-height: 2px; border-radius: 3px 3px 0 0; }
+.st-bar-new { background: var(--accent); }
+.st-bar-act { background: #f0b429; }
+.st-day { font-size: .6rem; opacity: .62; font-variant-numeric: tabular-nums; }
+.st-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: .7rem; opacity: .8; }
+.st-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.st-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.st-recent { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.st-recent:last-child { border-bottom: 0; padding-bottom: 0; }
+.st-recent:first-child { padding-top: 0; }
+.st-av { position: relative; width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+.st-dot { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
+.st-recent-info { flex: 1; min-width: 0; }
+.st-recent-info strong { display: block; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-recent-info small { display: block; font-size: .68rem; opacity: .68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-recent-date { flex: none; font-size: .68rem; opacity: .64; }
+.st-note { margin: 14px 2px 0; font-size: .7rem; line-height: 1.5; opacity: .62; }
+.st-empty { padding: 6px 0; font-size: .78rem; opacity: .68; }
+@media (max-width: 560px) { .st-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-kpi b { font-size: 1.45rem; } }
+</style>
+
+<div class="st-page">
+  <div class="st-hero">
+    <div class="st-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg></div>
+    <div>
+      <span class="st-kicker">Administration · visible par vous seul</span>
+      <h1>Statistiques de LineUp</h1>
+      <p>Mise à jour le {{ today|date:"d/m/Y" }} · {{ generated_at|date:"H:i" }}</p>
+    </div>
+  </div>
+
+  <div class="st-kpis">
+    <div class="st-kpi"><b>{{ total_users }}</b><span>Utilisateurs inscrits</span></div>
+    <div class="st-kpi live"><b>{{ online_now }}</b><span>En ligne maintenant</span></div>
+    <div class="st-kpi"><b>{{ new_today }}</b><span>Nouveaux aujourd'hui</span></div>
+    <div class="st-kpi"><b>{{ new_7d }}</b><span>Nouveaux · 7 jours</span></div>
+    <div class="st-kpi"><b>{{ new_30d }}</b><span>Nouveaux · 30 jours</span></div>
+    <div class="st-kpi gold"><b>{{ active_today }}</b><span>Actifs aujourd'hui</span></div>
+    <div class="st-kpi gold"><b>{{ active_7d }}</b><span>Actifs · 7 jours</span></div>
+    <div class="st-kpi gold"><b>{{ active_30d }}</b><span>Actifs · 30 jours</span></div>
+  </div>
+
+  <div class="st-sec">
+    <h2>Utilisateurs par pays</h2>
+    <div class="st-card">
+      {% for c in countries %}
+      <div class="st-row">
+        <div class="st-flag">{{ c.flag }}</div>
+        <div class="st-main">
+          <div class="st-name"><span>{{ c.name }}</span><em>{{ c.count }}</em></div>
+          <div class="st-track"><div class="st-fill" style="width: {{ c.share }}%"></div></div>
+        </div>
+        <div class="st-pct">{{ c.share }} %</div>
+      </div>
+      {% empty %}
+      <div class="st-empty">Aucun utilisateur enregistré pour le moment.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="st-sec">
+    <h2>Actifs des 30 derniers jours par pays</h2>
+    <div class="st-card">
+      {% if active_countries %}
+      <div class="st-chips">
+        {% for c in active_countries %}<span class="st-chip">{{ c.flag }} {{ c.name }} <i>{{ c.count }}</i></span>{% endfor %}
+      </div>
+      {% else %}
+      <div class="st-empty">Aucune activité enregistrée sur les 30 derniers jours.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="st-sec">
+    <h2>14 derniers jours</h2>
+    <div class="st-card">
+      <div class="st-legend"><span><i class="st-bar-new" style="background: var(--accent)"></i>Nouveaux inscrits</span><span><i style="background: #f0b429"></i>Actifs</span></div>
+      <div class="st-chart">
+        {% for d in days %}
+        <div class="st-col" title="{{ d.date|date:'d/m/Y' }} : {{ d.new }} nouveau(x), {{ d.active }} actif(s)">
+          <div class="st-bars">
+            <div class="st-bar st-bar-new" style="height: {{ d.new_h }}%"></div>
+            <div class="st-bar st-bar-act" style="height: {{ d.active_h }}%"></div>
+          </div>
+          <span class="st-day">{{ d.date|date:"j" }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="st-sec">
+    <h2>Derniers inscrits</h2>
+    <div class="st-card">
+      {% for r in recent %}
+      <div class="st-recent">
+        <div class="st-av">{{ r.flag }}{% if r.online %}<span class="st-dot"></span>{% endif %}</div>
+        <div class="st-recent-info">
+          <strong>{{ r.name }}</strong>
+          <small>@{{ r.username }} · {{ r.country }}</small>
+        </div>
+        <div class="st-recent-date">{{ r.joined|date:"d/m" }}</div>
+      </div>
+      {% empty %}
+      <div class="st-empty">Aucune inscription pour le moment.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <p class="st-note">Le pays est détecté à l'inscription à partir du fuseau horaire du téléphone, puis de la connexion internet. Les comptes créés avant l'ajout de cette fonction apparaissent en « Pays non détecté ». Le détail des actifs jour par jour commence aujourd'hui.</p>
+</div>
+{% endblock %}
