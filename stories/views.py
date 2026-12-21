@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.models import are_friends, is_blocked_between
+from accounts.models import are_friends, blocked_user_ids, is_blocked_between
 from chat.models import Conversation, Message, Participant
 from config.uploads import validate_upload
 from feed.services import friend_ids_for
@@ -69,9 +69,10 @@ def _visible_stories(user):
     if not user.is_authenticated:
         return queryset.filter(audience="public")
     friends = friend_ids_for(user)
+    hidden = blocked_user_ids(user)
     return queryset.filter(
         Q(audience="public") | Q(author=user) | Q(audience="friends", author_id__in=friends)
-    )
+    ).exclude(author_id__in=hidden)
 
 
 def _seen_ids(user):
