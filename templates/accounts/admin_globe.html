@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Globe en direct · Statistiques de LineUp{% endblock %}
+{% block content %}
+<style>
+.gl-page { max-width: 720px; margin: 0 auto; padding-bottom: 26px; color: var(--text); }
+.gl-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.gl-back { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: .78rem; font-weight: 700; }
+.gl-back:active { opacity: .7; }
+.gl-hero { display: flex; align-items: center; gap: 12px; padding: 15px 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(0,168,132,.24), rgba(0,168,132,.04) 58%), var(--panel); border: 1px solid var(--line); margin-bottom: 12px; }
+.gl-hero-ico { width: 48px; height: 48px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: var(--panel-2); border: 2px solid var(--accent); }
+.gl-hero-ico svg { width: 26px; height: 26px; stroke: var(--accent); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.gl-hero h1 { margin: 0; font-size: 1.1rem; line-height: 1.2; }
+.gl-hero p { margin: 3px 0 0; font-size: .73rem; opacity: .74; line-height: 1.35; }
+.gl-card { padding: 12px 12px 11px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); }
+.gl-stage { position: relative; width: 100%; max-width: 360px; margin: 0 auto; }
+#luGlobe { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+#luGlobe:active { cursor: grabbing; }
+.gl-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: .7rem; opacity: .88; }
+.gl-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.gl-lg { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.gl-lg.on { background: #3dffb2; box-shadow: 0 0 6px rgba(61,255,178,.9); }
+.gl-lg.off { background: rgba(205,218,224,.62); }
+.gl-upd { margin-left: auto; opacity: .7; font-size: .66rem; }
+.gl-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.gl-counts div { padding: 8px 6px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); text-align: center; }
+.gl-counts b { display: block; font-size: 1.22rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gl-counts div:first-child b { color: #3dffb2; }
+.gl-counts span { display: block; margin-top: 1px; font-size: .64rem; opacity: .72; font-weight: 600; }
+.gl-btns { display: flex; gap: 8px; margin-top: 10px; }
+.gl-btns button { flex: 1; padding: 9px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: .74rem; font-weight: 700; cursor: pointer; }
+.gl-btns button:active { opacity: .7; }
+.gl-pop { position: absolute; left: 10px; right: 10px; bottom: 8px; padding: 10px 36px 10px 11px; border-radius: 14px; background: rgba(8,20,22,.94); border: 1px solid rgba(53,208,173,.55); box-shadow: 0 8px 22px rgba(0,0,0,.45); color: #eef7f5; }
+.gl-pop-top { display: flex; align-items: center; gap: 8px; }
+.gl-flag { font-size: 1.25rem; line-height: 1; }
+.gl-pop-top strong { display: block; font-size: .82rem; line-height: 1.2; }
+.gl-pop-top small { display: block; font-size: .68rem; opacity: .8; }
+.gl-pop-bot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; }
+.gl-state { font-size: .68rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.08); }
+.gl-state.on { color: #06251c; background: #3dffb2; }
+.gl-link { color: #7ff5d4; font-size: .72rem; font-weight: 700; text-decoration: none; }
+.gl-close { position: absolute; top: 5px; right: 7px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(255,255,255,.10); color: #fff; font-size: 1rem; line-height: 1; cursor: pointer; }
+.gl-sec { margin: 15px 0 7px; font-size: .85rem; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+.gl-sec::before { content: ""; width: 4px; height: 15px; border-radius: 3px; background: #3dffb2; }
+.gl-list { border-radius: 16px; background: var(--panel); border: 1px solid var(--line); padding: 2px 12px; overflow: hidden; }
+.gl-user { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gl-user:last-child { border-bottom: 0; }
+.gl-user:active { opacity: .72; }
+.gl-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: rgba(205,218,224,.5); }
+.gl-user.on .gl-dot { background: #3dffb2; box-shadow: 0 0 7px rgba(61,255,178,.9); }
+.gl-main { flex: 1; min-width: 0; }
+.gl-main strong { display: block; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-main small { display: block; font-size: .68rem; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-side { flex: none; font-size: .66rem; opacity: .68; font-variant-numeric: tabular-nums; }
+.gl-empty { padding: 12px 0; font-size: .78rem; opacity: .7; text-align: center; }
+.gl-more { margin-top: 10px; }
+.gl-more summary { padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: .76rem; font-weight: 700; cursor: pointer; list-style: none; }
+.gl-more summary::-webkit-details-marker { display: none; }
+.gl-more[open] summary { margin-bottom: 8px; }
+.gl-note { margin: 13px 3px 0; font-size: .69rem; opacity: .62; line-height: 1.5; }
+</style>
+
+<div class="gl-page">
+  <div class="gl-top"><a class="gl-back" href="{% url 'admin_stats' %}">← Statistiques</a></div>
+
+  <div class="gl-hero">
+    <div class="gl-hero-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z"/></svg></div>
+    <div>
+      <h1>Globe en direct</h1>
+      <p>Position approximative de chaque utilisateur, mise à jour toutes les 15 secondes. Touchez un point pour voir la personne.</p>
+    </div>
+  </div>
+
+  <div class="gl-card">
+    <div class="gl-stage">
+      <canvas id="luGlobe" width="380" height="380" aria-label="Globe des utilisateurs LineUp"></canvas>
+      <div id="globeCard" class="gl-pop" hidden>
+        <button id="gcClose" class="gl-close" type="button" aria-label="Fermer">×</button>
+        <div class="gl-pop-top"><span id="gcFlag" class="gl-flag">🌍</span><div><strong id="gcName"></strong><small id="gcPlace"></small></div></div>
+        <div class="gl-pop-bot"><span id="gcState" class="gl-state"></span><a id="gcLink" class="gl-link" href="#">Voir le profil</a></div>
+      </div>
+    </div>
+    <div class="gl-legend">
+      <span><i class="gl-lg on"></i>En ligne</span>
+      <span><i class="gl-lg off"></i>Hors ligne</span>
+      <span class="gl-upd" id="globeUpdated">Chargement…</span>
+    </div>
+    <div class="gl-counts">
+      <div><b id="glCountOnline">0</b><span>En ligne</span></div>
+      <div><b id="glCountTotal">0</b><span>Comptes</span></div>
+      <div><b id="glCountLoc">0</b><span>Position connue</span></div>
+    </div>
+    <div class="gl-btns">
+      <button id="globePause" type="button">Pause</button>
+      <button id="globeCenter" type="button">Recentrer</button>
+    </div>
+  </div>
+
+  <div class="gl-sec">En ligne maintenant</div>
+  <div class="gl-list" id="glOnlineList"><div class="gl-empty">Chargement…</div></div>
+
+  <details class="gl-more">
+    <summary>Voir aussi les comptes hors ligne</summary>
+    <div class="gl-list" id="glOfflineList"></div>
+  </details>
+
+  <p class="gl-note">Les points verts sont les personnes connectées à LineUp en ce moment (actives dans les 2 dernières minutes). La position vient de la connexion internet : elle donne la ville à quelques kilomètres près, jamais l'adresse exacte. Faites glisser le globe pour tourner, touchez un point pour voir la personne.</p>
+</div>
+
+<script id="globeCfg" type="application/json">{"dataUrl": "{% url 'admin_globe_data' %}"}</script>
+<script src="{% static 'js/admin_globe.js' %}?v=1"></script>
+{% endblock %}
