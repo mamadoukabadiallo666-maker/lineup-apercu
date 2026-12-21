@@ -1,0 +1,21 @@
+name: Sauvegarde quotidienne LineUp
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reveiller LineUp et lancer la sauvegarde
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "https://lineup-66lo.onrender.com/sante/?source=backup" || true)
+            echo "Tentative $i : HTTP $code"
+            if [ "$code" = "200" ]; then break; fi
+            sleep 20
+          done
