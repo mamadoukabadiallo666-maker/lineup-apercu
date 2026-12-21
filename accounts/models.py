@@ -23,8 +23,11 @@ class Profile(models.Model):
     country = models.CharField("pays (code ISO)", max_length=2, blank=True, default="")
     country_name = models.CharField("pays", max_length=80, blank=True, default="")
     geo_city = models.CharField("ville détectée", max_length=80, blank=True, default="")
-    geo_lat = models.FloatField("latitude approximative", null=True, blank=True)
-    geo_lon = models.FloatField("longitude approximative", null=True, blank=True)
+    geo_lat = models.FloatField("latitude", null=True, blank=True)
+    geo_lon = models.FloatField("longitude", null=True, blank=True)
+    geo_accuracy = models.FloatField("précision de la position (m)", null=True, blank=True)
+    geo_source = models.CharField("source de la position", max_length=10, blank=True, default="")
+    geo_updated = models.DateTimeField("position mise à jour le", null=True, blank=True)
 
     class Meta:
         verbose_name = "profil"
