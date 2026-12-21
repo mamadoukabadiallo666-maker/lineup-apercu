@@ -252,31 +252,48 @@ def _public_ip(ip):
         return False
 
 
-def country_from_ip(ip):
+def ip_geo(ip):
+    """Interroge ip-api.com (gratuit, sans clé) : renvoie (code, pays, ville) ou des vides."""
     if not _public_ip(ip):
-        return "", ""
-    url = "http://ip-api.com/json/%s?fields=status,country,countryCode&lang=fr" % ip
+        return "", "", ""
+    url = "http://ip-api.com/json/%s?fields=status,country,countryCode,city&lang=fr" % ip
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "LineUp/1.0"})
-        with urllib.request.urlopen(req, timeout=2.5) as resp:
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
             data = json.loads(resp.read().decode("utf-8", "ignore"))
     except Exception:
-        return "", ""
+        return "", "", ""
     if data.get("status") != "success":
-        return "", ""
-    return _pair(data.get("countryCode"), data.get("country"))
+        return "", "", ""
+    code, name = _pair(data.get("countryCode"), data.get("country"))
+    return code, name, (data.get("city") or "").strip()[:80]
 
 
-def country_from_request(request):
-    """Renvoie (code ISO, nom du pays) ou ("", "") si indéterminé."""
-    header = (request.META.get("HTTP_CF_IPCOUNTRY") or "").strip().upper()
-    if header and len(header) == 2 and header.isalpha() and header not in ("XX", "T1"):
-        return _pair(header)
-    code, name = country_from_timezone(request.POST.get("fuseau"))
-    if code:
-        return code, name
+def country_from_ip(ip):
+    code, name, _city = ip_geo(ip)
+    return code, name
+
+
+def _client_ip(request):
     ip = request.META.get("HTTP_CF_CONNECTING_IP") or request.META.get("REMOTE_ADDR") or ""
     if not ip:
-        xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        ip = xff.split(",")[0].strip()
-    return country_from_ip(ip)
+        ip = (request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
+    return ip
+
+
+def geo_from_request(request):
+    """Renvoie (code ISO, nom du pays, ville) ; la ville vient de l'IP quand elle est connue."""
+    code, name = "", ""
+    header = (request.META.get("HTTP_CF_IPCOUNTRY") or "").strip().upper()
+    if header and len(header) == 2 and header.isalpha() and header not in ("XX", "T1"):
+        code, name = _pair(header)
+    if not code:
+        zone = request.POST.get("fuseau") or request.GET.get("fuseau") or ""
+        code, name = country_from_timezone(zone)
+    ip_code, ip_name, ip_city = ip_geo(_client_ip(request))
+    city = ""
+    if not code and ip_code:
+        code, name, city = ip_code, ip_name, ip_city
+    elif code and ip_code == code:
+        city = ip_city
+    return code, name, city
