@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Notifications push · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix .ix-pushform{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.ix .ix-pushform label{display:block;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:#8fb3a4;font-weight:700;margin-bottom:6px}
+.ix .ix-pushform input[type=file]{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.25);color:#eafaf4;font-size:.9rem}
+.ix .ix-pushform textarea{width:100%;box-sizing:border-box;min-height:86px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#eafaf4;font-size:.82rem;font-family:ui-monospace,monospace;outline:none}
+.ix .ix-btn{cursor:pointer;border:0;border-radius:999px;padding:12px 20px;font-weight:700;font-size:.9rem;background:#2fe3b0;color:#04211a}
+.ix .ix-btn.ghost{background:rgba(255,255,255,.06);color:#cfe9df;border:1px solid rgba(255,255,255,.14)}
+.ix .ix-btn.blue{background:#5aa2ff;color:#04162e}
+.ix .ix-err{border-color:rgba(255,107,107,.45)!important;background:rgba(255,107,107,.08)!important;color:#ffb3b3}
+.ix .ix-ok{border-color:rgba(47,227,176,.4)!important;background:rgba(47,227,176,.08)!important;color:#a6f5dc}
+.ix .ix-help{margin:0;padding-left:20px;line-height:1.75;color:#cfe9df;font-size:.9rem}
+.ix .ix-help strong{color:#eafaf4}
+</style>
+<div class="ix">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-activity"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Notifications push</h1>
+        <span class="ix-sub">Alertes en temps réel sur le téléphone, même application fermée</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      {% if configured %}<span class="ix-chip live"><i></i>Push actif</span>{% else %}<span class="ix-chip">Non configuré</span>{% endif %}
+    </div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a class="on" href="{% url 'admin_push_settings' %}">Notifications</a>
+  </nav>
+
+  {% if error %}<section class="ix-card ix-err"><p style="margin:0">{{ error }}</p></section>{% endif %}
+  {% if messages %}{% for m in messages %}<section class="ix-card ix-ok"><p style="margin:0">{{ m }}</p></section>{% endfor %}{% endif %}
+
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div>
+        <h3>Clé de service Firebase</h3>
+        <p>Elle permet à LineUp d'envoyer les notifications à votre projet Firebase. Elle est chiffrée avant d'être enregistrée.</p>
+      </div>
+    </div>
+    {% if configured %}<p style="margin:6px 0 0;color:#a6f5dc;font-size:.86rem">Projet actif : <strong>{{ project_id }}</strong></p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="ix-pushform">{% csrf_token %}
+      <div>
+        <label for="id_service_account">Fichier JSON téléchargé depuis Firebase</label>
+        <input id="id_service_account" name="service_account" type="file" accept=".json,application/json">
+      </div>
+      <div>
+        <label for="id_json_text">Ou collez le contenu du fichier ici</label>
+        <textarea id="id_json_text" name="json_text" placeholder='{"type": "service_account", ...}' spellcheck="false"></textarea>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <button class="ix-btn" type="submit" name="action" value="save">Enregistrer la clé</button>
+        {% if configured %}<button class="ix-btn blue" type="submit" name="action" value="test">Envoyer une notification de test</button>{% endif %}
+        {% if configured %}<button class="ix-btn ghost" type="submit" name="action" value="delete" onclick="return confirm('Retirer la configuration push ?')">Retirer</button>{% endif %}
+      </div>
+    </form>
+    <p style="margin:14px 0 0;color:#89a79b;font-size:.82rem">Appareils enregistrés : <strong>{{ devices }}</strong> au total · <strong>{{ mine }}</strong> pour votre compte.</p>
+  </section>
+
+  <div class="ix-h"><h2>Comment obtenir cette clé</h2><span>4 étapes · sur votre téléphone</span></div>
+  <section class="ix-card">
+    <ol class="ix-help">
+      <li>Ouvrez <strong>console.firebase.google.com</strong>, projet <strong>LineUp</strong> → touchez la <strong>roue dentée</strong> en haut à gauche → <strong>Paramètres du projet</strong>.</li>
+      <li>Onglet <strong>Comptes de service</strong> → bouton <strong>Générer une nouvelle clé privée</strong> → confirmez : votre téléphone télécharge un fichier <strong>.json</strong>.</li>
+      <li>Revenez sur cette page → <strong>Choisir le fichier</strong> → sélectionnez ce fichier (dans Téléchargements) → <strong>Enregistrer la clé</strong>.</li>
+      <li>Installez la nouvelle application <strong>LineUp 1.8</strong>, connectez-vous, puis appuyez sur <strong>Envoyer une notification de test</strong> : la notification doit apparaître sur votre téléphone.</li>
+    </ol>
+  </section>
+</div>
+{% endblock %}
