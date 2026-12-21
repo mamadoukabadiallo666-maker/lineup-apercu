@@ -125,27 +125,27 @@ class PresenceMiddleware:
                     DailyActivity.objects.get_or_create(user_id=user.pk, day=timezone.localdate())
                 except Exception:
                     pass
-                # Localisation : complète le pays et la ville si le profil ne les a pas encore.
+                # Localisation : complète le pays, la ville et les coordonnées tant
+                # qu'ils manquent (y compris pour les comptes créés avant le globe).
                 try:
-                    known = (
+                    row = (
                         Profile.objects.filter(user_id=user.pk)
-                        .values_list("country", flat=True)
+                        .values_list("country", "geo_lat")
                         .first()
                     )
+                    needs_geo = bool(row) and (not row[0] or row[1] is None)
                     last_try = float(request.session.get("_lu_geo_try") or 0)
-                    if not known and now_ts - last_try > 21600:
+                    if needs_geo and now_ts - last_try > 1800:
                         request.session["_lu_geo_try"] = now_ts
                         from config.geo import geo_from_request
 
                         code, name, city, lat, lon = geo_from_request(request)
                         if code:
-                            Profile.objects.filter(user_id=user.pk).update(
-                                country=code,
-                                country_name=name,
-                                geo_city=city,
-                                geo_lat=lat,
-                                geo_lon=lon,
-                            )
+                            values = {"country": code, "country_name": name, "geo_city": city}
+                            if lat is not None and lon is not None:
+                                values["geo_lat"] = lat
+                                values["geo_lon"] = lon
+                            Profile.objects.filter(user_id=user.pk).update(**values)
                 except Exception:
                     pass
         return self.get_response(request)
