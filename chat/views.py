@@ -208,6 +208,12 @@ def create_group(request):
             created_by=request.user,
         )
         Participant.objects.create(conversation=conversation, user=request.user, role="admin")
+        conversation.ensure_invite_code()
+        _system_message(
+            conversation,
+            request.user,
+            f"{request.user.profile.name} a créé le groupe « {conversation.title} ».",
+        )
 
         members = []
         chosen = list(form.cleaned_data["members"]) + [
@@ -324,6 +330,7 @@ def _serialize(message, user, read=False):
         "author_id": message.author.pk,
         "mine": message.author_id == user.pk,
         "body": message.body,
+        "kind": message.kind,
         "attachment": message.attachment.url if message.attachment else "",
         "reply_to": message.reply_to.body[:80] if message.reply_to else "",
         "created_at": timezone.localtime(message.created_at).strftime("%H:%M"),
@@ -394,7 +401,12 @@ def send_message(request, pk):
         typing_at=None, last_read_at=message.created_at
     )
 
-    others = conversation.members.exclude(pk=request.user.pk)
+    muted_ids = set(
+        conversation.participants.filter(muted_until__gt=timezone.now()).values_list(
+            "user_id", flat=True
+        )
+    )
+    others = conversation.members.exclude(pk=request.user.pk).exclude(pk__in=muted_ids)
     notify_many(
         others,
         request.user,
@@ -520,6 +532,11 @@ def add_member(request, pk):
                 f"Vous avez été ajouté au groupe « {conversation.title} ».",
                 reverse("conversation", args=[conversation.pk]),
             )
+            _system_message(
+                conversation,
+                request.user,
+                f"{request.user.profile.name} a ajouté {user.profile.name}.",
+            )
             flash.success(request, f"{user.profile.name} a été ajouté.")
         else:
             flash.info(request, f"{user.profile.name} fait déjà partie du groupe.")
@@ -528,12 +545,30 @@ def add_member(request, pk):
     return redirect("conversation", pk=conversation.pk)
 
 
-@login_required
+def _system_message(conversation, actor, text):
+    """Trace système affichée au centre de la conversation, comme sur WhatsApp."""
+    try:
+        message = Message.objects.create(
+            conversation=conversation, author=actor, body=text[:4000], kind="system"
+        )
+        Conversation.objects.filter(pk=conversation.pk).update(
+            last_message_at=message.created_at
+        )
+    except Exception:
+        pass
+
+
 def _notify_group(conversation, actor, text):
-    """Prévient les autres participants d'un changement dans le groupe."""
+    """Trace le changement dans la discussion et prévient les participants non muets."""
+    _system_message(conversation, actor, text)
+    now = timezone.now()
+    memberships = list(
+        conversation.participants.select_related("user").exclude(user=actor)
+    )
     targets = [
         item.user
-        for item in conversation.participants.select_related("user").exclude(user=actor)
+        for item in memberships
+        if not (item.muted_until and item.muted_until > now)
     ]
     if not targets:
         return
@@ -549,6 +584,28 @@ def _notify_group(conversation, actor, text):
         pass
 
 
+@login_required
+def join_group(request, code):
+    """Rejoint un groupe avec le lien d'invitation, comme sur WhatsApp."""
+    conversation = get_object_or_404(Conversation, kind="group", invite_code=code)
+    if conversation.participants.filter(user=request.user).exists():
+        flash.info(request, "Vous faites déjà partie de ce groupe.")
+        return redirect("conversation", pk=conversation.pk)
+    owner = conversation.created_by
+    if owner is not None and is_blocked_between(request.user, owner):
+        flash.error(request, "Impossible de rejoindre ce groupe.")
+        return redirect("groups_home")
+    Participant.objects.create(conversation=conversation, user=request.user, role="member")
+    _notify_group(
+        conversation,
+        request.user,
+        f"{request.user.profile.name} a rejoint le groupe avec le lien d'invitation.",
+    )
+    flash.success(request, f"Vous avez rejoint « {conversation.title or 'le groupe'} ».")
+    return redirect("conversation", pk=conversation.pk)
+
+
+@login_required
 def group_info(request, pk):
     conversation = get_object_or_404(Conversation, pk=pk, kind="group")
     participant = _membership_or_404(conversation, request.user)
@@ -625,7 +682,40 @@ def group_info(request, pk):
                     fields.append(field)
             if fields:
                 conversation.save(update_fields=fields)
+                _notify_group(
+                    conversation,
+                    request.user,
+                    f"{actor_name} a modifié les autorisations du groupe.",
+                )
                 flash.success(request, "Autorisations mises à jour.")
+            return redirect("group_info", pk=conversation.pk)
+
+        if action == "mute":
+            duration = (request.POST.get("duration") or "off").strip()
+            now = timezone.now()
+            if duration == "8h":
+                participant.muted_until = now + timedelta(hours=8)
+            elif duration == "1w":
+                participant.muted_until = now + timedelta(days=7)
+            elif duration == "always":
+                participant.muted_until = now + timedelta(days=3650)
+            else:
+                participant.muted_until = None
+            participant.save(update_fields=["muted_until"])
+            if participant.muted_until:
+                flash.success(request, "Ce groupe est en sourdine : vous ne recevrez plus ses notifications.")
+            else:
+                flash.success(request, "Notifications du groupe réactivées.")
+            return redirect("group_info", pk=conversation.pk)
+
+        if action == "newlink":
+            if not is_admin:
+                flash.error(request, "Seuls les administrateurs peuvent réinitialiser le lien d'invitation.")
+                return redirect("group_info", pk=conversation.pk)
+            conversation.invite_code = ""
+            conversation.save(update_fields=["invite_code"])
+            conversation.ensure_invite_code()
+            flash.success(request, "Nouveau lien d'invitation créé : l'ancien lien ne fonctionne plus.")
             return redirect("group_info", pk=conversation.pk)
 
         if action == "add":
@@ -753,6 +843,11 @@ def group_info(request, pk):
         "can_add": is_admin or conversation.who_can_add == "all",
         "admin_count": sum(1 for item in members_list if item.is_admin),
         "messages_count": conversation.messages.count(),
+        "invite_url": request.build_absolute_uri(
+            reverse("join_group", args=[conversation.ensure_invite_code()])
+        ),
+        "is_muted": participant.is_muted,
+        "muted_until": participant.muted_until,
     }
     return render(request, "chat/group_info.html", context)
 
