@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Infos du groupe Â· LineUp{% endblock %}
+{% block title %}Infos du groupe · LineUp{% endblock %}
 {% block content %}
 <div class="narrow">
   <div class="section-head">
@@ -12,8 +12,8 @@
       <span class="avatar avatar-lg">{% if conversation.avatar %}<img src="{{ conversation.avatar.url }}" alt="">{% else %}{{ conversation.title|slice:":2"|upper }}{% endif %}</span>
       <div style="min-width:0">
         <strong style="font-size:1.05rem">{{ conversation.title|default:"Groupe sans nom" }}</strong>
-        <div class="meta">Groupe Â· {{ members_list|length }} participant{{ members_list|length|pluralize }}</div>
-        <div class="meta">CrÃ©Ã© le {{ conversation.created_at|date:"d/m/Y" }}</div>
+        <div class="meta">Groupe · {{ members_list|length }} participant{{ members_list|length|pluralize }}</div>
+        <div class="meta">Créé le {{ conversation.created_at|date:"d/m/Y" }}</div>
       </div>
     </div>
     {% if conversation.description %}
@@ -102,7 +102,7 @@
         <input type="hidden" name="action" value="describe">
         <p>
           <label for="group-description">Description</label>
-          <textarea id="group-description" name="description" rows="3" maxlength="500" placeholder="DÃ©crivez le groupe en quelques mots">{{ conversation.description }}</textarea>
+          <textarea id="group-description" name="description" rows="3" maxlength="500" placeholder="Décrivez le groupe en quelques mots">{{ conversation.description }}</textarea>
         </p>
         <button class="btn btn-small" type="submit">Enregistrer</button>
       </form>
@@ -115,19 +115,27 @@
       <form method="post" class="form" style="margin-top:12px">
         {% csrf_token %}
         <input type="hidden" name="action" value="add">
-        <p>
-          <label for="group-members">Noms d'utilisateur</label>
-          <input id="group-members" type="text" name="members" placeholder="amina, moussa, fatou" autocomplete="off">
-          <span class="meta">SÃ©parez les noms par des virgules.</span>
-        </p>
-        <button class="btn btn-small" type="submit">Ajouter au groupe</button>
+        {% if friends %}
+          <div style="max-height:300px;overflow-y:auto">
+            {% for friend in friends %}
+              <label style="display:flex;align-items:center;gap:10px;padding:8px 4px;cursor:pointer">
+                <input type="checkbox" name="member" value="{{ friend.username }}" style="width:18px;height:18px">
+                <span class="avatar avatar-sm">{% if friend.profile.avatar %}<img src="{{ friend.profile.avatar.url }}" alt="">{% else %}{{ friend.profile.initials }}{% endif %}</span>
+                <span class="name" style="font-weight:600">{{ friend.profile.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <button class="btn btn-small" type="submit" style="margin-top:10px">Ajouter au groupe</button>
+        {% else %}
+          <p class="meta">Tous vos amis font déjà partie du groupe.</p>
+        {% endif %}
       </form>
     </details>
   {% endif %}
 
   {% if is_admin %}
     <details class="card" style="padding:16px;margin-top:12px">
-      <summary style="cursor:pointer"><strong>ParamÃ¨tres du groupe</strong></summary>
+      <summary style="cursor:pointer"><strong>Paramètres du groupe</strong></summary>
       <form method="post" class="form" style="margin-top:12px">
         {% csrf_token %}
         <input type="hidden" name="action" value="permissions">
@@ -167,10 +175,10 @@
         <div class="row-main">
           <a class="name" href="{% url 'profile' member.user.username %}">{{ member.user.profile.name }}{% if member.user_id == user.pk %} (Vous){% endif %}</a>
           <div class="meta">
-            {% if member.user_id == conversation.created_by_id %}CrÃ©ateur du groupe
+            {% if member.user_id == conversation.created_by_id %}Créateur du groupe
             {% elif member.is_admin %}Administrateur
             {% else %}Membre{% endif %}
-            Â· @{{ member.user.username }}
+            · @{{ member.user.username }}
           </div>
         </div>
         {% if is_admin and member.user_id != user.pk %}
@@ -211,7 +219,7 @@
   </form>
 
   {% if is_creator %}
-    <form method="post" style="margin-top:10px" onsubmit="return confirm('Supprimer le groupe pour tous les participants ? Cette action est dÃ©finitive.');">
+    <form method="post" style="margin-top:10px" onsubmit="return confirm('Supprimer le groupe pour tous les participants ? Cette action est définitive.');">
       {% csrf_token %}
       <input type="hidden" name="action" value="delete">
       <button class="btn btn-ghost" type="submit" style="color:#ff6b6b">Supprimer le groupe</button>
