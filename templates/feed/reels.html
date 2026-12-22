@@ -62,6 +62,9 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
 .reels-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 28px; color: #fff; }
 .reels-empty h2 { color: #fff; }
 .reels-empty p { color: rgba(255,255,255,.75); }
+.reel-spinner { position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.25); border-top-color: #fff; opacity: 0; transition: opacity .18s ease; animation: reelSpin .8s linear infinite; pointer-events: none; z-index: 5; }
+.reel-slide.is-waiting .reel-spinner { opacity: 1; }
+@keyframes reelSpin { to { transform: rotate(360deg); } }
 @media (max-width: 380px) {
   .reel-right-rail { right: 7px; gap: 12px; }
   .reel-rail-btn { width: 43px; height: 43px; }
@@ -79,6 +82,7 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
     <div class="reel-slide-inner">
       <video class="reel-video" src="{{ reel.video.url }}" playsinline loop muted preload="{% if user.profile.data_saver %}none{% else %}auto{% endif %}"></video>
       <div class="reel-shade"></div>
+      <div class="reel-spinner" aria-hidden="true"></div>
       <button type="button" class="reel-sound-btn" data-reel-sound aria-label="Activer le son"><svg class="icon"><use href="#i-speaker"></use></svg></button>
       <div class="reel-right-rail">
         <div class="reel-rail-item reel-rail-like">
@@ -151,6 +155,7 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
   document.body.classList.add('reels-open');
   var REACTIONS = { like: "J'aime", love: "J'adore", haha: 'Haha', wow: 'Wouah', sad: 'Triste', angry: 'Grr' };
   var ORDER = ['like', 'love', 'haha', 'wow', 'sad', 'angry'];
+  var reelSoundOn = false;
   function each(list, fn) { Array.prototype.forEach.call(list || [], fn); }
   function closest(el, sel) { return el && el.closest ? el.closest(sel) : null; }
   function toast(text) {
@@ -311,9 +316,32 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
     initReactions(card);
     var video = card.querySelector('.reel-video');
     if (video) {
-      video.addEventListener('click', function () {
-        if (video.paused) { video.play().catch(function () {}); }
-        else { video.pause(); }
+      video.addEventListener('click', function (e) {
+        if (!card.classList.contains('is-active')) {
+          e.preventDefault();
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if (video.paused) {
+          video.muted = !reelSoundOn;
+          video.play().catch(function () {});
+        } else {
+          video.pause();
+        }
+      });
+      ['waiting', 'seeking', 'loadstart'].forEach(function (evt) {
+        video.addEventListener(evt, function () { card.classList.add('is-waiting'); });
+      });
+      ['playing', 'canplay', 'pause', 'ended'].forEach(function (evt) {
+        video.addEventListener(evt, function () { card.classList.remove('is-waiting'); });
+      });
+      video.addEventListener('play', function () {
+        each(document.querySelectorAll('.reel-slide'), function (other) {
+          if (other === card) return;
+          var ov = other.querySelector('.reel-video');
+          if (ov && !ov.paused) { try { ov.pause(); } catch (err) {} }
+        });
+        card.classList.add('is-active');
       });
     }
     var soundBtn = card.querySelector('[data-reel-sound]');
@@ -321,6 +349,7 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
       soundBtn.addEventListener('click', function (e) {
         e.preventDefault(); e.stopPropagation();
         video.muted = !video.muted;
+        reelSoundOn = !video.muted;
         soundBtn.classList.toggle('is-on', !video.muted);
         soundBtn.setAttribute('aria-label', video.muted ? 'Activer le son' : 'Couper le son');
       });
@@ -385,23 +414,125 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
     closeAllPops(null);
   });
   var saveData = document.documentElement.getAttribute('data-saver') === '1';
-  var videos = document.querySelectorAll('.reel-video');
-  if (!saveData && 'IntersectionObserver' in window) {
-    var obs = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        var v = en.target;
-        if (en.isIntersecting) { v.play().catch(function () {}); }
-        else { v.pause(); }
-      });
-    }, { root: page, threshold: 0.55 });
-    videos.forEach(function (v) { obs.observe(v); });
+  var reelIndex = -1;
+  var reelScrollTimer = null;
+  var reelRaf = false;
+
+  function reelVideoOf(card) { return card ? card.querySelector('.reel-video') : null; }
+
+  function reelSoundUi(card, on) {
+    var btn = card ? card.querySelector('[data-reel-sound]') : null;
+    if (!btn) return;
+    btn.classList.toggle('is-on', !!on);
+    btn.setAttribute('aria-label', on ? 'Couper le son' : 'Activer le son');
   }
-  if (window.location.hash && window.location.hash.indexOf('#reel-') === 0) {
-    var target = document.querySelector(window.location.hash);
-    if (target && page) {
-      setTimeout(function () { page.scrollTop = target.offsetTop; }, 80);
+
+  function reelStop(card) {
+    if (!card) return;
+    var v = reelVideoOf(card);
+    if (v) {
+      if (!v.paused) { try { v.pause(); } catch (e) {} }
+      try { v.currentTime = 0; } catch (e) {}
+      v.muted = true;
+    }
+    card.classList.remove('is-active', 'is-waiting');
+    reelSoundUi(card, false);
+    var sheet = card.querySelector('[data-reel-comments]');
+    if (sheet && !sheet.hidden) sheet.hidden = true;
+    var pop = card.querySelector('[data-reaction-pop]');
+    if (pop) pop.hidden = true;
+  }
+
+  function reelActivate(index, opts) {
+    opts = opts || {};
+    if (!cards.length) return;
+    if (index < 0) index = 0;
+    if (index > cards.length - 1) index = cards.length - 1;
+    if (index === reelIndex && !opts.force) return;
+    if (reelIndex > -1 && reelIndex !== index) reelStop(cards[reelIndex]);
+    reelIndex = index;
+    var card = cards[index];
+    card.classList.add('is-active');
+    var v = reelVideoOf(card);
+    if (!v) return;
+    if (v.preload !== 'auto') v.preload = 'auto';
+    if (v.readyState < 3) card.classList.add('is-waiting');
+    if (saveData && !opts.userTap) {
+      v.muted = true;
+      reelSoundUi(card, false);
+      return;
+    }
+    v.muted = !reelSoundOn;
+    reelSoundUi(card, reelSoundOn);
+    var p = v.play();
+    if (p && p.catch) {
+      p.catch(function () {
+        if (!v.muted) {
+          reelSoundOn = false;
+          v.muted = true;
+          reelSoundUi(card, false);
+          v.play().catch(function () {});
+        }
+      });
     }
   }
+
+  function reelNearest() {
+    var h = page ? page.clientHeight : window.innerHeight;
+    var top = page ? page.scrollTop : window.scrollY;
+    var best = 0;
+    var bestDist = Infinity;
+    for (var i = 0; i < cards.length; i++) {
+      var center = cards[i].offsetTop + cards[i].offsetHeight / 2;
+      var d = Math.abs(center - (top + h / 2));
+      if (d < bestDist) { bestDist = d; best = i; }
+    }
+    return best;
+  }
+
+  function reelSettle() {
+    var idx = reelNearest();
+    if (idx !== reelIndex) { reelActivate(idx); }
+    else { reelActivate(idx, { force: true }); }
+  }
+
+  function reelOnScroll() {
+    if (reelRaf) return;
+    reelRaf = true;
+    requestAnimationFrame(function () {
+      reelRaf = false;
+      var idx = reelNearest();
+      if (idx !== reelIndex) reelActivate(idx);
+    });
+    clearTimeout(reelScrollTimer);
+    reelScrollTimer = setTimeout(reelSettle, 170);
+  }
+
+  if (page) {
+    page.addEventListener('scroll', reelOnScroll, { passive: true });
+    if ('onscrollend' in window) page.addEventListener('scrollend', reelSettle);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (reelIndex > -1) {
+        var hv = reelVideoOf(cards[reelIndex]);
+        if (hv && !hv.paused) { try { hv.pause(); } catch (e) {} }
+      }
+    } else if (reelIndex > -1) {
+      reelActivate(reelIndex, { force: true });
+    }
+  });
+
+  var startIndex = 0;
+  if (window.location.hash && window.location.hash.indexOf('#reel-') === 0) {
+    var target = document.getElementById(window.location.hash.slice(1));
+    if (target && cards.indexOf(target) > -1) {
+      startIndex = cards.indexOf(target);
+      if (page) setTimeout(function () { page.scrollTop = target.offsetTop; }, 60);
+    }
+  }
+  reelActivate(window.location.hash ? startIndex : reelNearest());
 })();
 </script>
 {% endblock %}
