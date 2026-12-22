@@ -58,7 +58,7 @@ body { padding-bottom: 0 !important; }
   {% if conversation.kind == "group" %}
     <a class="icon-btn" href="{% url 'group_info' conversation.pk %}" title="Infos du groupe" aria-label="Infos du groupe"><svg class="icon"><use href="#i-users"></use></svg></a>
   {% endif %}
-  {% if conversation.kind == "group" and participant.is_admin %}
+  {% if conversation.kind == "group" and can_add %}
     <form class="add-member" method="post" action="{% url 'add_member' conversation.pk %}">
       {% csrf_token %}
       <input type="text" name="username" placeholder="@pseudo" aria-label="Ajouter un membre">
@@ -145,6 +145,10 @@ body { padding-bottom: 0 !important; }
   {% endfor %}
 </div>
 
+{% if not can_send %}
+  <style>#composer{display:none !important}</style>
+  <div class="composer-bar" style="padding:14px 16px;text-align:center;color:#aebac1;font-size:.86rem">Seuls les administrateurs peuvent écrire dans ce groupe.</div>
+{% endif %}
 <form class="composer-bar" id="composer" method="post" action="{% url 'send_message' conversation.pk %}" enctype="multipart/form-data" data-upload="chat">
   {% csrf_token %}
   <input type="hidden" name="reply_to" id="reply-to" value="">
