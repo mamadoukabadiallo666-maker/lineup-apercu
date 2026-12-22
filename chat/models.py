@@ -17,6 +17,25 @@ class Conversation(models.Model):
         blank=True,
         related_name="created_conversations",
     )
+    description = models.TextField("description", max_length=500, blank=True, default="")
+    who_can_send = models.CharField(
+        "qui peut envoyer des messages",
+        max_length=10,
+        choices=[("all", "Tous les participants"), ("admin", "Administrateurs uniquement")],
+        default="all",
+    )
+    who_can_edit = models.CharField(
+        "qui peut modifier les infos du groupe",
+        max_length=10,
+        choices=[("all", "Tous les participants"), ("admin", "Administrateurs uniquement")],
+        default="all",
+    )
+    who_can_add = models.CharField(
+        "qui peut ajouter des participants",
+        max_length=10,
+        choices=[("all", "Tous les participants"), ("admin", "Administrateurs uniquement")],
+        default="all",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     last_message_at = models.DateTimeField("dernier message", default=timezone.now)
     members = models.ManyToManyField(
