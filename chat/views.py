@@ -375,7 +375,7 @@ def send_message(request, pk):
         else:
             kind = "document"
         try:
-            validate_upload(attachment, kind)
+            attachment = validate_upload(attachment, kind)
         except ValidationError as exc:
             message = " ".join(exc.messages)
             if request.headers.get("x-requested-with") == "XMLHttpRequest":
@@ -671,7 +671,7 @@ def group_info(request, pk):
                 avatar = request.FILES.get("avatar")
                 if avatar:
                     try:
-                        validate_upload(avatar, "image")
+                        avatar = validate_upload(avatar, "image")
                     except ValidationError as exc:
                         flash.error(request, " ".join(exc.messages))
                         return redirect("group_info", pk=conversation.pk)
