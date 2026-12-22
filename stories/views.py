@@ -164,7 +164,7 @@ def story_create(request):
         if media:
             kind = "video" if (media.content_type or "").lower().startswith("video/") else "image"
             try:
-                validate_upload(media, kind)
+                media = validate_upload(media, kind)
             except ValidationError as exc:
                 flash.error(request, " ".join(exc.messages))
                 return redirect("story_create")
