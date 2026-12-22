@@ -31,7 +31,7 @@
   <div class="fb-reels-strip">
     {% for reel in reels %}
       <a class="fb-reel-mini" href="{% url 'reels' %}?v=2#reel-{{ reel.pk }}" aria-label="Reel de {{ reel.author.profile.name }}">
-        <video src="{{ reel.video.url }}" muted playsinline loop preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
+        <video src="{{ reel.video.url }}" muted playsinline loop preload="none"></video>
         <span class="fb-reel-mini-shade"></span>
         <span class="fb-reel-mini-play"><svg class="icon"><use href="#i-play"></use></svg></span>
         <span class="fb-reel-mini-info">
