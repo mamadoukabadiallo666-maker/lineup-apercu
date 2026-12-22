@@ -53,7 +53,7 @@
       <a class="media-chip" href="{{ post.image.url }}" download aria-label="Télécharger la photo"><svg class="icon"><use href="#i-download"></use></svg></a>
     </div>
   {% endif %}
-  {% if post.video %}<video class="post-image" src="{{ post.video.url }}#t=0.1" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>{% endif %}
+  {% if post.video %}<video class="post-image" src="{{ post.video.url }}#t=0.1" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}auto{% endif %}"></video>{% endif %}
   {% if post.audio %}<audio class="post-audio" src="{{ post.audio.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>{% endif %}
 
   {% if post.shared_from %}
@@ -65,7 +65,7 @@
       {% if post.shared_from.image %}
         <img class="post-image" src="{{ post.shared_from.image.url }}" alt="Photo partagée" data-lightbox="{{ post.shared_from.image.url }}" data-title="Photo de {{ post.shared_from.author.profile.name }}" loading="lazy" decoding="async">
       {% endif %}
-      {% if post.shared_from.video %}<video class="post-image" src="{{ post.shared_from.video.url }}#t=0.1" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>{% endif %}
+      {% if post.shared_from.video %}<video class="post-image" src="{{ post.shared_from.video.url }}#t=0.1" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}auto{% endif %}"></video>{% endif %}
       {% if post.shared_from.audio %}<audio class="post-audio" src="{{ post.shared_from.audio.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>{% endif %}
     </div>
   {% endif %}
