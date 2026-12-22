@@ -36,6 +36,9 @@ class Conversation(models.Model):
         choices=[("all", "Tous les participants"), ("admin", "Administrateurs uniquement")],
         default="all",
     )
+    invite_code = models.CharField(
+        "code d'invitation", max_length=32, blank=True, default="", db_index=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     last_message_at = models.DateTimeField("dernier message", default=timezone.now)
     members = models.ManyToManyField(
@@ -52,6 +55,17 @@ class Conversation(models.Model):
 
     def get_absolute_url(self):
         return reverse("conversation", args=[self.pk])
+
+    def ensure_invite_code(self):
+        """Code du lien d'invitation, créé au premier besoin."""
+        if not self.invite_code:
+            import secrets
+
+            alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+            code = "".join(secrets.choice(alphabet) for _ in range(10))
+            Conversation.objects.filter(pk=self.pk).update(invite_code=code)
+            self.invite_code = code
+        return self.invite_code
 
     def title_for(self, user):
         if self.kind == "group":
@@ -72,7 +86,7 @@ class Conversation(models.Model):
         participant = self.participants.filter(user=user).first()
         if participant is None:
             return 0
-        queryset = self.messages.exclude(author=user)
+        queryset = self.messages.exclude(author=user).exclude(kind="system")
         if participant.last_read_at:
             queryset = queryset.filter(created_at__gt=participant.last_read_at)
         return queryset.count()
@@ -91,6 +105,7 @@ class Participant(models.Model):
     joined_at = models.DateTimeField(auto_now_add=True)
     last_read_at = models.DateTimeField(null=True, blank=True)
     typing_at = models.DateTimeField("en train d'écrire", null=True, blank=True)
+    muted_until = models.DateTimeField("muet jusqu'à", null=True, blank=True)
 
     class Meta:
         verbose_name = "participant"
@@ -103,6 +118,10 @@ class Participant(models.Model):
     @property
     def is_admin(self):
         return self.role == "admin"
+
+    @property
+    def is_muted(self):
+        return bool(self.muted_until and self.muted_until > timezone.now())
 
 
 class Message(models.Model):
@@ -122,6 +141,12 @@ class Message(models.Model):
         related_name="replies",
     )
     pinned = models.BooleanField("épinglé", default=False)
+    kind = models.CharField(
+        "type",
+        max_length=10,
+        choices=[("text", "Message"), ("system", "Système")],
+        default="text",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
