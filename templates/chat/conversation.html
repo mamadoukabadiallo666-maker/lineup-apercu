@@ -15,6 +15,10 @@
 .call-chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: .75rem; font-weight: 600; color: #aebac1; background: #202c33; border: 1px solid #2a3942; border-radius: 999px; padding: 5px 10px; }
 .call-chip .icon { width: 14px; height: 14px; }
 .call-chip.missed { color: #f28b82; background: #2a1f22; border-color: #4a2a2a; }
+/* Messages système : au centre, comme sur WhatsApp. */
+.msg.wa-sys { display: block !important; width: 100%; max-width: 100%; text-align: center; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 6px 0; }
+.msg.wa-sys .bubble { display: inline-block; background: #1f2c33 !important; color: #9fb0b8 !important; font-size: .78rem; font-weight: 500; text-align: center; border-radius: 8px; padding: 5px 11px; max-width: 88%; box-shadow: none !important; }
+.msg.wa-sys .msg-author, .msg.wa-sys .msg-meta, .msg.wa-sys .msg-reactions, .msg.wa-sys form { display: none !important; }
 /* Bas de discussion : les bulles restent entièrement visibles au-dessus de la barre d'écriture. */
 body { padding-bottom: 0 !important; }
 .main.chat-main {
@@ -86,7 +90,7 @@ body { padding-bottom: 0 !important; }
 <div class="messages" id="messages" data-conversation="{{ conversation.pk }}">
   {% for message in messages_list %}
     {% ifchanged message.created_at|date:"Y-m-d" %}<div class="wa-date"><span>{{ message.created_at|naturalday:"l j F Y" }}</span></div>{% endifchanged %}
-    <div class="msg {% if message.author == user %}mine{% endif %}" data-id="{{ message.pk }}" data-ts="{{ message.created_at.isoformat }}">
+    <div class="msg{% if message.kind == "system" %} wa-sys{% elif message.author == user %} mine{% endif %}" data-id="{{ message.pk }}" data-ts="{{ message.created_at.isoformat }}">
       {% if conversation.kind == "group" and message.author != user %}
         <div class="msg-author">{{ message.author.profile.name }}</div>
       {% endif %}
@@ -387,6 +391,19 @@ body { padding-bottom: 0 !important; }
 
   function appendMessage(m) {
     if (document.querySelector('.msg[data-id="' + m.id + '"]')) return;
+    if (m.kind === 'system') {
+      const sys = document.createElement('div');
+      sys.className = 'msg wa-sys';
+      sys.dataset.id = m.id;
+      const pill = document.createElement('div');
+      pill.className = 'bubble';
+      pill.textContent = m.body || '';
+      sys.appendChild(pill);
+      box.appendChild(sys);
+      lastId = Math.max(lastId, m.id);
+      scrollDown();
+      return;
+    }
     const wrap = document.createElement('div');
     wrap.className = 'msg' + (m.mine ? ' mine' : '');
     wrap.dataset.id = m.id;
