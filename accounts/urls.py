@@ -106,4 +106,5 @@ urlpatterns = [
     path("u/<str:username>/bloquer/", views.toggle_block, name="toggle_block"),
     path("u/<str:username>/signaler/", views.report_user, name="report_user"),
     path("parametres/bloques/", views.blocked_users, name="blocked_users"),
+    path("parametres/pays/", views.country_test, name="country_test"),
 ]
