@@ -16,7 +16,7 @@ def health(request):
             threading.Thread(target=maybe_run_daily_backup, daemon=True).start()
         except Exception:
             pass
-    payload = {"status": "ok", "service": "lineup", "ui": "groups-4"}
+    payload = {"status": "ok", "service": "lineup", "ui": "groups-5"}
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
