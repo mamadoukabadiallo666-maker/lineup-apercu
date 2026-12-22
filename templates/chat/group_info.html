@@ -4,20 +4,32 @@
 <div class="narrow">
   <div class="section-head">
     <h1>Infos du groupe</h1>
-    <a class="btn btn-ghost btn-small" href="{% url 'conversation' conversation.pk %}">Retour à la discussion</a>
+    <a class="btn btn-ghost btn-small" href="{% url 'conversation' conversation.pk %}">Discussion</a>
   </div>
 
-  <section class="card" style="padding:16px">
+  <section class="card" style="padding:18px">
     <div style="display:flex;gap:14px;align-items:center">
       <span class="avatar avatar-lg">{% if conversation.avatar %}<img src="{{ conversation.avatar.url }}" alt="">{% else %}{{ conversation.title|slice:":2"|upper }}{% endif %}</span>
-      <div>
-        <strong>{{ conversation.title|default:"Groupe sans nom" }}</strong>
-        <div class="meta">{{ members_list|length }} membre{{ members_list|length|pluralize }} · {{ messages_count }} message{{ messages_count|pluralize }}</div>
+      <div style="min-width:0">
+        <strong style="font-size:1.05rem">{{ conversation.title|default:"Groupe sans nom" }}</strong>
+        <div class="meta">Groupe · {{ members_list|length }} participant{{ members_list|length|pluralize }}</div>
         <div class="meta">Créé le {{ conversation.created_at|date:"d/m/Y" }}</div>
       </div>
     </div>
-    {% if is_admin %}
-      <form method="post" enctype="multipart/form-data" class="form" style="margin-top:16px">
+    {% if conversation.description %}
+      <p style="margin:14px 0 0">{{ conversation.description|linebreaksbr }}</p>
+    {% else %}
+      <p class="meta" style="margin:14px 0 0">Aucune description.</p>
+    {% endif %}
+    {% if can_edit_info %}
+      <div class="meta" style="margin-top:4px">Vous pouvez modifier les informations du groupe.</div>
+    {% endif %}
+  </section>
+
+  {% if can_edit_info %}
+    <details class="card" style="padding:16px;margin-top:12px">
+      <summary style="cursor:pointer"><strong>Modifier le nom et la photo</strong></summary>
+      <form method="post" enctype="multipart/form-data" class="form" style="margin-top:12px">
         {% csrf_token %}
         <input type="hidden" name="action" value="rename">
         <p>
@@ -30,10 +42,71 @@
         </p>
         <button class="btn btn-small" type="submit">Enregistrer</button>
       </form>
-    {% endif %}
-  </section>
+    </details>
 
-  <h2 class="subhead">Membres ({{ members_list|length }})</h2>
+    <details class="card" style="padding:16px;margin-top:12px">
+      <summary style="cursor:pointer"><strong>Description du groupe</strong></summary>
+      <form method="post" class="form" style="margin-top:12px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="describe">
+        <p>
+          <label for="group-description">Description</label>
+          <textarea id="group-description" name="description" rows="3" maxlength="500" placeholder="Décrivez le groupe en quelques mots">{{ conversation.description }}</textarea>
+        </p>
+        <button class="btn btn-small" type="submit">Enregistrer</button>
+      </form>
+    </details>
+  {% endif %}
+
+  {% if can_add %}
+    <details class="card" style="padding:16px;margin-top:12px">
+      <summary style="cursor:pointer"><strong>Ajouter des participants</strong></summary>
+      <form method="post" class="form" style="margin-top:12px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add">
+        <p>
+          <label for="group-members">Noms d'utilisateur</label>
+          <input id="group-members" type="text" name="members" placeholder="amina, moussa, fatou" autocomplete="off">
+          <span class="meta">Séparez les noms par des virgules.</span>
+        </p>
+        <button class="btn btn-small" type="submit">Ajouter au groupe</button>
+      </form>
+    </details>
+  {% endif %}
+
+  {% if is_admin %}
+    <details class="card" style="padding:16px;margin-top:12px">
+      <summary style="cursor:pointer"><strong>Paramètres du groupe</strong></summary>
+      <form method="post" class="form" style="margin-top:12px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="permissions">
+        <p>
+          <label for="who-can-send">Qui peut envoyer des messages</label>
+          <select id="who-can-send" name="who_can_send">
+            <option value="all" {% if conversation.who_can_send == "all" %}selected{% endif %}>Tous les participants</option>
+            <option value="admin" {% if conversation.who_can_send == "admin" %}selected{% endif %}>Administrateurs uniquement</option>
+          </select>
+        </p>
+        <p>
+          <label for="who-can-edit">Qui peut modifier les infos du groupe</label>
+          <select id="who-can-edit" name="who_can_edit">
+            <option value="all" {% if conversation.who_can_edit == "all" %}selected{% endif %}>Tous les participants</option>
+            <option value="admin" {% if conversation.who_can_edit == "admin" %}selected{% endif %}>Administrateurs uniquement</option>
+          </select>
+        </p>
+        <p>
+          <label for="who-can-add">Qui peut ajouter des participants</label>
+          <select id="who-can-add" name="who_can_add">
+            <option value="all" {% if conversation.who_can_add == "all" %}selected{% endif %}>Tous les participants</option>
+            <option value="admin" {% if conversation.who_can_add == "admin" %}selected{% endif %}>Administrateurs uniquement</option>
+          </select>
+        </p>
+        <button class="btn btn-small" type="submit">Enregistrer</button>
+      </form>
+    </details>
+  {% endif %}
+
+  <h2 class="subhead">Participants ({{ members_list|length }})</h2>
   <div class="list">
     {% for member in members_list %}
       <div class="row">
@@ -41,40 +114,57 @@
           {% if member.user.profile.avatar %}<img src="{{ member.user.profile.avatar.url }}" alt="">{% else %}{{ member.user.profile.initials }}{% endif %}
         </a>
         <div class="row-main">
-          <a class="name" href="{% url 'profile' member.user.username %}">{{ member.user.profile.name }}</a>
-          <div class="meta">@{{ member.user.username }} · {% if member.is_admin %}Administrateur{% else %}Membre{% endif %}</div>
+          <a class="name" href="{% url 'profile' member.user.username %}">{{ member.user.profile.name }}{% if member.user_id == user.pk %} (Vous){% endif %}</a>
+          <div class="meta">
+            {% if member.user_id == conversation.created_by_id %}Créateur du groupe
+            {% elif member.is_admin %}Administrateur
+            {% else %}Membre{% endif %}
+            · @{{ member.user.username }}
+          </div>
         </div>
         {% if is_admin and member.user_id != user.pk %}
-          {% if not member.is_admin %}
-            <form method="post">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="promote">
-              <input type="hidden" name="participant_id" value="{{ member.pk }}">
-              <button class="btn btn-ghost btn-small" type="submit">Promouvoir</button>
-            </form>
-          {% elif admin_count > 1 %}
-            <form method="post">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="demote">
-              <input type="hidden" name="participant_id" value="{{ member.pk }}">
-              <button class="btn btn-ghost btn-small" type="submit">Rétrograder</button>
-            </form>
-          {% endif %}
-          <form method="post" onsubmit="return confirm('Retirer ce membre du groupe ?');">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="remove">
-            <input type="hidden" name="participant_id" value="{{ member.pk }}">
-            <button class="btn btn-ghost btn-small" type="submit">Retirer</button>
-          </form>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+            {% if not member.is_admin %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="promote">
+                <input type="hidden" name="participant_id" value="{{ member.pk }}">
+                <button class="btn btn-ghost btn-small" type="submit">Nommer admin</button>
+              </form>
+            {% elif member.user_id != conversation.created_by_id and admin_count > 1 %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="demote">
+                <input type="hidden" name="participant_id" value="{{ member.pk }}">
+                <button class="btn btn-ghost btn-small" type="submit">Retirer admin</button>
+              </form>
+            {% endif %}
+            {% if member.user_id != conversation.created_by_id %}
+              <form method="post" onsubmit="return confirm('Retirer ce participant du groupe ?');">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="participant_id" value="{{ member.pk }}">
+                <button class="btn btn-ghost btn-small" type="submit">Retirer</button>
+              </form>
+            {% endif %}
+          </div>
         {% endif %}
       </div>
     {% endfor %}
   </div>
 
-  <form method="post" style="margin-top:16px" onsubmit="return confirm('Quitter ce groupe ?');">
+  <form method="post" style="margin-top:18px" onsubmit="return confirm('Quitter ce groupe ?');">
     {% csrf_token %}
     <input type="hidden" name="action" value="leave">
     <button class="btn btn-ghost" type="submit">Quitter le groupe</button>
   </form>
+
+  {% if is_creator %}
+    <form method="post" style="margin-top:10px" onsubmit="return confirm('Supprimer le groupe pour tous les participants ? Cette action est définitive.');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="delete">
+      <button class="btn btn-ghost" type="submit" style="color:#ff6b6b">Supprimer le groupe</button>
+    </form>
+  {% endif %}
 </div>
 {% endblock %}
