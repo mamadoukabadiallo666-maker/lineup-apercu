@@ -51,16 +51,52 @@ details.gi-details > summary::-webkit-details-marker { display: none; }
 .gi-danger .icon { width: 20px; height: 20px; }
 .gi-sheet { display: none; }
 .gi-sheet.open { display: block; }
+.gi-head .gi-menu-btn { margin-left: auto; background: none; border: 0; color: #d1d7db; padding: 6px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.gi-head .gi-menu-btn .icon { width: 22px; height: 22px; }
+.gi-menu { display: none; position: fixed; right: 12px; top: 58px; background: #1f2c33; border: 1px solid #2a3942; border-radius: 10px; padding: 6px 0; min-width: 230px; z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.gi-menu.open { display: block; }
+.gi-menu a { display: block; padding: 10px 16px; color: #e9edef !important; font-size: .92rem; text-decoration: none; }
+.gi-menu a:active { background: #2a3942; }
+.gi-photo-view { position: fixed; inset: 0; background: rgba(0,0,0,.93); z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; }
+.gi-photo-full { max-width: 92vw; max-height: 70vh; border-radius: 12px; object-fit: contain; }
+.gi-photo-empty { width: 180px; height: 180px; border-radius: 50%; background: #2a3942; color: #d1d7db; display: flex; align-items: center; justify-content: center; font-size: 3.4rem; font-weight: 700; }
+.gi-photo-x { position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; display: flex; align-items: center; justify-content: center; }
+.gi-photo-x .icon { width: 20px; height: 20px; }
+.gi-photo-edit { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.gi-photo-edit .icon { width: 18px; height: 18px; }
+.gi-photo-form { margin: 0; }
 </style>
 <div class="gi-wrap">
   <div class="gi-head">
     <a href="{% url 'conversation' conversation.pk %}" aria-label="Retour"><svg class="icon"><use href="#i-back"></use></svg></a>
     <strong>Infos du groupe</strong>
+    <button type="button" class="gi-menu-btn" aria-label="Options du groupe" onclick="toggleGiMenu(event)"><svg class="icon"><use href="#i-more"></use></svg></button>
+  </div>
+  <div class="gi-menu" id="gi-menu" onclick="event.stopPropagation()">
+    <a href="#description" onclick="giOpenDetails('Modifier la description')">Modifier la description</a>
+    {% if can_edit_info %}<a href="#modifier" onclick="giOpenDetails('Modifier le nom et la photo')">Modifier le nom et la photo</a>{% endif %}
+    <a href="#appels" onclick="giOpenDetails('Appels du groupe')">Appels du groupe</a>
+    {% if can_add %}<a href="#ajouter" onclick="giOpenDetails('Ajouter des participants')">Ajouter des participants</a>{% endif %}
+    <a href="#notifications" onclick="giOpenDetails('Notifications')">Notifications</a>
   </div>
   <div class="gi-hero">
-    <div class="avatar-big">{% if conversation.avatar %}<img src="{{ conversation.avatar.url }}" alt="">{% else %}{{ conversation.title|slice:":2"|upper }}{% endif %}</div>
+    <div class="avatar-big" role="button" tabindex="0" onclick="openGiPhoto()" aria-label="Voir la photo du groupe" style="cursor:pointer">{% if conversation.avatar %}<img src="{{ conversation.avatar.url }}" alt="">{% else %}{{ conversation.title|slice:":2"|upper }}{% endif %}</div>
     <h1>{{ conversation.title|default:"Groupe sans nom" }}</h1>
     <div class="gi-sub">Groupe · {{ members_list|length }} participant{{ members_list|length|pluralize }} · créé le {{ conversation.created_at|date:"d/m/Y" }}</div>
+  </div>
+
+  <div class="gi-photo-view" id="gi-photo-view" style="display:none" onclick="if(event.target===this){closeGiPhoto()}">
+    <button type="button" class="gi-photo-x" onclick="closeGiPhoto()" aria-label="Fermer"><svg class="icon"><use href="#i-x"></use></svg></button>
+    {% if conversation.avatar %}<img class="gi-photo-full" src="{{ conversation.avatar.url }}" alt="">{% else %}<div class="gi-photo-empty">{{ conversation.title|slice:":2"|upper }}</div>{% endif %}
+    {% if can_edit_info %}
+    <form id="gi-photo-form" method="post" enctype="multipart/form-data" class="gi-photo-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="rename">
+      <input type="hidden" name="title" value="{{ conversation.title }}">
+      <label class="btn btn-small gi-photo-edit" for="gi-photo-input"><svg class="icon"><use href="#i-camera"></use></svg> Modifier la photo</label>
+      <input id="gi-photo-input" type="file" name="avatar" accept="image/*" style="display:none" onchange="if(this.files.length){document.getElementById('gi-photo-form').submit()}">
+    </form>
+    {% endif %}
   </div>
 
   <div class="gi-actions">
@@ -370,6 +406,33 @@ details.gi-details > summary::-webkit-details-marker { display: none; }
       try { document.execCommand('copy'); } catch (e) {}
       done();
     }
+  }
+  function toggleGiMenu(ev) {
+    if (ev) ev.stopPropagation();
+    var m = document.getElementById('gi-menu');
+    if (m) m.classList.toggle('open');
+  }
+  document.addEventListener('click', function () {
+    var m = document.getElementById('gi-menu');
+    if (m) m.classList.remove('open');
+  });
+  function giOpenDetails(text) {
+    var m = document.getElementById('gi-menu');
+    if (m) m.classList.remove('open');
+    document.querySelectorAll('details.gi-details').forEach(function (d) {
+      if (d.textContent.indexOf(text) !== -1) {
+        d.open = true;
+        d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }
+  function openGiPhoto() {
+    var v = document.getElementById('gi-photo-view');
+    if (v) v.style.display = 'flex';
+  }
+  function closeGiPhoto() {
+    var v = document.getElementById('gi-photo-view');
+    if (v) v.style.display = 'none';
   }
 </script>
 {% endblock %}
