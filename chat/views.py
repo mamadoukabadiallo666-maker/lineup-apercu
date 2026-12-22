@@ -204,12 +204,18 @@ def create_group(request):
             kind="group",
             title=form.cleaned_data["title"],
             avatar=form.cleaned_data.get("avatar") or "",
+            description=form.cleaned_data.get("description", ""),
             created_by=request.user,
         )
         Participant.objects.create(conversation=conversation, user=request.user, role="admin")
 
         members = []
-        for username in form.cleaned_data["members"]:
+        chosen = list(form.cleaned_data["members"]) + [
+            name.strip().lstrip("@")
+            for name in request.POST.getlist("member")
+            if name.strip()
+        ]
+        for username in chosen:
             user = User.objects.filter(username__iexact=username).first()
             if user and user != request.user and not is_blocked_between(request.user, user):
                 Participant.objects.get_or_create(
@@ -227,7 +233,12 @@ def create_group(request):
             )
         flash.success(request, "Groupe créé.")
         return redirect("conversation", pk=conversation.pk)
-    return render(request, "chat/group_form.html", {"form": form})
+    friends = (
+        User.objects.filter(pk__in=friend_ids(request.user))
+        .select_related("profile")
+        .order_by("profile__name")
+    )
+    return render(request, "chat/group_form.html", {"form": form, "friends": friends})
 
 
 @login_required
@@ -287,6 +298,10 @@ def conversation(request, pk):
         "title": conversation.title_for(request.user),
         "messages_list": messages_list,
         "participant": participant,
+        "can_send": conversation.kind != "group"
+        or participant.is_admin
+        or conversation.who_can_send == "all",
+        "can_add": participant.is_admin or conversation.who_can_add == "all",
         "typing_names": typing_names,
         "members": conversation.participants.select_related("user", "user__profile"),
         "pinned": conversation.messages.filter(pinned=True).last(),
@@ -322,6 +337,16 @@ def _serialize(message, user, read=False):
 def send_message(request, pk):
     conversation = get_object_or_404(Conversation, pk=pk)
     _membership_or_404(conversation, request.user)
+    if conversation.kind == "group" and conversation.who_can_send == "admin":
+        membership = conversation.participants.filter(user=request.user).first()
+        if membership is None or not membership.is_admin:
+            if request.headers.get("x-requested-with") == "XMLHttpRequest":
+                return JsonResponse(
+                    {"ok": False, "error": "Ce groupe accepte uniquement les messages des administrateurs."},
+                    status=403,
+                )
+            flash.error(request, "Ce groupe accepte uniquement les messages des administrateurs.")
+            return redirect("conversation", pk=conversation.pk)
     if conversation.kind == "private":
         other = conversation.members.exclude(pk=request.user.pk).first()
         if other and is_blocked_between(request.user, other):
@@ -474,7 +499,8 @@ def toggle_pin(request, pk):
 def add_member(request, pk):
     conversation = get_object_or_404(Conversation, pk=pk)
     participant = _membership_or_404(conversation, request.user)
-    if not participant.is_admin or conversation.kind != "group":
+    if conversation.kind != "group" or not (participant.is_admin or conversation.who_can_add == "all"):
+        flash.error(request, "Vous ne pouvez pas ajouter de participant a ce groupe.")
         return redirect("conversation", pk=conversation.pk)
 
     username = (request.POST.get("username") or "").strip().lstrip("@")
@@ -503,79 +529,186 @@ def add_member(request, pk):
 
 
 @login_required
+def _notify_group(conversation, actor, text):
+    """Prévient les autres participants d'un changement dans le groupe."""
+    targets = [
+        item.user
+        for item in conversation.participants.select_related("user").exclude(user=actor)
+    ]
+    if not targets:
+        return
+    try:
+        notify_many(
+            targets,
+            actor,
+            "system",
+            text,
+            reverse("conversation", args=[conversation.pk]),
+        )
+    except Exception:
+        pass
+
+
 def group_info(request, pk):
     conversation = get_object_or_404(Conversation, pk=pk, kind="group")
     participant = _membership_or_404(conversation, request.user)
+    is_admin = participant.is_admin
+    is_creator = conversation.created_by_id == request.user.pk
+
     if request.method == "POST":
         action = (request.POST.get("action") or "").strip()
         try:
             participant_id = int(request.POST.get("participant_id") or 0)
         except (TypeError, ValueError):
             participant_id = 0
-        if action == "rename":
-            if not participant.is_admin:
-                flash.error(request, "Seul un administrateur peut modifier le groupe.")
+        target = None
+        if participant_id:
+            target = (
+                conversation.participants.filter(pk=participant_id)
+                .select_related("user", "user__profile")
+                .first()
+            )
+        actor_name = request.user.profile.name
+
+        if action in ("rename", "describe"):
+            if not (is_admin or conversation.who_can_edit == "all"):
+                flash.error(request, "Seuls les administrateurs peuvent modifier les informations du groupe.")
                 return redirect("group_info", pk=conversation.pk)
-            title = (request.POST.get("title") or "").strip()[:80]
-            if not title:
-                flash.error(request, "Le nom du groupe est obligatoire.")
-                return redirect("group_info", pk=conversation.pk)
-            avatar = request.FILES.get("avatar")
-            fields = ["title"]
-            if avatar:
-                try:
-                    validate_upload(avatar, "image")
-                except ValidationError as exc:
-                    flash.error(request, " ".join(exc.messages))
+            fields = []
+            if action == "rename":
+                title = (request.POST.get("title") or "").strip()[:80]
+                if not title:
+                    flash.error(request, "Le nom du groupe est obligatoire.")
                     return redirect("group_info", pk=conversation.pk)
-                conversation.avatar = avatar
-                fields.append("avatar")
-            conversation.title = title
-            conversation.save(update_fields=fields)
-            flash.success(request, "Groupe mis à jour.")
+                avatar = request.FILES.get("avatar")
+                if avatar:
+                    try:
+                        validate_upload(avatar, "image")
+                    except ValidationError as exc:
+                        flash.error(request, " ".join(exc.messages))
+                        return redirect("group_info", pk=conversation.pk)
+                    conversation.avatar = avatar
+                    fields.append("avatar")
+                if title != conversation.title:
+                    conversation.title = title
+                    fields.append("title")
+                    _notify_group(
+                        conversation,
+                        request.user,
+                        f"{actor_name} a changé le nom du groupe en « {title} ».",
+                    )
+                flash.success(request, "Groupe mis à jour.")
+            else:
+                description = (request.POST.get("description") or "").strip()[:500]
+                if description != conversation.description:
+                    conversation.description = description
+                    fields.append("description")
+                    _notify_group(
+                        conversation,
+                        request.user,
+                        f"{actor_name} a modifié la description du groupe.",
+                    )
+                flash.success(request, "Description enregistrée.")
+            if fields:
+                conversation.save(update_fields=fields)
             return redirect("group_info", pk=conversation.pk)
-        if action == "promote":
-            if not participant.is_admin:
-                flash.error(request, "Seul un administrateur peut nommer un administrateur.")
+
+        if action == "permissions":
+            if not is_admin:
+                flash.error(request, "Seuls les administrateurs peuvent changer les autorisations.")
                 return redirect("group_info", pk=conversation.pk)
-            target = conversation.participants.filter(
-                pk=participant_id
-            ).select_related("user__profile").first()
-            if target and not target.is_admin:
+            fields = []
+            for field in ("who_can_send", "who_can_edit", "who_can_add"):
+                value = (request.POST.get(field) or "").strip()
+                if value in ("all", "admin") and getattr(conversation, field) != value:
+                    setattr(conversation, field, value)
+                    fields.append(field)
+            if fields:
+                conversation.save(update_fields=fields)
+                flash.success(request, "Autorisations mises à jour.")
+            return redirect("group_info", pk=conversation.pk)
+
+        if action == "add":
+            if not (is_admin or conversation.who_can_add == "all"):
+                flash.error(request, "Seuls les administrateurs peuvent ajouter des participants.")
+                return redirect("group_info", pk=conversation.pk)
+            raw = (request.POST.get("members") or "").replace("\n", ",")
+            names = [name.strip().lstrip("@") for name in raw.split(",") if name.strip()]
+            existing = set(conversation.participants.values_list("user_id", flat=True))
+            added = []
+            for username in names:
+                user = User.objects.filter(username__iexact=username).first()
+                if user is None or user.pk in existing or user.pk == request.user.pk:
+                    continue
+                if is_blocked_between(request.user, user):
+                    continue
+                Participant.objects.create(conversation=conversation, user=user, role="member")
+                existing.add(user.pk)
+                added.append(user)
+            if added:
+                names_text = ", ".join(item.profile.name for item in added)
+                notify_many(
+                    added,
+                    request.user,
+                    "system",
+                    f"{actor_name} vous a ajouté au groupe « {conversation.title} ».",
+                    reverse("conversation", args=[conversation.pk]),
+                )
+                _notify_group(conversation, request.user, f"{actor_name} a ajouté {names_text}.")
+                flash.success(request, f"{len(added)} participant(s) ajouté(s).")
+            else:
+                flash.warning(request, "Aucun participant ajouté. Vérifiez les noms d'utilisateur.")
+            return redirect("group_info", pk=conversation.pk)
+
+        if action == "remove" and target:
+            if not is_admin:
+                flash.error(request, "Seuls les administrateurs peuvent retirer un participant.")
+                return redirect("group_info", pk=conversation.pk)
+            if target.user_id == conversation.created_by_id:
+                flash.error(request, "Le créateur du groupe ne peut pas être retiré.")
+                return redirect("group_info", pk=conversation.pk)
+            removed_name = target.user.profile.name
+            removed_user = target.user
+            target.delete()
+            if not conversation.participants.exists():
+                conversation.delete()
+                return redirect("groups_home")
+            _notify_group(conversation, request.user, f"{actor_name} a retiré {removed_name}.")
+            try:
+                notify(
+                    removed_user,
+                    request.user,
+                    "system",
+                    f"{actor_name} vous a retiré du groupe « {conversation.title} ».",
+                    reverse("groups_home"),
+                )
+            except Exception:
+                pass
+            flash.success(request, f"{removed_name} a été retiré du groupe.")
+            return redirect("group_info", pk=conversation.pk)
+
+        if action in ("promote", "demote") and target:
+            if not is_admin:
+                flash.error(request, "Seuls les administrateurs peuvent changer les rôles.")
+                return redirect("group_info", pk=conversation.pk)
+            target_name = target.user.profile.name
+            if action == "promote" and not target.is_admin:
                 target.role = "admin"
                 target.save(update_fields=["role"])
-                flash.success(request, f"{target.user.profile.name} est maintenant administrateur.")
-            return redirect("group_info", pk=conversation.pk)
-        if action == "demote":
-            if not participant.is_admin:
-                flash.error(request, "Seul un administrateur peut modifier les rôles.")
-                return redirect("group_info", pk=conversation.pk)
-            target = conversation.participants.filter(
-                pk=participant_id
-            ).select_related("user__profile").first()
-            if target and target.is_admin:
-                if conversation.participants.filter(role="admin").count() <= 1:
+                _notify_group(conversation, request.user, f"{target_name} est maintenant administrateur.")
+                flash.success(request, f"{target_name} est maintenant administrateur.")
+            elif action == "demote" and target.is_admin:
+                if target.user_id == conversation.created_by_id:
+                    flash.error(request, "Le créateur du groupe reste administrateur.")
+                elif conversation.participants.filter(role="admin").count() <= 1:
                     flash.error(request, "Il faut au moins un administrateur dans le groupe.")
                 else:
                     target.role = "member"
                     target.save(update_fields=["role"])
-                    flash.success(request, f"{target.user.profile.name} est maintenant membre.")
+                    _notify_group(conversation, request.user, f"{target_name} n'est plus administrateur.")
+                    flash.success(request, f"{target_name} est maintenant membre.")
             return redirect("group_info", pk=conversation.pk)
-        if action == "remove":
-            if not participant.is_admin:
-                flash.error(request, "Seul un administrateur peut retirer un membre.")
-                return redirect("group_info", pk=conversation.pk)
-            target = conversation.participants.filter(
-                pk=participant_id
-            ).select_related("user__profile").first()
-            if target and target.user_id != request.user.pk:
-                name = target.user.profile.name
-                target.delete()
-                if not conversation.participants.exists():
-                    conversation.delete()
-                    return redirect("groups_home")
-                flash.success(request, f"{name} a été retiré du groupe.")
-            return redirect("group_info", pk=conversation.pk)
+
         if action == "leave":
             remaining = conversation.participants.exclude(pk=participant.pk)
             if participant.is_admin and not remaining.filter(role="admin").exists():
@@ -587,17 +720,37 @@ def group_info(request, pk):
             if not conversation.participants.exists():
                 conversation.delete()
             else:
+                _notify_group(conversation, request.user, f"{actor_name} a quitté le groupe.")
                 flash.info(request, "Vous avez quitté le groupe.")
             return redirect("groups_home")
+
+        if action == "delete":
+            if not is_creator:
+                flash.error(request, "Seul le créateur peut supprimer le groupe.")
+                return redirect("group_info", pk=conversation.pk)
+            _notify_group(
+                conversation,
+                request.user,
+                f"{actor_name} a supprimé le groupe « {conversation.title} ».",
+            )
+            conversation.delete()
+            flash.success(request, "Groupe supprimé.")
+            return redirect("groups_home")
+
         return redirect("group_info", pk=conversation.pk)
+
     members_list = list(
         conversation.participants.select_related("user", "user__profile").order_by("role", "joined_at")
     )
+    members_list.sort(key=lambda item: (0 if item.user_id == conversation.created_by_id else (1 if item.is_admin else 2), item.user.profile.name.lower()))
     context = {
         "conversation": conversation,
         "participant": participant,
         "members_list": members_list,
-        "is_admin": participant.is_admin,
+        "is_admin": is_admin,
+        "is_creator": is_creator,
+        "can_edit_info": is_admin or conversation.who_can_edit == "all",
+        "can_add": is_admin or conversation.who_can_add == "all",
         "admin_count": sum(1 for item in members_list if item.is_admin),
         "messages_count": conversation.messages.count(),
     }
