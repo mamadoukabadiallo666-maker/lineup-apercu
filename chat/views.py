@@ -724,6 +724,11 @@ def group_info(request, pk):
                 return redirect("group_info", pk=conversation.pk)
             raw = (request.POST.get("members") or "").replace("\n", ",")
             names = [name.strip().lstrip("@") for name in raw.split(",") if name.strip()]
+            names += [
+                name.strip().lstrip("@")
+                for name in request.POST.getlist("member")
+                if name.strip()
+            ]
             existing = set(conversation.participants.values_list("user_id", flat=True))
             added = []
             for username in names:
@@ -846,6 +851,10 @@ def group_info(request, pk):
         "invite_url": request.build_absolute_uri(
             reverse("join_group", args=[conversation.ensure_invite_code()])
         ),
+        "friends": User.objects.filter(pk__in=friend_ids(request.user))
+        .exclude(pk__in=conversation.participants.values_list("user_id", flat=True))
+        .select_related("profile")
+        .order_by("profile__name"),
         "is_muted": participant.is_muted,
         "muted_until": participant.muted_until,
     }
