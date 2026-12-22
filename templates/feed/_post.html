@@ -27,12 +27,23 @@
         <span class="fb-audience"><svg class="icon"><use href="#{% if post.audience == 'friends' %}i-users{% elif post.audience == 'private' %}i-shield{% else %}i-eye{% endif %}"></use></svg>{% if post.audience == 'friends' %}Amis{% elif post.audience == 'private' %}Privé{% else %}Public{% endif %}</span>
       </div>
     </div>
-    {% if post.author == user %}
-      <form method="post" action="{% url 'delete_post' post.pk %}" onsubmit="return confirm('Supprimer cette publication ?');">
-        {% csrf_token %}
-        <button class="fb-post-more" type="submit" title="Supprimer la publication" aria-label="Supprimer la publication"><svg class="icon"><use href="#i-trash"></use></svg></button>
-      </form>
-    {% endif %}
+    <div class="fb-pm">
+      <button class="fb-post-more" type="button" data-pm-toggle title="Options de la publication" aria-label="Options de la publication" aria-haspopup="menu" aria-expanded="false"><svg class="icon"><use href="#i-more"></use></svg></button>
+      <div class="fb-pm-menu" data-pm-menu hidden role="menu">
+        <form method="post" action="{% url 'toggle_save' post.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button type="submit" role="menuitem"><svg class="icon"><use href="#i-bookmark"></use></svg><span>{% if post.saved %}Retirer des enregistrements{% else %}Enregistrer la publication{% endif %}</span></button>
+        </form>
+        <button type="button" role="menuitem" data-pm-copy data-pm-target="post-{{ post.pk }}"><svg class="icon"><use href="#i-clip"></use></svg><span>Copier le lien</span></button>
+        {% if post.author == user %}
+        <form method="post" action="{% url 'delete_post' post.pk %}" onsubmit="return confirm('Supprimer cette publication ?');">
+          {% csrf_token %}
+          <button type="submit" role="menuitem" class="fb-pm-danger"><svg class="icon"><use href="#i-trash"></use></svg><span>Supprimer la publication</span></button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
   </header>
 
   {% if post.body %}<div class="fb-post-text">{{ post.body|linebreaksbr }}</div>{% endif %}
@@ -118,4 +129,46 @@
     </form>
     {% endif %}
   </div>
+<style>
+.fb-pm { position: relative; margin-left: auto; flex: none; }
+.fb-pm form { margin: 0; }
+.fb-pm-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 224px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: #1f242c; color: #e9edef; border: 1px solid #2f3742; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.fb-pm-menu[hidden] { display: none !important; }
+.fb-pm-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: 0; border-radius: 8px; color: inherit; font: inherit; font-size: .92rem; text-align: left; cursor: pointer; }
+.fb-pm-menu button:hover, .fb-pm-menu button:focus-visible { background: rgba(255, 255, 255, .07); }
+.fb-pm-menu .icon { width: 18px; height: 18px; flex: none; }
+.fb-pm-danger { color: #f15c5c !important; }
+</style>
+<script>
+(function () {
+  if (window.__fbPmReady) return;
+  window.__fbPmReady = true;
+  function closeAll(except) {
+    document.querySelectorAll('[data-pm-menu]').forEach(function (m) { if (m !== except) { m.hidden = true; if (m.previousElementSibling) m.previousElementSibling.setAttribute('aria-expanded', 'false'); } });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-pm-toggle]') : null;
+    if (t) {
+      var menu = t.parentNode.querySelector('[data-pm-menu]');
+      var wasHidden = menu.hidden;
+      closeAll(menu);
+      menu.hidden = !wasHidden;
+      t.setAttribute('aria-expanded', wasHidden ? 'true' : 'false');
+      e.preventDefault();
+      return;
+    }
+    var c = e.target.closest ? e.target.closest('[data-pm-copy]') : null;
+    if (c) {
+      var link = location.origin + location.pathname + '#' + c.getAttribute('data-pm-target');
+      var label = c.querySelector('span');
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(link).catch(function () {}); }
+      if (label) { label.textContent = 'Lien copié'; }
+      setTimeout(function () { closeAll(); if (label) { label.textContent = 'Copier le lien'; } }, 1200);
+      return;
+    }
+    if (!(e.target.closest && e.target.closest('[data-pm-menu]'))) { closeAll(); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAll(); } });
+})();
+</script>
 </article>
