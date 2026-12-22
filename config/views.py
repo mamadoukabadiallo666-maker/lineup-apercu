@@ -2,6 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.http import JsonResponse
+from django.shortcuts import render
 
 
 def health(request):
@@ -49,3 +50,8 @@ def health(request):
         except Exception as exc:
             payload["backup"] = {"diagnostic_error": str(exc)[:200]}
     return JsonResponse(payload)
+
+
+def privacy(request):
+    """Politique de confidentialité publique de LineUp (obligatoire pour le Play Store)."""
+    return render(request, "legal/privacy.html")

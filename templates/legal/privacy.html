@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Politique de confidentialité · LineUp{% endblock %}
+{% block content %}
+<style>
+  .legal-page{max-width:760px;margin:0 auto;padding:6px 2px 40px;line-height:1.62;font-size:.95rem}
+  .legal-page h1{font-size:1.5rem;margin:6px 0 4px;letter-spacing:-.01em}
+  .legal-page h2{font-size:1.06rem;margin:26px 0 8px;color:var(--accent,#00a884)}
+  .legal-page h3{font-size:.95rem;margin:16px 0 4px}
+  .legal-page p,.legal-page li{color:var(--text,#e9edef)}
+  .legal-page ul{padding-left:20px;margin:6px 0 10px}
+  .legal-page li{margin:4px 0}
+  .legal-page .legal-meta{color:var(--muted,#8696a0);font-size:.82rem;margin:0 0 18px}
+  .legal-page .legal-lead{background:rgba(0,168,132,.1);border:1px solid rgba(0,168,132,.35);border-radius:14px;padding:12px 14px;margin:12px 0 8px}
+  .legal-page a{color:var(--accent,#25d366);text-decoration:underline;text-underline-offset:2px}
+  .legal-page .legal-card{border:1px solid var(--line,rgba(255,255,255,.1));border-radius:14px;padding:12px 14px;margin:10px 0}
+  .legal-page .legal-top{font-weight:600;margin-bottom:2px}
+  .legal-page code{background:rgba(255,255,255,.07);padding:1px 5px;border-radius:5px;font-size:.85em}
+</style>
+<div class="legal-page">
+  <h1>Politique de confidentialité</h1>
+  <p class="legal-meta">LineUp · Dernière mise à jour : 22 décembre 2026</p>
+
+  <div class="legal-lead">
+    LineUp respecte votre vie privée. Cette page explique, en français simple, quelles informations l'application reçoit, pourquoi elle les utilise et comment vous gardez le contrôle.
+  </div>
+
+  <h2>1. Qui sommes-nous ?</h2>
+  <p>LineUp est un réseau social conçu et développé en Guinée par Mamadou Laba Diallo. Le service est accessible sur <a href="https://lineup-66lo.onrender.com/" rel="noopener">lineup-66lo.onrender.com</a> et par l'application Android LineUp.</p>
+  <p>Pour toute question sur cette politique ou vos données : <a href="mailto:mamadoukabadiallo666@gmail.com">mamadoukabadiallo666@gmail.com</a>.</p>
+
+  <h2>2. Les données que nous utilisons</h2>
+  <h3>Votre compte</h3>
+  <ul>
+    <li>Nom d'utilisateur, nom affiché, adresse e-mail et mot de passe. Le mot de passe n'est jamais conservé en clair : il est enregistré sous forme d'empreinte chiffrée.</li>
+    <li>Les informations que vous choisissez d'ajouter : photo de profil, photo de couverture, biographie, ville, site web, langue et thème de l'interface.</li>
+    <li>Si vous l'activez, la double authentification (clé secrète et codes de secours, stockés sous forme protégée).</li>
+  </ul>
+  <h3>Vos contenus</h3>
+  <ul>
+    <li>Publications, commentaires, réactions et enregistrements.</li>
+    <li>Statuts et stories, ainsi que les photos et vidéos qui y sont jointes (les statuts ne restent visibles que 24 heures).</li>
+    <li>Photos, vidéos, Reels, directs et leurs rediffusions lorsque vous en publiez.</li>
+    <li>Messages privés et de groupe, pièces jointes et notes vocales, échangés avec d'autres membres.</li>
+    <li>Pages, groupes, événements et annonces que vous créez ou gérez.</li>
+    <li>Données techniques nécessaires aux appels audio et vidéo : identifiants des participants et état de l'appel.</li>
+  </ul>
+  <h3>Localisation</h3>
+  <ul>
+    <li>Lors de l'inscription, nous pouvons déduire votre pays et une ville approximative à partir de votre connexion, afin d'établir des statistiques générales d'utilisation.</li>
+    <li>Votre position précise (latitude et longitude) n'est enregistrée que si vous donnez vous-même votre autorisation pour utiliser la localisation dans l'application. Vous pouvez la refuser ou la désactiver à tout moment dans les réglages du téléphone.</li>
+  </ul>
+  <h3>Notifications et sécurité</h3>
+  <ul>
+    <li>Si vous acceptez les notifications sur l'application Android, un identifiant technique de notification (jeton Firebase) est enregistré pour vous envoyer vos alertes.</li>
+    <li>Pour protéger le service, nous conservons des journaux techniques : adresse IP, date et heure de connexion, type d'appareil ou de navigateur, actions sensibles comme les tentatives de connexion et les signalements.</li>
+    <li>Un cookie de session strictement nécessaire vous maintient connecté. LineUp n'utilise pas de cookies publicitaires.</li>
+  </ul>
+
+  <h2>3. Pourquoi nous utilisons ces données</h2>
+  <ul>
+    <li>Créer et sécuriser votre compte, vous connecter et vous permettre d'utiliser LineUp.</li>
+    <li>Afficher vos publications, statuts, vidéos et messages aux personnes que vous avez choisies.</li>
+    <li>Vous envoyer les notifications que vous avez autorisées (messages, demandes d'ami, réactions, appels manqués) et les e-mails liés à votre compte (réinitialisation du mot de passe).</li>
+    <li>Assurer la sécurité : double authentification, limitation des tentatives de connexion, blocage et signalement des abus.</li>
+    <li>Comprendre l'activité générale du réseau, à partir de statistiques agrégées, pour améliorer l'application.</li>
+  </ul>
+
+  <h2>4. Qui peut voir vos informations ?</h2>
+  <ul>
+    <li>Vos informations de profil et vos contenus sont visibles par les autres membres selon les réglages et la nature de la publication (public, amis, abonnés, groupe).</li>
+    <li>Les messages privés ne sont visibles que par leurs participants, sauf signalement ou obligation légale.</li>
+    <li>Nous ne vendons ni ne louons vos données à des sociétés de publicité. LineUp n'affiche pas de publicité ciblée.</li>
+    <li>Pour faire fonctionner le service, nous faisons appel à des prestataires techniques : Render (hébergement du site), Neon (base de données PostgreSQL), Firebase Cloud Messaging de Google (notifications push) et Brevo (envoi des e-mails). Ils ne reçoivent que ce qui est nécessaire à leur tâche.</li>
+    <li>Nous pouvons transmettre des informations si la loi applicable l'exige ou pour protéger la sécurité des membres.</li>
+  </ul>
+
+  <h2>5. Combien de temps les données sont-elles conservées ?</h2>
+  <ul>
+    <li>Votre compte et vos contenus sont conservés tant que votre compte existe.</li>
+    <li>Les statuts disparaissent après 24 heures.</li>
+    <li>Les messages, publications et médias restent en ligne jusqu'à leur suppression par vous ou jusqu'à la suppression de votre compte.</li>
+    <li>Les journaux de sécurité sont conservés le temps nécessaire à la protection du service.</li>
+    <li>Des sauvegardes de sécurité de la base peuvent être conservées quelque temps avant d'être écrasées par les sauvegardes suivantes.</li>
+  </ul>
+
+  <h2>6. Sécurité de vos données</h2>
+  <ul>
+    <li>Les échanges entre votre appareil et LineUp sont chiffrés par HTTPS.</li>
+    <li>Les mots de passe sont stockés sous forme d'empreinte, et vous pouvez activer la double authentification par code à usage unique.</li>
+    <li>Les pièces jointes sont filtrées et servies avec des en-têtes de sécurité ; les tentatives de connexion sont limitées.</li>
+    <li>À notre connaissance actuelle, les messages ne bénéficient pas d'un chiffrement de bout en bout comme sur certaines messageries. Aucun système ne peut garantir une sécurité absolue.</li>
+  </ul>
+
+  <h2>7. Vos droits</h2>
+  <p>Vous pouvez à tout moment :</p>
+  <ul>
+    <li>consulter et corriger vos informations dans <strong>Paramètres → Informations personnelles</strong> ;</li>
+    <li>supprimer vos publications, commentaires, statuts ou messages ;</li>
+    <li>gérer vos amis, bloquer un membre ou le signaler ;</li>
+    <li>désactiver les notifications ou la localisation dans votre téléphone ;</li>
+    <li>demander une copie de vos données, leur correction ou leur suppression en écrivant à <a href="mailto:mamadoukabadiallo666@gmail.com">mamadoukabadiallo666@gmail.com</a>.</li>
+  </ul>
+  <p>Nous répondons dans un délai raisonnable, en général sous 30 jours.</p>
+
+  <h2 id="suppression">8. Supprimer votre compte</h2>
+  <div class="legal-card">
+    <p class="legal-top">Comment demander la suppression de votre compte LineUp</p>
+    <p>Envoyez un e-mail depuis l'adresse liée à votre compte à <a href="mailto:mamadoukabadiallo666@gmail.com?subject=Suppression%20de%20mon%20compte%20LineUp">mamadoukabadiallo666@gmail.com</a> avec l'objet « Suppression de mon compte LineUp ». Indiquez votre nom d'utilisateur.</p>
+    <p>Nous supprimerons alors votre compte, votre profil et les contenus qui y sont rattachés (publications, commentaires, réactions, statuts, médias, messages en tant qu'auteur). Les éléments que vous auriez partagés avec d'autres personnes peuvent subsister chez elles ou dans des sauvegardes de courte durée avant d'être effacés. Certaines informations peuvent être conservées si la loi nous oblige à le faire.</p>
+  </div>
+
+  <h2>9. Enfants</h2>
+  <p>LineUp n'est pas destiné aux enfants de moins de 13 ans. Si nous apprenons qu'un compte appartient à un enfant de moins de 13 ans, nous le supprimerons.</p>
+
+  <h2>10. Modification de cette politique</h2>
+  <p>Cette politique peut évoluer avec l'application. En cas de changement important, nous vous en informerons dans l'application et vous inviterons à relire cette page. La date de dernière mise à jour figure en haut.</p>
+
+  <h2>11. Nous contacter</h2>
+  <p>Pour toute question, réclamation ou demande concernant vos données : <a href="mailto:mamadoukabadiallo666@gmail.com">mamadoukabadiallo666@gmail.com</a>.</p>
+</div>
+{% endblock %}

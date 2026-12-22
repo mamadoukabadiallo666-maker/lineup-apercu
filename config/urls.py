@@ -4,11 +4,12 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 
 from config.db_storage import db_media
-from config.views import health
+from config.views import health, privacy
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("sante/", health, name="health"),
+    path("confidentialite/", privacy, name="privacy"),
     path("", include("feed.urls")),
     path("", include("accounts.urls")),
     path("", include("chat.urls")),
