@@ -214,6 +214,27 @@ class ReelComment(models.Model):
         return f"{self.author} · {self.body[:40]}"
 
 
+
+class ReelSave(models.Model):
+    reel = models.ForeignKey(Reel, on_delete=models.CASCADE, related_name="saves")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_reels")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("reel", "user")
+
+
+class ReelShare(models.Model):
+    reel = models.ForeignKey(Reel, on_delete=models.CASCADE, related_name="share_records")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reel_shares",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
 class LiveStream(models.Model):
     STATUS_CHOICES = [("created", "En préparation"), ("live", "En direct"), ("ended", "Terminé")]
     host = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="live_streams")
