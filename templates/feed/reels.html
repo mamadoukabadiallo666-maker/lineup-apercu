@@ -293,7 +293,6 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
     count = Number(count) || 0;
     card.setAttribute('data-comments-count', String(count));
     each(card.querySelectorAll('[data-reel-comment-count]'), function (el) { el.textContent = String(count); });
-    each(card.querySelectorAll('[data-reel-comment-text]'), function (el) { el.textContent = count + ' commentaires'; });
   }
   function appendComment(card, c) {
     var list = card.querySelector('[data-reel-comments-list]');
@@ -469,6 +468,128 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
     });
     var saveBtn = card.querySelector('[data-reel-save]');
     if (saveBtn) saveBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleSave(card); });
+    var shareOpen = card.querySelector('[data-reel-share]');
+    if (shareOpen) shareOpen.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var sheet = card.querySelector('[data-reel-share-sheet]');
+      if (!sheet) return;
+      var willOpen = sheet.hidden;
+      closeSheets(card);
+      sheet.hidden = !willOpen;
+    });
+    var moreOpen = card.querySelector('[data-reel-more]');
+    if (moreOpen) moreOpen.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var sheet = card.querySelector('[data-reel-more-sheet]');
+      if (!sheet) return;
+      var willOpen = sheet.hidden;
+      closeSheets(card);
+      sheet.hidden = !willOpen;
+    });
+    var copyBtn = card.querySelector('[data-share-copy]');
+    if (copyBtn) copyBtn.addEventListener('click', function (e) { e.preventDefault(); copyLink(card); sendShare(card); closeSheets(card); });
+    var copyBtn2 = card.querySelector('[data-more-copy]');
+    if (copyBtn2) copyBtn2.addEventListener('click', function (e) { e.preventDefault(); copyLink(card); closeSheets(card); });
+    var waBtn = card.querySelector('[data-share-whatsapp]');
+    if (waBtn) waBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      sendShare(card);
+      closeSheets(card);
+      window.open('https://wa.me/?text=' + encodeURIComponent(reelLink(card)), '_blank');
+    });
+    var nativeBtn = card.querySelector('[data-share-native]');
+    if (nativeBtn) nativeBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (navigator.share) { navigator.share({ title: 'Reel LineUp', url: reelLink(card) }).catch(function () {}); }
+      else { copyLink(card); }
+      sendShare(card);
+      closeSheets(card);
+    });
+    var inboxLink = card.querySelector('.reel-share-list a');
+    if (inboxLink) inboxLink.addEventListener('click', function () { sendShare(card); });
+    var moreSave = card.querySelector('[data-more-save]');
+    if (moreSave) moreSave.addEventListener('click', function (e) { e.preventDefault(); toggleSave(card); closeSheets(card); });
+    var moreHide = card.querySelector('[data-more-hide]');
+    if (moreHide) moreHide.addEventListener('click', function (e) {
+      e.preventDefault();
+      closeSheets(card);
+      var idx = cards.indexOf(card);
+      card.style.display = 'none';
+      cards.splice(idx, 1);
+      if (idx < cards.length) { reelActivate(Math.min(idx, cards.length - 1), { force: true, userTap: true }); }
+      toast('Ce reel ne sera plus affiche.');
+    });
+    var moreDelete = card.querySelector('[data-more-delete]');
+    if (moreDelete) moreDelete.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (!confirm('Supprimer ce reel ?')) return;
+      fetch(card.getAttribute('data-delete-url'), {
+        method: 'POST',
+        credentials: 'same-origin',
+        redirect: 'follow',
+        headers: { 'X-CSRFToken': csrfFrom(card) }
+      }).then(function () {
+        var idx = cards.indexOf(card);
+        card.style.display = 'none';
+        cards.splice(idx, 1);
+        if (idx < cards.length) reelActivate(Math.min(idx, cards.length - 1), { force: true, userTap: true });
+      }).catch(function (err) { toast(err.message || 'Suppression impossible.'); });
+    });
+  }
+
+  function initCard(card) {
+    initReactions(card);
+    initReelExtras(card);
+    initReelVideo(card);
+    var video = card.querySelector('.reel-video');
+    var soundBtn = card.querySelector('[data-reel-sound]');
+    if (soundBtn && video) {
+      soundBtn.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        video.muted = !video.muted;
+        reelSoundOn = !video.muted;
+        if (!video.paused) { try { video.play().catch(function () {}); } catch (e) {} }
+        soundBtn.classList.toggle('is-on', !video.muted);
+        soundBtn.setAttribute('aria-label', video.muted ? 'Activer le son' : 'Couper le son');
+      });
+    }
+    each(card.querySelectorAll('[data-reel-comment-toggle]'), function (toggle) {
+      toggle.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var panel = card.querySelector('[data-reel-comments]');
+        if (!panel) return;
+        panel.hidden = !panel.hidden;
+        if (!panel.hidden) {
+          var input = panel.querySelector('input[name="body"]');
+          if (input) setTimeout(function () { input.focus(); }, 80);
+        }
+      });
+    });
+    var form = card.querySelector('[data-reel-comment-form]');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!authGuard(card) || form._busy) return;
+        var input = form.querySelector('input[name="body"]');
+        var text = (input && input.value || '').trim();
+        if (!text) return;
+        form._busy = true;
+        var body = new URLSearchParams();
+        body.set('body', text);
+        request(form.action, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrfFrom(card) },
+          body: body
+        }).then(function (data) {
+          if (data.ok && data.comment) {
+            appendComment(card, data.comment);
+            updateCommentCount(card, data.count);
+            if (input) input.value = '';
+          }
+        }).catch(function (err) { toast(err.message || "Impossible d'envoyer le commentaire."); })
+          .then(function () { form._busy = false; });
+      });
+    }
   }
 
   var page = document.getElementById('reelsPage');
@@ -502,7 +623,8 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
     }
     card.classList.remove('is-active', 'is-waiting');
     reelSoundUi(card, false);
-    each(card.querySelectorAll('[data-reel-comments], [data-reel-share-sheet], [data-reel-more-sheet]'), function (sheet) { sheet.hidden = true; });
+    var sheet = card.querySelector('[data-reel-comments]');
+    if (sheet && !sheet.hidden) sheet.hidden = true;
     var pop = card.querySelector('[data-reaction-pop]');
     if (pop) pop.hidden = true;
   }
