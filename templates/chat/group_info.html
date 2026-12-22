@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Infos du groupe · LineUp{% endblock %}
+{% block title %}Infos du groupe Â· LineUp{% endblock %}
 {% block content %}
 <div class="narrow">
   <div class="section-head">
@@ -12,8 +12,8 @@
       <span class="avatar avatar-lg">{% if conversation.avatar %}<img src="{{ conversation.avatar.url }}" alt="">{% else %}{{ conversation.title|slice:":2"|upper }}{% endif %}</span>
       <div style="min-width:0">
         <strong style="font-size:1.05rem">{{ conversation.title|default:"Groupe sans nom" }}</strong>
-        <div class="meta">Groupe · {{ members_list|length }} participant{{ members_list|length|pluralize }}</div>
-        <div class="meta">Créé le {{ conversation.created_at|date:"d/m/Y" }}</div>
+        <div class="meta">Groupe Â· {{ members_list|length }} participant{{ members_list|length|pluralize }}</div>
+        <div class="meta">CrÃ©Ã© le {{ conversation.created_at|date:"d/m/Y" }}</div>
       </div>
     </div>
     {% if conversation.description %}
@@ -25,6 +25,57 @@
       <div class="meta" style="margin-top:4px">Vous pouvez modifier les informations du groupe.</div>
     {% endif %}
   </section>
+
+  <section class="card" style="padding:16px;margin-top:12px">
+    <strong>Lien d'invitation</strong>
+    <p class="meta" style="margin:6px 0 10px">Toute personne qui a ce lien peut rejoindre le groupe.</p>
+    <input id="invite-link" type="text" value="{{ invite_url }}" readonly style="width:100%" onclick="this.select()">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn btn-small" type="button" onclick="copyInvite()">Copier le lien</button>
+      <a class="btn btn-ghost btn-small" href="https://wa.me/?text={{ invite_url|urlencode }}" target="_blank" rel="noopener">Partager</a>
+    </div>
+    {% if is_admin %}
+      <form method="post" style="margin-top:10px" onsubmit="return confirm('Créer un nouveau lien ? L\'ancien ne fonctionnera plus.');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="newlink">
+        <button class="btn btn-ghost btn-small" type="submit">Réinitialiser le lien</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="card" style="padding:16px;margin-top:12px">
+    <strong>Notifications</strong>
+    <p class="meta" style="margin:6px 0 10px">
+      {% if is_muted %}Ce groupe est en sourdine{% if muted_until %} jusqu'au {{ muted_until|date:"d/m/Y H:i" }}{% endif %} : vous ne recevez plus ses notifications.{% else %}Vous recevez les notifications de ce groupe.{% endif %}
+    </p>
+    <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="mute">
+      <select name="duration" aria-label="Durée du mode muet">
+        <option value="8h">8 heures</option>
+        <option value="1w">1 semaine</option>
+        <option value="always">Toujours</option>
+        <option value="off"{% if not is_muted %} selected{% endif %}>Réactiver</option>
+      </select>
+      <button class="btn btn-small" type="submit">Appliquer</button>
+    </form>
+  </section>
+
+  <script>
+    function copyInvite() {
+      var field = document.getElementById('invite-link');
+      if (!field) return;
+      field.select();
+      field.setSelectionRange(0, 99999);
+      var done = function () { field.blur(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(field.value).then(done, function () { try { document.execCommand('copy'); } catch (e) {} done(); });
+      } else {
+        try { document.execCommand('copy'); } catch (e) {}
+        done();
+      }
+    }
+  </script>
 
   {% if can_edit_info %}
     <details class="card" style="padding:16px;margin-top:12px">
@@ -51,7 +102,7 @@
         <input type="hidden" name="action" value="describe">
         <p>
           <label for="group-description">Description</label>
-          <textarea id="group-description" name="description" rows="3" maxlength="500" placeholder="Décrivez le groupe en quelques mots">{{ conversation.description }}</textarea>
+          <textarea id="group-description" name="description" rows="3" maxlength="500" placeholder="DÃ©crivez le groupe en quelques mots">{{ conversation.description }}</textarea>
         </p>
         <button class="btn btn-small" type="submit">Enregistrer</button>
       </form>
@@ -67,7 +118,7 @@
         <p>
           <label for="group-members">Noms d'utilisateur</label>
           <input id="group-members" type="text" name="members" placeholder="amina, moussa, fatou" autocomplete="off">
-          <span class="meta">Séparez les noms par des virgules.</span>
+          <span class="meta">SÃ©parez les noms par des virgules.</span>
         </p>
         <button class="btn btn-small" type="submit">Ajouter au groupe</button>
       </form>
@@ -76,7 +127,7 @@
 
   {% if is_admin %}
     <details class="card" style="padding:16px;margin-top:12px">
-      <summary style="cursor:pointer"><strong>Paramètres du groupe</strong></summary>
+      <summary style="cursor:pointer"><strong>ParamÃ¨tres du groupe</strong></summary>
       <form method="post" class="form" style="margin-top:12px">
         {% csrf_token %}
         <input type="hidden" name="action" value="permissions">
@@ -116,10 +167,10 @@
         <div class="row-main">
           <a class="name" href="{% url 'profile' member.user.username %}">{{ member.user.profile.name }}{% if member.user_id == user.pk %} (Vous){% endif %}</a>
           <div class="meta">
-            {% if member.user_id == conversation.created_by_id %}Créateur du groupe
+            {% if member.user_id == conversation.created_by_id %}CrÃ©ateur du groupe
             {% elif member.is_admin %}Administrateur
             {% else %}Membre{% endif %}
-            · @{{ member.user.username }}
+            Â· @{{ member.user.username }}
           </div>
         </div>
         {% if is_admin and member.user_id != user.pk %}
@@ -160,7 +211,7 @@
   </form>
 
   {% if is_creator %}
-    <form method="post" style="margin-top:10px" onsubmit="return confirm('Supprimer le groupe pour tous les participants ? Cette action est définitive.');">
+    <form method="post" style="margin-top:10px" onsubmit="return confirm('Supprimer le groupe pour tous les participants ? Cette action est dÃ©finitive.');">
       {% csrf_token %}
       <input type="hidden" name="action" value="delete">
       <button class="btn btn-ghost" type="submit" style="color:#ff6b6b">Supprimer le groupe</button>
