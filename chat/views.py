@@ -585,6 +585,37 @@ def _notify_group(conversation, actor, text):
 
 
 @login_required
+def group_call(request, pk):
+    """Appel audio ou vidéo avec un participant du groupe, façon WhatsApp."""
+    conversation = get_object_or_404(Conversation, pk=pk, kind="group")
+    _membership_or_404(conversation, request.user)
+    kind = "video" if (request.GET.get("kind") or "").lower() == "video" else "audio"
+    try:
+        target_id = int(request.GET.get("to") or 0)
+    except (TypeError, ValueError):
+        target_id = 0
+    target = (
+        conversation.members.exclude(pk=request.user.pk).filter(pk=target_id).first()
+    )
+    if target is None or is_blocked_between(request.user, target):
+        flash.warning(request, "Choisissez le participant à appeler.")
+        return redirect("group_info", pk=conversation.pk)
+    private = (
+        Conversation.objects.filter(kind="private", participants__user=request.user)
+        .filter(participants__user=target)
+        .first()
+    )
+    if private is None:
+        private = Conversation.objects.create(kind="private", created_by=request.user)
+        Participant.objects.create(
+            conversation=private, user=request.user, role="admin"
+        )
+        Participant.objects.create(conversation=private, user=target, role="member")
+    lien = f"{reverse('conversation', args=[private.pk])}?appel={kind}"
+    return redirect(lien)
+
+
+@login_required
 def join_group(request, code):
     """Rejoint un groupe avec le lien d'invitation, comme sur WhatsApp."""
     conversation = get_object_or_404(Conversation, kind="group", invite_code=code)
