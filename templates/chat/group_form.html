@@ -5,7 +5,41 @@
   <h1>Nouveau groupe</h1>
   <form class="card form" method="post" enctype="multipart/form-data">
     {% csrf_token %}
-    {{ form.as_p }}
+    <p>
+      <label for="id_title">Nom du groupe</label>
+      {{ form.title }}
+    </p>
+    <p>
+      <label for="id_avatar">Photo du groupe (facultatif)</label>
+      {{ form.avatar }}
+    </p>
+    <p>
+      <label for="id_description">Description (facultatif)</label>
+      {{ form.description }}
+    </p>
+
+    <h2 class="subhead">Participants</h2>
+    <p class="meta">Choisissez les amis à ajouter. Vous pourrez en ajouter d'autres après la création.</p>
+    <div class="list">
+      {% for friend in friends %}
+        <label class="row" style="cursor:pointer;align-items:center;gap:12px">
+          <input type="checkbox" name="member" value="{{ friend.username }}" style="width:20px;height:20px;flex:none">
+          <span class="avatar">{% if friend.profile.avatar %}<img src="{{ friend.profile.avatar.url }}" alt="">{% else %}{{ friend.profile.initials }}{% endif %}</span>
+          <span class="row-main">
+            <span class="name">{{ friend.profile.name }}</span>
+            <span class="meta">@{{ friend.username }}</span>
+          </span>
+        </label>
+      {% empty %}
+        <p class="meta">Vous n'avez pas encore d'amis à ajouter.</p>
+      {% endfor %}
+    </div>
+
+    <p>
+      <label for="id_members">Ou saisir des noms d'utilisateur</label>
+      {{ form.members }}
+    </p>
+
     <div class="form-actions">
       <a class="btn btn-ghost" href="{% url 'inbox' %}">Annuler</a>
       <button class="btn" type="submit">Créer le groupe</button>
