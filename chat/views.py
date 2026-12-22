@@ -20,21 +20,6 @@ from .forms import GroupForm
 from .models import Call, Conversation, Message, MessageReaction, Participant
 
 
-def _debug_trace(view):
-    """Temporaire : renvoie la trace d'erreur en texte pour diagnostiquer."""
-    def _wrapped(request, *args, **kwargs):
-        try:
-            return view(request, *args, **kwargs)
-        except Exception:
-            import traceback
-            from django.http import HttpResponse
-            return HttpResponse(traceback.format_exc(), content_type="text/plain; charset=utf-8", status=500)
-    _wrapped.__name__ = getattr(view, "__name__", "wrapped")
-    return _wrapped
-
-
-
-
 def _membership_or_404(conversation, user):
     participant = conversation.participants.filter(user=user).first()
     if participant is None:
@@ -164,7 +149,6 @@ def inbox(request):
     )
 
 
-@_debug_trace
 @login_required
 def groups_home(request):
     conversations = (
@@ -212,7 +196,6 @@ def start_private(request, username):
     return redirect("conversation", pk=conversation.pk)
 
 
-@_debug_trace
 @login_required
 def create_group(request):
     form = GroupForm(request.POST or None, request.FILES or None)
@@ -259,12 +242,11 @@ def create_group(request):
     friends = (
         User.objects.filter(pk__in=friend_ids(request.user))
         .select_related("profile")
-        .order_by("profile__name")
+        .order_by("profile__display_name")
     )
     return render(request, "chat/group_form.html", {"form": form, "friends": friends})
 
 
-@_debug_trace
 @login_required
 def conversation(request, pk):
     # Adresse versionnée : force le téléphone à recharger la dernière page de discussion.
@@ -602,7 +584,6 @@ def _notify_group(conversation, actor, text):
         pass
 
 
-@_debug_trace
 @login_required
 def group_call(request, pk):
     """Appel audio ou vidéo avec un participant du groupe, façon WhatsApp."""
@@ -655,7 +636,6 @@ def join_group(request, code):
     return redirect("conversation", pk=conversation.pk)
 
 
-@_debug_trace
 @login_required
 def group_info(request, pk):
     conversation = get_object_or_404(Conversation, pk=pk, kind="group")
@@ -905,7 +885,7 @@ def group_info(request, pk):
         "friends": User.objects.filter(pk__in=friend_ids(request.user))
         .exclude(pk__in=conversation.participants.values_list("user_id", flat=True))
         .select_related("profile")
-        .order_by("profile__name"),
+        .order_by("profile__display_name"),
         "is_muted": participant.is_muted,
         "muted_until": participant.muted_until,
     }
