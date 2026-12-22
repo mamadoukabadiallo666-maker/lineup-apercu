@@ -19,7 +19,7 @@ from chat.models import Conversation, Message
 from notifications.services import notify
 
 from .forms import CommentForm, PostForm, ReelForm
-from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelComment, ReelLike, SavedPost, Share
+from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelComment, ReelLike, ReelSave, ReelShare, SavedPost, Share
 from config.uploads import validate_upload
 
 from .services import visible_posts_for
@@ -406,7 +406,7 @@ def _visible_reels(user):
     from accounts.models import blocked_user_ids
 
     queryset = Reel.objects.select_related("author__profile").prefetch_related(
-        "likes", "comments__author__profile"
+        "likes", "comments__author__profile", "saves", "share_records"
     )
     if getattr(user, "is_authenticated", False):
         queryset = queryset.exclude(author_id__in=blocked_user_ids(user))
@@ -426,6 +426,12 @@ def _decorate_reels(reels, user):
         reel.can_delete = getattr(user, "is_authenticated", False) and reel.author_id == user.id
         reel.comment_items = list(reel.comments.all())
         reel.comment_count = len(reel.comment_items)
+        reel.share_count = reel.share_records.count()
+        reel.saved = (
+            ReelSave.objects.filter(reel=reel, user=user).exists()
+            if getattr(user, "is_authenticated", False)
+            else False
+        )
     return reels
 
 
@@ -550,6 +556,32 @@ def reel_comment(request, pk):
             }
         )
     return redirect(f"{reverse('reels')}#reel-{reel.pk}")
+
+
+@login_required
+@require_POST
+def reel_save(request, pk):
+    reel = get_object_or_404(_visible_reels(request.user), pk=pk)
+    saved, created = ReelSave.objects.get_or_create(reel=reel, user=request.user)
+    if not created:
+        saved.delete()
+    return JsonResponse({"ok": True, "saved": created})
+
+
+@login_required
+@require_POST
+def reel_share(request, pk):
+    reel = get_object_or_404(_visible_reels(request.user), pk=pk)
+    ReelShare.objects.create(reel=reel, user=request.user)
+    if reel.author_id != request.user.pk:
+        notify(
+            reel.author,
+            request.user,
+            "share",
+            f"{request.user.profile.name} a partage votre reel.",
+            reverse("reels") + f"#reel-{reel.pk}",
+        )
+    return JsonResponse({"ok": True, "shares": reel.share_records.count()})
 
 
 @login_required
