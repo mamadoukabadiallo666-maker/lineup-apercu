@@ -98,7 +98,7 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
 {% for reel in reels %}
   <article class="reel-slide" id="reel-{{ reel.pk }}" data-reel-id="{{ reel.pk }}" data-react-url="{% url 'reel_react' reel.pk %}" data-comment-url="{% url 'reel_comment' reel.pk %}" data-save-url="{% url 'reel_save' reel.pk %}" data-share-url="{% url 'reel_share' reel.pk %}" data-delete-url="{% url 'reel_delete' reel.pk %}" data-authenticated="{% if user.is_authenticated %}1{% else %}0{% endif %}" data-login-url="{% url 'login' %}" data-my-reaction="{{ reel.mine }}" data-saved="{% if reel.saved %}1{% else %}0{% endif %}" data-reactions-count="{{ reel.rxn_total }}" data-comments-count="{{ reel.comment_count }}" data-shares-count="{{ reel.share_count }}">
     <div class="reel-slide-inner">
-      <video class="reel-video" src="{{ reel.video.url }}" playsinline loop muted preload="{% if user.profile.data_saver %}none{% else %}auto{% endif %}"></video>
+      <video class="reel-video" src="{{ reel.video.url }}" playsinline loop muted preload="none"></video>
       <div class="reel-shade"></div>
       <div class="reel-spinner" aria-hidden="true"></div>
       <div class="reel-heart" data-reel-heart><svg viewBox="0 0 24 24" fill="#f3425f"><path d="M12 21s-7.5-4.6-9.3-9A5.2 5.2 0 0 1 12 6.6 5.2 5.2 0 0 1 21.3 12C19.5 16.4 12 21 12 21z"/></svg></div>
