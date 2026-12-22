@@ -1,5 +1,9 @@
+import hashlib
 import io
 import mimetypes
+import os
+import tempfile
+import threading
 
 from django.conf import settings
 from django.core.files.base import File
@@ -29,6 +33,7 @@ class DatabaseStorage(Storage):
             name=name,
             defaults={"content": data, "size": len(data), "content_type": content_type},
         )
+        _media_cache_forget(name)
         return name
 
     def _open(self, name, mode="rb"):
@@ -114,11 +119,82 @@ def _media_response(request, data, content_type):
     response["Accept-Ranges"] = "bytes"
     if status == 206:
         response["Content-Range"] = f"bytes {start}-{end}/{total}"
-    response["Cache-Control"] = "private, max-age=86400"
+    response["Cache-Control"] = "private, max-age=604800"
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Security-Policy"] = "default-src 'none'; sandbox"
     response["Content-Disposition"] = "inline"
     return response
+
+
+
+# ---------------------------------------------------------------------------
+# Cache local des photos, videos et sons : le serveur garde une copie des
+# fichiers deja envoyes pour ne plus les redemander a Neon a chaque visite.
+# Le cache est propre a l'instance Render et se vide tout seul au redemarrage.
+# ---------------------------------------------------------------------------
+_MEDIA_CACHE_DIR = os.path.join(tempfile.gettempdir(), "lineup-media-cache")
+_MEDIA_CACHE_LIMIT = 220 * 1024 * 1024
+_MEDIA_CACHE_MAX_ITEM = 32 * 1024 * 1024
+_MEDIA_CACHE_LOCK = threading.Lock()
+
+
+def _media_cache_path(name):
+    key = hashlib.sha256(name.encode("utf-8", "ignore")).hexdigest()
+    return os.path.join(_MEDIA_CACHE_DIR, key)
+
+
+def _media_cache_read(name):
+    try:
+        p = _media_cache_path(name)
+        if os.path.isfile(p):
+            try:
+                os.utime(p, None)
+            except OSError:
+                pass
+            with open(p, "rb") as f:
+                return f.read()
+    except Exception:
+        return None
+    return None
+
+
+def _media_cache_write(name, data):
+    if len(data) > _MEDIA_CACHE_MAX_ITEM:
+        return
+    try:
+        with _MEDIA_CACHE_LOCK:
+            os.makedirs(_MEDIA_CACHE_DIR, exist_ok=True)
+            p = _media_cache_path(name)
+            tmp = p + ".part"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, p)
+            items = []
+            total = 0
+            for entry in os.scandir(_MEDIA_CACHE_DIR):
+                if entry.is_file():
+                    st = entry.stat()
+                    items.append((st.st_mtime, st.st_size, entry.path))
+                    total += st.st_size
+            if total > _MEDIA_CACHE_LIMIT:
+                items.sort()
+                for mt, size, fp in items:
+                    try:
+                        os.remove(fp)
+                        total -= size
+                    except OSError:
+                        pass
+                    if total <= _MEDIA_CACHE_LIMIT:
+                        break
+    except Exception:
+        pass
+
+
+def _media_cache_forget(name):
+    try:
+        os.remove(_media_cache_path(name))
+    except OSError:
+        pass
 
 
 def db_media(request, path):
@@ -126,6 +202,10 @@ def db_media(request, path):
     from accounts.models import StoredFile
 
     ext, content_type = _safe_media_type(path)
+    if content_type:
+        cached = _media_cache_read(path)
+        if cached is not None:
+            return _media_response(request, cached, content_type)
     record = StoredFile.objects.filter(name=path).first()
     if record is not None:
         if not content_type:
@@ -133,6 +213,8 @@ def db_media(request, path):
             if stored_type.startswith("image/"):
                 content_type = stored_type
         data = bytes(record.content)
+        if content_type:
+            _media_cache_write(path, data)
         return _media_response(request, data, content_type or "application/octet-stream")
     from django.views.static import serve as static_serve
 
