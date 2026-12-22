@@ -52,9 +52,9 @@ body { padding-bottom: 0 !important; }
   <a class="back" href="{% url 'inbox' %}" aria-label="Retour">
     <svg class="icon"><use href="#i-back"></use></svg>
   </a>
-  <span class="avatar avatar-sm">{{ title|slice:":2"|upper }}</span>
+  {% if conversation.kind == "group" %}<a class="avatar avatar-sm" href="{% url 'group_info' conversation.pk %}" aria-label="Infos du groupe">{{ title|slice:":2"|upper }}</a>{% else %}<span class="avatar avatar-sm">{{ title|slice:":2"|upper }}</span>{% endif %}
   <div class="chat-head-main">
-    <strong>{{ title }}</strong>
+    {% if conversation.kind == "group" %}<a href="{% url 'group_info' conversation.pk %}" style="color:inherit;text-decoration:none"><strong>{{ title }}</strong></a>{% else %}<strong>{{ title }}</strong>{% endif %}
     <span class="meta" id="chat-presence">{% if typing_names %}{% for name in typing_names %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if typing_names|length > 1 %} écrivent…{% else %} écrit…{% endif %}{% elif conversation.kind == "group" %}{{ members|length }} membres{% else %}Discussion privée{% endif %}</span>
   </div>
   {% if conversation.kind == "private" and call_peer %}
@@ -67,7 +67,7 @@ body { padding-bottom: 0 !important; }
     <div class="group-actions">
       <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel vidéo" aria-label="Appel vidéo"><svg class="icon"><use href="#i-video"></use></svg></a>
       <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel audio" aria-label="Appel audio"><svg class="icon"><use href="#i-phone"></use></svg></a>
-      <a class="icon-btn" href="{% url 'group_info' conversation.pk %}" title="Infos du groupe" aria-label="Infos du groupe"><svg class="icon"><use href="#i-users"></use></svg></a>
+      <a class="icon-btn" href="{% url 'group_info' conversation.pk %}" title="Options du groupe" aria-label="Options du groupe"><svg class="icon"><use href="#i-more"></use></svg></a>
     </div>
   {% endif %}</div>
 
