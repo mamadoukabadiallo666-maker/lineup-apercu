@@ -115,6 +115,7 @@ def signup(request):
     return render(request, "accounts/signup.html", {"form": form})
 
 
+@login_required
 def profile(request, username):
     account = get_object_or_404(
         User.objects.select_related("profile"), username=username

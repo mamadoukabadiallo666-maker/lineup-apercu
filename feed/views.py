@@ -84,6 +84,7 @@ def home(request):
     return _home_view(request)
 
 
+@login_required
 def explore(request):
     queryset = (
         visible_posts_for(request.user)
@@ -117,6 +118,7 @@ def post_create(request):
     return render(request, "feed/post_form.html", {"form": form})
 
 
+@login_required
 def post_detail(request, pk):
     post = get_object_or_404(
         visible_posts_for(request.user).prefetch_related(

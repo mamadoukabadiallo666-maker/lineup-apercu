@@ -149,3 +149,40 @@ class PresenceMiddleware:
                 except Exception:
                     pass
         return self.get_response(request)
+
+
+class AccountGateMiddleware:
+    """Ferme tout LineUp aux visiteurs qui n'ont pas de compte connecte.
+
+    Seules restent ouvertes les pages necessaires pour entrer ou creer son
+    compte, la page de confidentialite, la sante du service et les fichiers
+    de style. Toute autre adresse renvoie vers la page de connexion.
+    """
+
+    PUBLIC_PREFIXES = (
+        "/static/",
+        "/connexion/",
+        "/inscription/",
+        "/deconnexion/",
+        "/mot-de-passe-oublie/",
+        "/reinitialiser/",
+        "/confidentialite/",
+        "/sante/",
+        "/favicon",
+        "/admin/",
+        "/notifications/sondage/",
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            return self.get_response(request)
+        path = request.path_info or "/"
+        if path.startswith(self.PUBLIC_PREFIXES):
+            return self.get_response(request)
+        from django.contrib.auth.views import redirect_to_login
+
+        return redirect_to_login(request.get_full_path())

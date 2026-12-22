@@ -241,6 +241,7 @@ def _serialize_story(story, request, seen):
     }
 
 
+@login_required
 def story_detail(request, pk):
     stories = list(_visible_stories(request.user).order_by("created_at"))
     story = next((s for s in stories if s.pk == pk), None)

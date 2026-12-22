@@ -10,11 +10,13 @@ from .forms import EventForm, ListingForm, PageForm
 from .models import Event, EventAttendee, Listing, Page, PageFollow
 
 
+@login_required
 def page_list(request):
     pages = Page.objects.annotate(nb=Count("followers")).order_by("-nb")
     return render(request, "directory/page_list.html", {"pages": pages})
 
 
+@login_required
 def page_detail(request, pk):
     from feed.models import Comment, Reaction, Share
 
@@ -81,6 +83,7 @@ def toggle_page_follow(request, pk):
     return redirect("page_detail", pk=page.pk)
 
 
+@login_required
 def event_list(request):
     events = Event.objects.filter(visibility="public").annotate(
         nb=Count("attendees")
@@ -95,6 +98,7 @@ def _visible_events(user):
     return queryset.filter(visibility="public")
 
 
+@login_required
 def event_detail(request, pk):
     event = get_object_or_404(_visible_events(request.user), pk=pk)
     attendance = None
@@ -162,6 +166,7 @@ def rsvp_event(request, pk):
     return redirect("event_detail", pk=event.pk)
 
 
+@login_required
 def listing_list(request):
     listings = Listing.objects.filter(status="active").select_related("seller", "seller__profile")
     category = request.GET.get("categorie", "").strip()
@@ -174,6 +179,7 @@ def listing_list(request):
     )
 
 
+@login_required
 def listing_detail(request, pk):
     listing = get_object_or_404(
         Listing.objects.select_related("seller", "seller__profile"), pk=pk

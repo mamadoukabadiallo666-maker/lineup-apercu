@@ -55,6 +55,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "config.middleware.AccountGateMiddleware",
     "config.middleware.InterfaceLanguageMiddleware",
     "config.middleware.PresenceMiddleware",
     "config.middleware.AdminLoginThrottleMiddleware",
