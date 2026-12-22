@@ -124,7 +124,7 @@ def run_backup(reason="auto"):
 
 
 def maybe_run_daily_backup():
-    """Lance une sauvegarde si la derniere date de plus de 20 heures."""
+    """Lance une sauvegarde si la derniere date de plus de 3 jours (consomme moins de donnees Neon)."""
     from django.core.cache import cache
 
     from .models import BackupRecord
@@ -137,8 +137,7 @@ def maybe_run_daily_backup():
         pass
     try:
         last = BackupRecord.objects.filter(status="sent").order_by("-created_at").first()
-        today = timezone.localtime().date()
-        if last and timezone.localtime(last.created_at).date() == today:
+        if last and (timezone.now() - last.created_at) < timedelta(days=3):
             return None
         result = run_backup(reason="auto")
         try:
