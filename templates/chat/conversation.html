@@ -15,6 +15,10 @@
 .call-chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: .75rem; font-weight: 600; color: #aebac1; background: #202c33; border: 1px solid #2a3942; border-radius: 999px; padding: 5px 10px; }
 .call-chip .icon { width: 14px; height: 14px; }
 .call-chip.missed { color: #f28b82; background: #2a1f22; border-color: #4a2a2a; }
+/* Groupe : icones d'appel dans l'en-tete, avec de l'espace. */
+.chat-head .group-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: 0 0 auto; }
+.chat-head .group-actions .icon-btn { width: 42px; height: 42px; }
+.chat-head .group-actions .icon-btn .icon { width: 25px; height: 25px; }
 /* Messages système : au centre, comme sur WhatsApp. */
 .msg.wa-sys { display: block !important; width: 100%; max-width: 100%; text-align: center; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 6px 0; }
 .msg.wa-sys .bubble { display: inline-block; background: #1f2c33 !important; color: #9fb0b8 !important; font-size: .78rem; font-weight: 500; text-align: center; border-radius: 8px; padding: 5px 11px; max-width: 88%; box-shadow: none !important; }
@@ -60,18 +64,12 @@ body { padding-bottom: 0 !important; }
     </div>
   {% endif %}
   {% if conversation.kind == "group" %}
-    <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel vidéo" aria-label="Appel vidéo"><svg class="icon"><use href="#i-video"></use></svg></a>
-    <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel audio" aria-label="Appel audio"><svg class="icon"><use href="#i-phone"></use></svg></a>
-    <a class="icon-btn" href="{% url 'group_info' conversation.pk %}" title="Infos du groupe" aria-label="Infos du groupe"><svg class="icon"><use href="#i-users"></use></svg></a>
-  {% endif %}
-  {% if conversation.kind == "group" and can_add %}
-    <form class="add-member" method="post" action="{% url 'add_member' conversation.pk %}">
-      {% csrf_token %}
-      <input type="text" name="username" placeholder="@pseudo" aria-label="Ajouter un membre">
-      <button class="btn btn-small" type="submit">+</button>
-    </form>
-  {% endif %}
-</div>
+    <div class="group-actions">
+      <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel vidéo" aria-label="Appel vidéo"><svg class="icon"><use href="#i-video"></use></svg></a>
+      <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel audio" aria-label="Appel audio"><svg class="icon"><use href="#i-phone"></use></svg></a>
+      <a class="icon-btn" href="{% url 'group_info' conversation.pk %}" title="Infos du groupe" aria-label="Infos du groupe"><svg class="icon"><use href="#i-users"></use></svg></a>
+    </div>
+  {% endif %}</div>
 
 {% if pinned %}
   <div class="pinned">
