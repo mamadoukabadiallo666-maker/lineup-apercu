@@ -1,229 +1,376 @@
 {% extends "base.html" %}
 {% block title %}Infos du groupe · LineUp{% endblock %}
+{% block main_class %}chat-main{% endblock %}
 {% block content %}
-<div class="narrow">
-  <div class="section-head">
-    <h1>Infos du groupe</h1>
-    <a class="btn btn-ghost btn-small" href="{% url 'conversation' conversation.pk %}">Discussion</a>
+<style>
+.gi-wrap { max-width: 720px; margin: 0 auto; padding: 0 0 30px; }
+.gi-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #111b21; border-bottom: 1px solid #2a3942; position: sticky; top: 0; z-index: 5; }
+.gi-head a { color: #d1d7db; display: flex; align-items: center; }
+.gi-head .icon { width: 22px; height: 22px; }
+.gi-head strong { font-size: 1.02rem; }
+.gi-hero { text-align: center; padding: 22px 16px 6px; }
+.gi-hero .avatar-big { width: 116px; height: 116px; border-radius: 50%; overflow: hidden; margin: 0 auto 12px; background: #2a3942; display: flex; align-items: center; justify-content: center; font-size: 2.3rem; font-weight: 700; color: #d1d7db; }
+.gi-hero .avatar-big img { width: 100%; height: 100%; object-fit: cover; }
+.gi-hero h1 { font-size: 1.35rem; margin: 0 0 4px; font-weight: 700; }
+.gi-hero .gi-sub { color: #8696a0; font-size: .86rem; }
+.gi-actions { display: flex; justify-content: center; gap: 14px; padding: 18px 10px 6px; flex-wrap: wrap; }
+.gi-act { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 78px; text-decoration: none; color: #00a884; }
+.gi-act span { font-size: .72rem; color: #aebac1; font-weight: 600; text-align: center; line-height: 1.15; }
+.gi-act .gi-circle { width: 54px; height: 54px; border-radius: 50%; background: #202c33; display: flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
+.gi-act .gi-circle .icon { width: 24px; height: 24px; }
+.gi-card { background: #111b21; border: 1px solid #222f38; border-radius: 12px; margin: 12px 12px 0; overflow: hidden; }
+.gi-desc { padding: 14px 16px; color: #e9edef; font-size: .92rem; line-height: 1.45; }
+.gi-desc .gi-label { color: #8696a0; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 5px; }
+.gi-row { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-top: 1px solid #222f38; color: #e9edef; text-decoration: none; width: 100%; background: none; text-align: left; cursor: pointer; }
+.gi-row:first-child { border-top: 0; }
+.gi-row .icon { width: 22px; height: 22px; color: #8696a0; flex: 0 0 auto; }
+.gi-row .gi-main { flex: 1 1 auto; min-width: 0; }
+.gi-row .gi-title { font-size: .95rem; font-weight: 600; }
+.gi-row .gi-note { font-size: .78rem; color: #8696a0; margin-top: 2px; }
+.gi-row .gi-chev { width: 18px; height: 18px; color: #8696a0; }
+details.gi-details > summary { list-style: none; }
+details.gi-details > summary::-webkit-details-marker { display: none; }
+.gi-panel { padding: 6px 16px 16px; border-top: 1px solid #222f38; }
+.gi-participants { margin-top: 12px; }
+.gi-participants .gi-p-title { padding: 0 16px 8px; color: #8696a0; font-size: .82rem; font-weight: 600; }
+.gi-p-row { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-top: 1px solid #1b262c; }
+.gi-p-row:first-of-type { border-top: 0; }
+.gi-p-row .avatar { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: #2a3942; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #d1d7db; flex: 0 0 auto; }
+.gi-p-row .avatar img { width: 100%; height: 100%; object-fit: cover; }
+.gi-p-row .gi-p-main { flex: 1 1 auto; min-width: 0; }
+.gi-p-row .gi-p-name { font-size: .95rem; font-weight: 600; color: #e9edef; text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gi-p-row .gi-p-role { font-size: .76rem; color: #8696a0; }
+.gi-p-row .gi-p-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.gi-mini { font-size: .72rem; padding: 5px 10px; border-radius: 999px; background: #202c33; color: #aebac1; border: 1px solid #2a3942; cursor: pointer; }
+.gi-mini.danger { color: #f28b82; }
+.gi-search { display: none; padding: 8px 12px 0; }
+.gi-search input { width: 100%; padding: 10px 14px; border-radius: 999px; border: 1px solid #2a3942; background: #202c33; color: #e9edef; }
+.gi-danger { margin: 16px 12px 0; }
+.gi-danger form { margin: 0; }
+.gi-danger button { width: 100%; padding: 14px; border-radius: 12px; background: #111b21; border: 1px solid #222f38; color: #f28b82; font-weight: 600; font-size: .95rem; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.gi-danger button + button { margin-top: 10px; }
+.gi-danger .icon { width: 20px; height: 20px; }
+.gi-sheet { display: none; }
+.gi-sheet.open { display: block; }
+</style>
+<div class="gi-wrap">
+  <div class="gi-head">
+    <a href="{% url 'conversation' conversation.pk %}" aria-label="Retour"><svg class="icon"><use href="#i-back"></use></svg></a>
+    <strong>Infos du groupe</strong>
+  </div>
+  <div class="gi-hero">
+    <div class="avatar-big">{% if conversation.avatar %}<img src="{{ conversation.avatar.url }}" alt="">{% else %}{{ conversation.title|slice:":2"|upper }}{% endif %}</div>
+    <h1>{{ conversation.title|default:"Groupe sans nom" }}</h1>
+    <div class="gi-sub">Groupe · {{ members_list|length }} participant{{ members_list|length|pluralize }} · créé le {{ conversation.created_at|date:"d/m/Y" }}</div>
   </div>
 
-  <section class="card" style="padding:18px">
-    <div style="display:flex;gap:14px;align-items:center">
-      <span class="avatar avatar-lg">{% if conversation.avatar %}<img src="{{ conversation.avatar.url }}" alt="">{% else %}{{ conversation.title|slice:":2"|upper }}{% endif %}</span>
-      <div style="min-width:0">
-        <strong style="font-size:1.05rem">{{ conversation.title|default:"Groupe sans nom" }}</strong>
-        <div class="meta">Groupe · {{ members_list|length }} participant{{ members_list|length|pluralize }}</div>
-        <div class="meta">Créé le {{ conversation.created_at|date:"d/m/Y" }}</div>
-      </div>
-    </div>
-    {% if conversation.description %}
-      <p style="margin:14px 0 0">{{ conversation.description|linebreaksbr }}</p>
-    {% else %}
-      <p class="meta" style="margin:14px 0 0">Aucune description.</p>
+  <div class="gi-actions">
+    <a class="gi-act" href="#appels" onclick="showCalls('video')">
+      <span class="gi-circle"><svg class="icon"><use href="#i-video"></use></svg></span>
+      <span>Appel vidéo</span>
+    </a>
+    <a class="gi-act" href="#appels" onclick="showCalls('audio')">
+      <span class="gi-circle"><svg class="icon"><use href="#i-phone"></use></svg></span>
+      <span>Appel audio</span>
+    </a>
+    {% if can_add %}
+    <a class="gi-act" href="#ajouter" onclick="openDetails('ajouter')">
+      <span class="gi-circle"><svg class="icon"><use href="#i-userplus"></use></svg></span>
+      <span>Ajouter</span>
+    </a>
     {% endif %}
+    <a class="gi-act" href="#recherche" onclick="toggleSearch()">
+      <span class="gi-circle"><svg class="icon"><use href="#i-search"></use></svg></span>
+      <span>Rechercher</span>
+    </a>
+  </div>
+
+  <div class="gi-search" id="gi-search-box">
+    <input id="gi-search-input" type="search" placeholder="Rechercher un participant" oninput="filterMembers(this.value)" autocomplete="off">
+  </div>
+
+  <div class="gi-card">
+    <div class="gi-desc">
+      <div class="gi-label">Description</div>
+      {% if conversation.description %}{{ conversation.description|linebreaksbr }}{% else %}<span style="color:#8696a0">Ajoutez une description du groupe.</span>{% endif %}
+    </div>
     {% if can_edit_info %}
-      <div class="meta" style="margin-top:4px">Vous pouvez modifier les informations du groupe.</div>
-    {% endif %}
-  </section>
-
-  <section class="card" style="padding:16px;margin-top:12px">
-    <strong>Lien d'invitation</strong>
-    <p class="meta" style="margin:6px 0 10px">Toute personne qui a ce lien peut rejoindre le groupe.</p>
-    <input id="invite-link" type="text" value="{{ invite_url }}" readonly style="width:100%" onclick="this.select()">
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      <button class="btn btn-small" type="button" onclick="copyInvite()">Copier le lien</button>
-      <a class="btn btn-ghost btn-small" href="https://wa.me/?text={{ invite_url|urlencode }}" target="_blank" rel="noopener">Partager</a>
-    </div>
-    {% if is_admin %}
-      <form method="post" style="margin-top:10px" onsubmit="return confirm('Créer un nouveau lien ? L\'ancien ne fonctionnera plus.');">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="newlink">
-        <button class="btn btn-ghost btn-small" type="submit">Réinitialiser le lien</button>
-      </form>
-    {% endif %}
-  </section>
-
-  <section class="card" style="padding:16px;margin-top:12px">
-    <strong>Notifications</strong>
-    <p class="meta" style="margin:6px 0 10px">
-      {% if is_muted %}Ce groupe est en sourdine{% if muted_until %} jusqu'au {{ muted_until|date:"d/m/Y H:i" }}{% endif %} : vous ne recevez plus ses notifications.{% else %}Vous recevez les notifications de ce groupe.{% endif %}
-    </p>
-    <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="mute">
-      <select name="duration" aria-label="Durée du mode muet">
-        <option value="8h">8 heures</option>
-        <option value="1w">1 semaine</option>
-        <option value="always">Toujours</option>
-        <option value="off"{% if not is_muted %} selected{% endif %}>Réactiver</option>
-      </select>
-      <button class="btn btn-small" type="submit">Appliquer</button>
-    </form>
-  </section>
-
-  <script>
-    function copyInvite() {
-      var field = document.getElementById('invite-link');
-      if (!field) return;
-      field.select();
-      field.setSelectionRange(0, 99999);
-      var done = function () { field.blur(); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(field.value).then(done, function () { try { document.execCommand('copy'); } catch (e) {} done(); });
-      } else {
-        try { document.execCommand('copy'); } catch (e) {}
-        done();
-      }
-    }
-  </script>
-
-  {% if can_edit_info %}
-    <details class="card" style="padding:16px;margin-top:12px">
-      <summary style="cursor:pointer"><strong>Modifier le nom et la photo</strong></summary>
-      <form method="post" enctype="multipart/form-data" class="form" style="margin-top:12px">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="rename">
-        <p>
-          <label for="group-title">Nom du groupe</label>
-          <input id="group-title" type="text" name="title" value="{{ conversation.title }}" maxlength="80" required>
-        </p>
-        <p>
-          <label for="group-avatar">Nouvelle photo (facultatif)</label>
-          <input id="group-avatar" type="file" name="avatar" accept="image/*">
-        </p>
-        <button class="btn btn-small" type="submit">Enregistrer</button>
-      </form>
-    </details>
-
-    <details class="card" style="padding:16px;margin-top:12px">
-      <summary style="cursor:pointer"><strong>Description du groupe</strong></summary>
-      <form method="post" class="form" style="margin-top:12px">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="describe">
-        <p>
-          <label for="group-description">Description</label>
-          <textarea id="group-description" name="description" rows="3" maxlength="500" placeholder="Décrivez le groupe en quelques mots">{{ conversation.description }}</textarea>
-        </p>
-        <button class="btn btn-small" type="submit">Enregistrer</button>
-      </form>
-    </details>
-  {% endif %}
-
-  {% if can_add %}
-    <details class="card" style="padding:16px;margin-top:12px">
-      <summary style="cursor:pointer"><strong>Ajouter des participants</strong></summary>
-      <form method="post" class="form" style="margin-top:12px">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="add">
-        {% if friends %}
-          <div style="max-height:300px;overflow-y:auto">
-            {% for friend in friends %}
-              <label style="display:flex;align-items:center;gap:10px;padding:8px 4px;cursor:pointer">
-                <input type="checkbox" name="member" value="{{ friend.username }}" style="width:18px;height:18px">
-                <span class="avatar avatar-sm">{% if friend.profile.avatar %}<img src="{{ friend.profile.avatar.url }}" alt="">{% else %}{{ friend.profile.initials }}{% endif %}</span>
-                <span class="name" style="font-weight:600">{{ friend.profile.name }}</span>
-              </label>
-            {% endfor %}
+      <details class="gi-details">
+        <summary>
+          <div class="gi-row">
+            <svg class="icon"><use href="#i-pencil"></use></svg>
+            <div class="gi-main"><div class="gi-title">Modifier la description</div></div>
+            <svg class="icon gi-chev"><use href="#i-chevron"></use></svg>
           </div>
-          <button class="btn btn-small" type="submit" style="margin-top:10px">Ajouter au groupe</button>
-        {% else %}
-          <p class="meta">Tous vos amis font déjà partie du groupe.</p>
-        {% endif %}
-      </form>
-    </details>
-  {% endif %}
+        </summary>
+        <div class="gi-panel">
+          <form method="post" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="describe">
+            <textarea name="description" rows="3" maxlength="500" placeholder="Décrivez le groupe">{{ conversation.description }}</textarea>
+            <button class="btn btn-small" type="submit" style="margin-top:8px">Enregistrer</button>
+          </form>
+        </div>
+      </details>
+      <details class="gi-details">
+        <summary>
+          <div class="gi-row">
+            <svg class="icon"><use href="#i-camera"></use></svg>
+            <div class="gi-main"><div class="gi-title">Modifier le nom et la photo</div></div>
+            <svg class="icon gi-chev"><use href="#i-chevron"></use></svg>
+          </div>
+        </summary>
+        <div class="gi-panel">
+          <form method="post" enctype="multipart/form-data" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="rename">
+            <p><label for="gi-title">Nom du groupe</label><input id="gi-title" type="text" name="title" value="{{ conversation.title }}" maxlength="80" required></p>
+            <p><label for="gi-avatar">Nouvelle photo</label><input id="gi-avatar" type="file" name="avatar" accept="image/*"></p>
+            <button class="btn btn-small" type="submit">Enregistrer</button>
+          </form>
+        </div>
+      </details>
+    {% endif %}
+  </div>
 
-  {% if is_admin %}
-    <details class="card" style="padding:16px;margin-top:12px">
-      <summary style="cursor:pointer"><strong>Paramètres du groupe</strong></summary>
-      <form method="post" class="form" style="margin-top:12px">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="permissions">
-        <p>
-          <label for="who-can-send">Qui peut envoyer des messages</label>
-          <select id="who-can-send" name="who_can_send">
-            <option value="all" {% if conversation.who_can_send == "all" %}selected{% endif %}>Tous les participants</option>
-            <option value="admin" {% if conversation.who_can_send == "admin" %}selected{% endif %}>Administrateurs uniquement</option>
-          </select>
-        </p>
-        <p>
-          <label for="who-can-edit">Qui peut modifier les infos du groupe</label>
-          <select id="who-can-edit" name="who_can_edit">
-            <option value="all" {% if conversation.who_can_edit == "all" %}selected{% endif %}>Tous les participants</option>
-            <option value="admin" {% if conversation.who_can_edit == "admin" %}selected{% endif %}>Administrateurs uniquement</option>
-          </select>
-        </p>
-        <p>
-          <label for="who-can-add">Qui peut ajouter des participants</label>
-          <select id="who-can-add" name="who_can_add">
-            <option value="all" {% if conversation.who_can_add == "all" %}selected{% endif %}>Tous les participants</option>
-            <option value="admin" {% if conversation.who_can_add == "admin" %}selected{% endif %}>Administrateurs uniquement</option>
-          </select>
-        </p>
-        <button class="btn btn-small" type="submit">Enregistrer</button>
-      </form>
-    </details>
-  {% endif %}
-
-  <h2 class="subhead">Participants ({{ members_list|length }})</h2>
-  <div class="list">
+  <div class="gi-card gi-participants">
+    <div class="gi-p-title">{{ members_list|length }} participant{{ members_list|length|pluralize }}</div>
+    <div id="gi-member-list">
     {% for member in members_list %}
-      <div class="row">
+      <div class="gi-p-row" data-name="{{ member.user.profile.name|lower }}">
         <a class="avatar" href="{% url 'profile' member.user.username %}">
           {% if member.user.profile.avatar %}<img src="{{ member.user.profile.avatar.url }}" alt="">{% else %}{{ member.user.profile.initials }}{% endif %}
         </a>
-        <div class="row-main">
-          <a class="name" href="{% url 'profile' member.user.username %}">{{ member.user.profile.name }}{% if member.user_id == user.pk %} (Vous){% endif %}</a>
-          <div class="meta">
-            {% if member.user_id == conversation.created_by_id %}Créateur du groupe
-            {% elif member.is_admin %}Administrateur
-            {% else %}Membre{% endif %}
-            · @{{ member.user.username }}
-          </div>
+        <div class="gi-p-main">
+          <a class="gi-p-name" href="{% url 'profile' member.user.username %}">{{ member.user.profile.name }}{% if member.user_id == user.pk %} (Vous){% endif %}</a>
+          <div class="gi-p-role">{% if member.user_id == conversation.created_by_id %}Créateur du groupe{% elif member.is_admin %}Administrateur{% else %}Membre{% endif %}</div>
         </div>
         {% if is_admin and member.user_id != user.pk %}
-          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+          <div class="gi-p-actions">
             {% if not member.is_admin %}
-              <form method="post">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="promote">
-                <input type="hidden" name="participant_id" value="{{ member.pk }}">
-                <button class="btn btn-ghost btn-small" type="submit">Nommer admin</button>
-              </form>
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="promote"><input type="hidden" name="participant_id" value="{{ member.pk }}"><button class="gi-mini" type="submit">Nommer admin</button></form>
             {% elif member.user_id != conversation.created_by_id and admin_count > 1 %}
-              <form method="post">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="demote">
-                <input type="hidden" name="participant_id" value="{{ member.pk }}">
-                <button class="btn btn-ghost btn-small" type="submit">Retirer admin</button>
-              </form>
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="demote"><input type="hidden" name="participant_id" value="{{ member.pk }}"><button class="gi-mini" type="submit">Retirer admin</button></form>
             {% endif %}
             {% if member.user_id != conversation.created_by_id %}
-              <form method="post" onsubmit="return confirm('Retirer ce participant du groupe ?');">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="remove">
-                <input type="hidden" name="participant_id" value="{{ member.pk }}">
-                <button class="btn btn-ghost btn-small" type="submit">Retirer</button>
-              </form>
+              <form method="post" onsubmit="return confirm('Retirer ce participant du groupe ?');">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="participant_id" value="{{ member.pk }}"><button class="gi-mini danger" type="submit">Retirer</button></form>
             {% endif %}
           </div>
         {% endif %}
       </div>
     {% endfor %}
+    </div>
+    {% if is_admin %}
+      <div class="gi-row" style="border-top:1px solid #222f38">
+        <svg class="icon"><use href="#i-shield"></use></svg>
+        <div class="gi-main"><div class="gi-title">Gérer les administrateurs</div><div class="gi-note">Nommez un membre administrateur depuis sa ligne.</div></div>
+      </div>
+    {% endif %}
+  </div>
+  <div class="gi-card">
+    <details class="gi-details">
+      <summary>
+        <div class="gi-row">
+          <svg class="icon"><use href="#i-bell"></use></svg>
+          <div class="gi-main">
+            <div class="gi-title">Notifications</div>
+            <div class="gi-note">{% if is_muted %}En sourdine{% if muted_until %} jusqu'au {{ muted_until|date:"d/m/Y H:i" }}{% endif %}{% else %}Activées{% endif %}</div>
+          </div>
+          <svg class="icon gi-chev"><use href="#i-chevron"></use></svg>
+        </div>
+      </summary>
+      <div class="gi-panel">
+        <form method="post" class="form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="mute">
+          <select name="duration" aria-label="Durée du mode muet">
+            <option value="8h">8 heures</option>
+            <option value="1w">1 semaine</option>
+            <option value="always">Toujours</option>
+            <option value="off"{% if not is_muted %} selected{% endif %}>Réactiver</option>
+          </select>
+          <button class="btn btn-small" type="submit" style="margin-top:8px">Appliquer</button>
+        </form>
+      </div>
+    </details>
+    {% if is_admin %}
+    <details class="gi-details">
+      <summary>
+        <div class="gi-row">
+          <svg class="icon"><use href="#i-shield"></use></svg>
+          <div class="gi-main">
+            <div class="gi-title">Autorisations</div>
+            <div class="gi-note">Messages, infos du groupe, ajout de participants</div>
+          </div>
+          <svg class="icon gi-chev"><use href="#i-chevron"></use></svg>
+        </div>
+      </summary>
+      <div class="gi-panel">
+        <form method="post" class="form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="permissions">
+          <p><label for="gi-who-send">Qui peut envoyer des messages</label>
+            <select id="gi-who-send" name="who_can_send">
+              <option value="all"{% if conversation.who_can_send == "all" %} selected{% endif %}>Tous les participants</option>
+              <option value="admin"{% if conversation.who_can_send == "admin" %} selected{% endif %}>Administrateurs uniquement</option>
+            </select>
+          </p>
+          <p><label for="gi-who-edit">Qui peut modifier les infos</label>
+            <select id="gi-who-edit" name="who_can_edit">
+              <option value="all"{% if conversation.who_can_edit == "all" %} selected{% endif %}>Tous les participants</option>
+              <option value="admin"{% if conversation.who_can_edit == "admin" %} selected{% endif %}>Administrateurs uniquement</option>
+            </select>
+          </p>
+          <p><label for="gi-who-add">Qui peut ajouter des participants</label>
+            <select id="gi-who-add" name="who_can_add">
+              <option value="all"{% if conversation.who_can_add == "all" %} selected{% endif %}>Tous les participants</option>
+              <option value="admin"{% if conversation.who_can_add == "admin" %} selected{% endif %}>Administrateurs uniquement</option>
+            </select>
+          </p>
+          <button class="btn btn-small" type="submit">Enregistrer</button>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+    <details class="gi-details">
+      <summary>
+        <div class="gi-row">
+          <svg class="icon"><use href="#i-clip"></use></svg>
+          <div class="gi-main">
+            <div class="gi-title">Lien d'invitation</div>
+            <div class="gi-note">Partager ce groupe avec WhatsApp</div>
+          </div>
+          <svg class="icon gi-chev"><use href="#i-chevron"></use></svg>
+        </div>
+      </summary>
+      <div class="gi-panel">
+        <input id="invite-link" type="text" value="{{ invite_url }}" readonly onclick="this.select()" style="width:100%">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn btn-small" type="button" onclick="copyInvite()">Copier le lien</button>
+          <a class="btn btn-ghost btn-small" href="https://wa.me/?text={{ invite_url|urlencode }}" target="_blank" rel="noopener">Partager</a>
+        </div>
+        {% if is_admin %}
+          <form method="post" style="margin-top:8px" onsubmit="return confirm('Créer un nouveau lien ? L\'ancien ne fonctionnera plus.');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="newlink">
+            <button class="btn btn-ghost btn-small" type="submit">Réinitialiser le lien</button>
+          </form>
+        {% endif %}
+      </div>
+    </details>
   </div>
 
-  <form method="post" style="margin-top:18px" onsubmit="return confirm('Quitter ce groupe ?');">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="leave">
-    <button class="btn btn-ghost" type="submit">Quitter le groupe</button>
-  </form>
+  <details class="gi-details gi-card" id="appels">
+    <summary>
+      <div class="gi-row">
+        <svg class="icon"><use href="#i-phone"></use></svg>
+        <div class="gi-main"><div class="gi-title">Appels du groupe</div><div class="gi-note">Choisissez le participant à appeler</div></div>
+        <svg class="icon gi-chev"><use href="#i-chevron"></use></svg>
+      </div>
+    </summary>
+    <div class="gi-panel">
+      {% for member in members_list %}{% if member.user_id != user.pk %}
+        <div class="gi-p-row" style="padding-left:0;padding-right:0">
+          <span class="avatar">{% if member.user.profile.avatar %}<img src="{{ member.user.profile.avatar.url }}" alt="">{% else %}{{ member.user.profile.initials }}{% endif %}</span>
+          <div class="gi-p-main"><span class="gi-p-name">{{ member.user.profile.name }}</span></div>
+          <div class="gi-p-actions">
+            <a class="gi-mini" href="{% url 'group_call' conversation.pk %}?to={{ member.user_id }}&kind=audio">Audio</a>
+            <a class="gi-mini" href="{% url 'group_call' conversation.pk %}?to={{ member.user_id }}&kind=video">Vidéo</a>
+          </div>
+        </div>
+      {% endif %}{% endfor %}
+    </div>
+  </details>
 
-  {% if is_creator %}
-    <form method="post" style="margin-top:10px" onsubmit="return confirm('Supprimer le groupe pour tous les participants ? Cette action est définitive.');">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="delete">
-      <button class="btn btn-ghost" type="submit" style="color:#ff6b6b">Supprimer le groupe</button>
-    </form>
+  {% if can_add %}
+  <details class="gi-details gi-card" id="ajouter">
+    <summary>
+      <div class="gi-row">
+        <svg class="icon"><use href="#i-userplus"></use></svg>
+        <div class="gi-main"><div class="gi-title">Ajouter des participants</div><div class="gi-note">Choisissez parmi vos amis</div></div>
+        <svg class="icon gi-chev"><use href="#i-chevron"></use></svg>
+      </div>
+    </summary>
+    <div class="gi-panel">
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add">
+        {% if friends %}
+          <div style="max-height:300px;overflow-y:auto">
+            {% for friend in friends %}
+              <label style="display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer">
+                <input type="checkbox" name="member" value="{{ friend.username }}" style="width:18px;height:18px">
+                <span class="avatar" style="width:38px;height:38px">{% if friend.profile.avatar %}<img src="{{ friend.profile.avatar.url }}" alt="">{% else %}{{ friend.profile.initials }}{% endif %}</span>
+                <span class="gi-p-name">{{ friend.profile.name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <button class="btn btn-small" type="submit" style="margin-top:8px">Ajouter au groupe</button>
+        {% else %}
+          <p class="meta">Tous vos amis font déjà partie du groupe.</p>
+        {% endif %}
+      </form>
+    </div>
+  </details>
   {% endif %}
+
+  <div class="gi-danger">
+    <form method="post" onsubmit="return confirm('Quitter ce groupe ?');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="leave">
+      <button type="submit"><svg class="icon"><use href="#i-logout"></use></svg> Quitter le groupe</button>
+    </form>
+    {% if is_creator %}
+      <form method="post" onsubmit="return confirm('Supprimer le groupe pour tous les participants ? Cette action est définitive.');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete">
+        <button type="submit"><svg class="icon"><use href="#i-trash"></use></svg> Supprimer le groupe</button>
+      </form>
+    {% endif %}
+  </div>
 </div>
+
+<script>
+  function openDetails(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.open = true;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function showCalls(kind) {
+    openDetails('appels');
+  }
+  function toggleSearch() {
+    var box = document.getElementById('gi-search-box');
+    if (!box) return;
+    var visible = box.style.display === 'block';
+    box.style.display = visible ? 'none' : 'block';
+    if (!visible) {
+      var input = document.getElementById('gi-search-input');
+      if (input) input.focus();
+    }
+  }
+  function filterMembers(value) {
+    var needle = (value || '').trim().toLowerCase();
+    document.querySelectorAll('#gi-member-list .gi-p-row').forEach(function (row) {
+      var name = row.getAttribute('data-name') || '';
+      row.style.display = (!needle || name.indexOf(needle) !== -1) ? '' : 'none';
+    });
+  }
+  if (location.hash === '#appels') { openDetails('appels'); }
+  if (location.hash === '#ajouter') { openDetails('ajouter'); }
+  function copyInvite() {
+    var field = document.getElementById('invite-link');
+    if (!field) return;
+    field.select();
+    field.setSelectionRange(0, 99999);
+    var done = function () { field.blur(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(field.value).then(done, function () { try { document.execCommand('copy'); } catch (e) {} done(); });
+    } else {
+      try { document.execCommand('copy'); } catch (e) {}
+      done();
+    }
+  }
+</script>
 {% endblock %}
