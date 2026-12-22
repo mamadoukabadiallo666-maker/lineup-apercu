@@ -60,6 +60,8 @@ body { padding-bottom: 0 !important; }
     </div>
   {% endif %}
   {% if conversation.kind == "group" %}
+    <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel vidéo" aria-label="Appel vidéo"><svg class="icon"><use href="#i-video"></use></svg></a>
+    <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel audio" aria-label="Appel audio"><svg class="icon"><use href="#i-phone"></use></svg></a>
     <a class="icon-btn" href="{% url 'group_info' conversation.pk %}" title="Infos du groupe" aria-label="Infos du groupe"><svg class="icon"><use href="#i-users"></use></svg></a>
   {% endif %}
   {% if conversation.kind == "group" and can_add %}
@@ -824,5 +826,14 @@ window.LINEUP_CALLS = {
 
 </style>
 <script src="{% static 'js/calls.js' %}?v=16"></script>
+<script>
+  (function () {
+    var mode = new URLSearchParams(location.search).get('appel');
+    if (!mode) return;
+    var btn = document.getElementById(mode === 'video' ? 'btn-call-video' : 'btn-call-audio');
+    if (!btn) return;
+    setTimeout(function () { btn.click(); }, 900);
+  })();
+</script>
 {% endif %}
 {% endblock %}
