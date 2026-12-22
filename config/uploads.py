@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
+import io
 import mimetypes
 import os
 
@@ -181,4 +182,63 @@ def validate_upload(upload, kind):
     if upload.size > MAX_SIZES[kind]:
         limit = MAX_SIZES[kind] // (1024 * 1024)
         raise ValidationError(f"Le fichier dépasse la limite de {limit} Mo.")
+    if kind == "image":
+        upload = shrink_photo(upload)
     return upload
+
+
+def shrink_photo(upload):
+    """Allège une photo trop lourde avant l'enregistrement : 1600 pixels de côté
+    au maximum, JPEG qualité 82. En cas de souci, la photo d'origine est gardée."""
+    try:
+        from PIL import Image, ImageOps
+    except Exception:
+        return upload
+    try:
+        size = int(getattr(upload, "size", 0) or 0)
+    except Exception:
+        size = 0
+    if size <= 400 * 1024:
+        return upload
+    name = getattr(upload, "name", "") or "photo.jpg"
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in (".jpg", ".jpeg", ".jpe", ".jfif", ".pjpeg", ".pjp", ".png", ".apng", ".webp"):
+        return upload
+    try:
+        from django.core.files.base import ContentFile
+        from django.core.files.uploadedfile import UploadedFile
+
+        upload.seek(0)
+        image = Image.open(upload)
+        image.load()
+        image = ImageOps.exif_transpose(image)
+        width, height = image.size
+        longest = max(width, height)
+        if longest > 1600:
+            ratio = 1600.0 / float(longest)
+            image = image.resize((max(1, int(round(width * ratio))), max(1, int(round(height * ratio)))), Image.LANCZOS)
+        has_alpha = image.mode in ("RGBA", "LA", "PA") or (image.mode == "P" and "transparency" in image.info)
+        if has_alpha:
+            rgba = image.convert("RGBA")
+            background = Image.new("RGB", rgba.size, (255, 255, 255))
+            background.paste(rgba, mask=rgba.split()[-1])
+            image = background
+        elif image.mode != "RGB":
+            image = image.convert("RGB")
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=82, optimize=True, progressive=True)
+        data = buffer.getvalue()
+        if not data or len(data) >= size:
+            try:
+                upload.seek(0)
+            except Exception:
+                pass
+            return upload
+        new_name = os.path.splitext(name)[0] + ".jpg"
+        return UploadedFile(ContentFile(data), name=new_name, content_type="image/jpeg", size=len(data))
+    except Exception:
+        try:
+            upload.seek(0)
+        except Exception:
+            pass
+        return upload
