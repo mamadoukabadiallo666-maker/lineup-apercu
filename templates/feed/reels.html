@@ -155,7 +155,7 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
   document.body.classList.add('reels-open');
   var REACTIONS = { like: "J'aime", love: "J'adore", haha: 'Haha', wow: 'Wouah', sad: 'Triste', angry: 'Grr' };
   var ORDER = ['like', 'love', 'haha', 'wow', 'sad', 'angry'];
-  var reelSoundOn = false;
+  var reelSoundOn = true;
   function each(list, fn) { Array.prototype.forEach.call(list || [], fn); }
   function closest(el, sel) { return el && el.closest ? el.closest(sel) : null; }
   function toast(text) {
@@ -350,6 +350,7 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
         e.preventDefault(); e.stopPropagation();
         video.muted = !video.muted;
         reelSoundOn = !video.muted;
+        if (!video.paused) { try { video.play().catch(function () {}); } catch (e) {} }
         soundBtn.classList.toggle('is-on', !video.muted);
         soundBtn.setAttribute('aria-label', video.muted ? 'Activer le son' : 'Couper le son');
       });
@@ -455,20 +456,14 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
     card.classList.add('is-active');
     var v = reelVideoOf(card);
     if (!v) return;
-    if (v.preload !== 'auto') v.preload = 'auto';
+    if (!saveData && v.preload !== 'auto') v.preload = 'auto';
     if (v.readyState < 3) card.classList.add('is-waiting');
-    if (saveData && !opts.userTap) {
-      v.muted = true;
-      reelSoundUi(card, false);
-      return;
-    }
-    v.muted = !reelSoundOn;
-    reelSoundUi(card, reelSoundOn);
+    if (v.paused) { v.muted = !reelSoundOn; }
+    reelSoundUi(card, !v.muted);
     var p = v.play();
     if (p && p.catch) {
       p.catch(function () {
         if (!v.muted) {
-          reelSoundOn = false;
           v.muted = true;
           reelSoundUi(card, false);
           v.play().catch(function () {});
@@ -506,6 +501,35 @@ body.reels-open .topbar, body.reels-open .tabbar { display: none !important; }
     });
     clearTimeout(reelScrollTimer);
     reelScrollTimer = setTimeout(reelSettle, 170);
+  }
+
+  function reelTrySound() {
+    if (!reelSoundOn) return;
+    var card = cards[reelIndex];
+    var v = reelVideoOf(card);
+    if (!v || v.paused || !v.muted) return;
+    v.muted = false;
+    reelSoundUi(card, true);
+    try { v.play().catch(function () {}); } catch (e) {}
+  }
+
+  var reelTouchY = null;
+  if (page) {
+    page.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches.length === 1) reelTouchY = e.touches[0].clientY;
+      reelTrySound();
+    }, { passive: true });
+    page.addEventListener('touchend', function (e) {
+      var startY = reelTouchY;
+      reelTouchY = null;
+      var t = e.changedTouches && e.changedTouches[0];
+      if (startY == null || !t) return;
+      var dy = startY - t.clientY;
+      if (Math.abs(dy) < 55) return;
+      var target = reelIndex + (dy > 0 ? 1 : -1);
+      if (target < 0 || target > cards.length - 1) { reelSettle(); return; }
+      reelActivate(target, { force: true, userTap: true });
+    }, { passive: true });
   }
 
   if (page) {
