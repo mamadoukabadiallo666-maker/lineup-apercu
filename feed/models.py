@@ -248,6 +248,7 @@ class LiveStream(models.Model):
     host = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="live_streams")
     title = models.CharField("titre", max_length=120)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="created")
+    started_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_heartbeat = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(null=True, blank=True)
