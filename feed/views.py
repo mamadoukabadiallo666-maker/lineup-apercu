@@ -22,7 +22,7 @@ from .forms import CommentForm, PostForm, ReelForm
 from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelComment, ReelLike, ReelSave, ReelShare, SavedPost, Share
 from config.uploads import validate_upload
 
-from .services import finalize_stale_live_streams, live_streams_now, publish_live_replay, visible_posts_for
+from .services import LIVE_MAX_SECONDS, enforce_live_limit, finalize_stale_live_streams, live_limit_reached, live_streams_now, publish_live_replay, visible_posts_for
 
 
 def _safe_next(request, fallback):
@@ -633,7 +633,20 @@ def live_create(request):
 @login_required
 def live_host(request, pk):
     stream = get_object_or_404(LiveStream, pk=pk, host=request.user)
-    return render(request, "feed/live_host.html", {"stream": stream})
+    started_ms = int(stream.started_at.timestamp() * 1000) if stream.started_at else 0
+    return render(
+        request,
+        "feed/live_host.html",
+        {"stream": stream, "started_ms": started_ms, "limit_seconds": LIVE_MAX_SECONDS},
+    )
+
+
+@login_required
+@require_POST
+def live_restart(request, pk):
+    old = get_object_or_404(LiveStream, pk=pk, host=request.user)
+    stream = LiveStream.objects.create(host=request.user, title=old.title)
+    return JsonResponse({"ok": True, "pk": stream.pk, "host_url": reverse("live_host", args=[stream.pk]) + "?auto=1"})
 
 
 @login_required
@@ -642,6 +655,9 @@ def live_clip(request, pk):
     stream = get_object_or_404(LiveStream, pk=pk, host=request.user)
     if stream.status == "ended":
         return JsonResponse({"ok": False, "error": "Direct terminé."}, status=400)
+    now = timezone.now()
+    if enforce_live_limit(stream, now):
+        return JsonResponse({"ok": False, "error": "limit", "status": "ended"}, status=400)
     clip_file = request.FILES.get("clip")
     if not clip_file:
         return JsonResponse({"ok": False, "error": "Segment manquant."}, status=400)
@@ -650,9 +666,11 @@ def live_clip(request, pk):
     except ValidationError as exc:
         return JsonResponse({"ok": False, "error": " ".join(exc.messages)}, status=400)
     clip = LiveClip.objects.create(stream=stream, video=clip_file)
+    if stream.started_at is None:
+        stream.started_at = now
     stream.status = "live"
-    stream.last_heartbeat = timezone.now()
-    stream.save(update_fields=["status", "last_heartbeat"])
+    stream.last_heartbeat = now
+    stream.save(update_fields=["status", "last_heartbeat", "started_at"])
     return JsonResponse({"ok": True, "clip_id": clip.pk, "url": clip.video.url})
 
 
@@ -680,6 +698,7 @@ def live_watch(request, pk):
         stream.ended_at = now
         stream.save(update_fields=["status", "ended_at"])
         publish_live_replay(stream)
+    enforce_live_limit(stream, now)
     return render(request, "feed/live_watch.html", {"stream": stream})
 
 
@@ -692,6 +711,7 @@ def live_state(request, pk):
         stream.ended_at = now
         stream.save(update_fields=["status", "ended_at"])
         publish_live_replay(stream)
+    limit_reached = enforce_live_limit(stream, now)
     key = (request.GET.get("key") or "")[:64]
     if key and stream.status == "live":
         LiveViewer.objects.update_or_create(stream=stream, key=key, defaults={"last_seen": now})
@@ -702,12 +722,17 @@ def live_state(request, pk):
     except (TypeError, ValueError):
         after = 0
     clips = stream.clips.filter(pk__gt=after).order_by("pk")
+    elapsed = int((now - stream.started_at).total_seconds()) if stream.started_at else 0
     return JsonResponse({
         "status": stream.status,
         "viewers": viewers,
         "clips": [{"id": c.pk, "url": c.video.url} for c in clips],
         "title": stream.title,
         "host": stream.host.profile.name,
+        "started_at_ms": int(stream.started_at.timestamp() * 1000) if stream.started_at else 0,
+        "limit_seconds": LIVE_MAX_SECONDS,
+        "remaining": max(0, LIVE_MAX_SECONDS - elapsed),
+        "limit_reached": limit_reached,
     })
 
 
