@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Mon direct · LineUp{% endblock %}
 {% block content %}
-<div class="narrow live-host" id="live-host" data-clip-url="{% url 'live_clip' stream.pk %}" data-end-url="{% url 'live_end' stream.pk %}" data-state-url="{% url 'live_state' stream.pk %}" data-comments-url="{% url 'live_comments' stream.pk %}" data-feed-url="{% url 'home' %}">
+<div class="narrow live-host" id="live-host" data-clip-url="{% url 'live_clip' stream.pk %}" data-end-url="{% url 'live_end' stream.pk %}" data-state-url="{% url 'live_state' stream.pk %}" data-comments-url="{% url 'live_comments' stream.pk %}" data-restart-url="{% url 'live_restart' stream.pk %}" data-feed-url="{% url 'home' %}" data-started-ms="{{ started_ms }}" data-limit="{{ limit_seconds }}">
   {% csrf_token %}
   <div class="section-head"><h1>{{ stream.title }}</h1><a class="btn btn-small btn-ghost" href="{% url 'live_list' %}">Directs</a></div>
-  <div class="live-statusline"><span class="live-badge" id="live-host-badge">EN DIRECT</span><span id="live-host-status">{% if stream.status == 'ended' %}Direct terminé{% else %}Prêt à démarrer{% endif %}</span><span class="live-viewers"><svg class="icon"><use href="#i-eye"></use></svg> <span id="live-viewers">0</span></span></div>
+  <div class="live-statusline"><span class="live-badge" id="live-host-badge">EN DIRECT</span><span id="live-host-status">{% if stream.status == 'ended' %}Direct terminé{% else %}Prêt à démarrer{% endif %}</span><span class="live-left" id="live-left"></span><span class="live-viewers"><svg class="icon"><use href="#i-eye"></use></svg> <span id="live-viewers">0</span></span></div>
   <div class="live-video-wrap"><video id="live-preview" autoplay muted playsinline></video></div>
   <div class="live-controls">
     {% if stream.status != 'ended' %}
@@ -15,7 +15,32 @@
     {% endif %}
   </div>
   <div class="card live-comments-box"><h2>Commentaires</h2><div id="live-comments" class="live-comments"></div></div>
+
+  <div class="live-limit-modal" id="live-limit-modal" hidden>
+    <div class="live-limit-box" role="dialog" aria-modal="true" aria-labelledby="live-limit-title">
+      <span class="live-limit-icon"><svg class="icon"><use href="#i-clock"></use></svg></span>
+      <h2 id="live-limit-title">Les 2 heures sont atteintes</h2>
+      <p>Votre direct « {{ stream.title }} » a atteint la durée maximale de 2 h et il s'est arrêté. Voulez-vous lancer un nouveau direct avec ce même titre ?</p>
+      <div class="live-limit-actions">
+        <button class="btn live-limit-yes" type="button" id="live-limit-yes">Oui</button>
+        <button class="btn btn-ghost live-limit-no" type="button" id="live-limit-no">Non</button>
+      </div>
+    </div>
+  </div>
 </div>
+<style>
+.live-left { color: var(--muted); font-size: .8rem; }
+.live-limit-modal { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.live-limit-modal[hidden] { display: none !important; }
+.live-limit-box { width: 100%; max-width: 380px; background: #1c2027; color: var(--text); border: 1px solid #2f3742; border-radius: 20px; padding: 22px 18px 18px; text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+.live-limit-icon { width: 52px; height: 52px; border-radius: 50%; background: rgba(224,68,62,.16); color: #ff6b6b; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+.live-limit-icon .icon { width: 26px; height: 26px; }
+.live-limit-box h2 { font-size: 1.08rem; margin: 0 0 8px; }
+.live-limit-box p { font-size: .9rem; line-height: 1.45; color: var(--muted); margin: 0 0 16px; }
+.live-limit-actions { display: flex; gap: 10px; }
+.live-limit-actions .btn { flex: 1; justify-content: center; }
+.live-limit-yes { background: #e0443e; color: #fff; }
+</style>
 <script>
 (function () {
   var root = document.getElementById('live-host');
@@ -26,9 +51,24 @@
   var statusEl = document.getElementById('live-host-status');
   var badge = document.getElementById('live-host-badge');
   var viewersEl = document.getElementById('live-viewers');
+  var leftEl = document.getElementById('live-left');
   var commentsBox = document.getElementById('live-comments');
+  var modal = document.getElementById('live-limit-modal');
+  var yesBtn = document.getElementById('live-limit-yes');
+  var noBtn = document.getElementById('live-limit-no');
   var csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
-  var cam = null, recorder = null, running = false, mime = '';
+  var MAX = parseInt(root.getAttribute('data-limit') || '7200', 10) || 7200;
+  var startedMs = parseInt(root.getAttribute('data-started-ms') || '0', 10) || 0;
+  var deadline = startedMs ? startedMs + MAX * 1000 : 0;
+  var live = {
+    clip: root.getAttribute('data-clip-url'),
+    end: root.getAttribute('data-end-url'),
+    state: root.getAttribute('data-state-url'),
+    comments: root.getAttribute('data-comments-url'),
+    restart: root.getAttribute('data-restart-url'),
+    feed: root.getAttribute('data-feed-url')
+  };
+  var cam = null, recorder = null, running = false, mime = '', limitShown = false;
 
   function pickMime() {
     if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
@@ -56,17 +96,42 @@
   function upload(blob, type) {
     var ext = type.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
     var fd = new FormData(); fd.append('csrfmiddlewaretoken', csrf); fd.append('clip', blob, 'segment-' + Date.now() + '.' + ext);
-    fetch(root.dataset.clipUrl, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    fetch(live.clip, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (!j.ok) throw new Error(); statusEl.textContent = 'Direct en cours'; })
-      .catch(function () { statusEl.textContent = 'Reconnexion…'; });
+      .then(function (j) {
+        if (!j.ok) {
+          if (j.error === 'limit') { hitLimit(); return; }
+          throw new Error();
+        }
+        statusEl.textContent = 'Direct en cours';
+      })
+      .catch(function () { if (running) statusEl.textContent = 'Reconnexion…'; });
+  }
+  function stopCapture() {
+    running = false;
+    if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch (e) {} }
+    if (cam) { cam.getTracks().forEach(function (t) { t.stop(); }); cam = null; }
+    preview.srcObject = null;
+    if (stopBtn) stopBtn.classList.add('hidden');
+    root.classList.remove('is-live');
+    leftEl.textContent = '';
+  }
+  function hitLimit() {
+    if (limitShown) return;
+    limitShown = true;
+    stopCapture();
+    statusEl.textContent = 'Direct terminé : 2 h atteintes';
+    fetch(live.end, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}' }).catch(function () {});
+    if (modal) modal.hidden = false;
   }
   if (startBtn) startBtn.addEventListener('click', function () {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('Caméra non disponible dans ce navigateur.'); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true })
       .then(function (stream) {
         cam = stream; preview.srcObject = cam; preview.play().catch(function () {});
-        running = true; startBtn.classList.add('hidden'); stopBtn.classList.remove('hidden');
+        running = true; limitShown = false;
+        if (!deadline) deadline = Date.now() + MAX * 1000;
+        startBtn.classList.add('hidden'); stopBtn.classList.remove('hidden');
         statusEl.textContent = 'Direct en cours'; root.classList.add('is-live');
         recordNext();
       }).catch(function () { alert('Caméra ou micro refusé. Autorisez-les dans le navigateur.'); });
@@ -75,13 +140,21 @@
     running = false;
     if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch (e) {} }
     if (cam) { cam.getTracks().forEach(function (t) { t.stop(); }); cam = null; }
-    preview.srcObject = null; stopBtn.classList.add('hidden'); statusEl.textContent = 'Direct terminé'; root.classList.remove('is-live');
-    fetch(root.dataset.endUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}' })
+    preview.srcObject = null; stopBtn.classList.add('hidden'); statusEl.textContent = 'Direct terminé'; leftEl.textContent = ''; root.classList.remove('is-live');
+    fetch(live.end, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}' })
       .catch(function () {})
-      .then(function () { window.location.href = root.dataset.feedUrl; });
+      .then(function () { window.location.href = live.feed; });
   });
+  if (yesBtn) yesBtn.addEventListener('click', function () {
+    if (modal) modal.hidden = true;
+    fetch(live.restart, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.ok) { window.location.href = j.host_url; } else { statusEl.textContent = 'Impossible de relancer le direct.'; } })
+      .catch(function () { statusEl.textContent = 'Connexion impossible. Réessayez.'; });
+  });
+  if (noBtn) noBtn.addEventListener('click', function () { if (modal) modal.hidden = true; window.location.href = live.feed; });
   function loadComments() {
-    fetch(root.dataset.commentsUrl).then(function (r) { return r.json(); }).then(function (j) {
+    fetch(live.comments).then(function (r) { return r.json(); }).then(function (j) {
       commentsBox.innerHTML = '';
       (j.comments || []).forEach(function (c) {
         var p = document.createElement('p'); p.className = 'live-comment';
@@ -92,10 +165,25 @@
       if (!commentsBox.children.length) { commentsBox.textContent = 'Aucun commentaire pour le moment.'; }
     }).catch(function () {});
   }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function updateLeft() {
+    if (!running || !deadline) return;
+    var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    if (left >= 3600) { leftEl.textContent = '· Il reste ' + Math.floor(left / 3600) + ' h ' + two(Math.floor((left % 3600) / 60)) + ' min'; }
+    else { leftEl.textContent = '· Il reste ' + Math.floor(left / 60) + ' min ' + two(left % 60) + ' s'; }
+    if (left <= 0) { hitLimit(); }
+  }
+  setInterval(updateLeft, 1000);
   setInterval(function () {
-    fetch(root.dataset.stateUrl + '?after=0').then(function (r) { return r.json(); }).then(function (j) { viewersEl.textContent = j.viewers || 0; }).catch(function () {});
+    fetch(live.state + '?after=0').then(function (r) { return r.json(); }).then(function (j) {
+      viewersEl.textContent = j.viewers || 0;
+      if (j.limit_seconds) MAX = j.limit_seconds;
+      if (j.started_at_ms) deadline = j.started_at_ms + MAX * 1000;
+      if (running && j.status === 'ended') { hitLimit(); }
+    }).catch(function () {});
   }, 2000);
   setInterval(loadComments, 3000); loadComments();
+  if (/[?&]auto=1/.test(window.location.search) && startBtn) { setTimeout(function () { startBtn.click(); }, 350); }
 })();
 </script>
 {% endblock %}
