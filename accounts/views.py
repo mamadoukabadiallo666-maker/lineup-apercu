@@ -1918,6 +1918,123 @@ def admin_sauvegarde(request):
     return render(request, "accounts/admin_backup.html", {"records": records})
 
 
+def _readable_duration(delta):
+    """Transforme une duree en texte simple (ex. : 3 j 4 h)."""
+    if delta is None:
+        return "—"
+    total = max(0, int(delta.total_seconds()))
+    days, rest = divmod(total, 86400)
+    hours, rest = divmod(rest, 3600)
+    minutes = rest // 60
+    if days:
+        return f"{days} j {hours} h"
+    if hours:
+        return f"{hours} h {minutes:02d} min"
+    return f"{minutes} min"
+
+
+@login_required
+def admin_database(request):
+    """Administration → Base de données : état réel, tables, sauvegardes et médias."""
+    _staff_only(request)
+    import time as _time
+
+    from django.apps import apps as django_apps
+    from django.db import connection
+    from django.db.migrations.recorder import MigrationRecorder
+    from django.db.models import Count, Sum
+
+    from .models import BackupRecord, StoredFile
+
+    LABELS = {"auth_user": "Utilisateurs (comptes)"}
+    EXCLUDED_APPS = {"contenttypes", "sessions", "admin"}
+    now = timezone.now()
+    info = {
+        "ok": False,
+        "error": "",
+        "latency_ms": None,
+        "version": "",
+        "engine": connection.vendor,
+        "db_name": connection.settings_dict.get("NAME") or "—",
+        "host": connection.settings_dict.get("HOST") or "—",
+        "uptime_text": "—",
+        "connections": None,
+        "size_total": None,
+    }
+    tables = []
+    total_rows = 0
+
+    try:
+        start = _time.monotonic()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        info["latency_ms"] = int(round((_time.monotonic() - start) * 1000))
+        info["ok"] = True
+    except Exception as exc:
+        info["error"] = str(exc)[:200]
+
+    sizes = {}
+    if info["ok"] and connection.vendor == "postgresql":
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT version()")
+                info["version"] = (cursor.fetchone()[0] or "").split(" on ")[0]
+                cursor.execute("SELECT now() - pg_postmaster_start_time()")
+                info["uptime_text"] = _readable_duration(cursor.fetchone()[0])
+                cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()")
+                info["connections"] = cursor.fetchone()[0]
+                cursor.execute("SELECT pg_database_size(current_database())")
+                info["size_total"] = cursor.fetchone()[0]
+                cursor.execute("SELECT relname, pg_total_relation_size(relid) FROM pg_stat_user_tables")
+                sizes = {row[0]: row[1] for row in cursor.fetchall()}
+        except Exception:
+            sizes = {}
+
+    for model in django_apps.get_models():
+        meta = model._meta
+        if meta.app_label in EXCLUDED_APPS or meta.auto_created or meta.proxy:
+            continue
+        table = meta.db_table
+        try:
+            rows = model.objects.count()
+        except Exception:
+            continue
+        label = LABELS.get(table) or str(meta.verbose_name_plural).strip().capitalize()
+        tables.append({"table": table, "label": label, "rows": rows, "size": sizes.get(table)})
+        total_rows += rows
+
+    tables.sort(key=lambda item: (-(item["size"] or 0), -item["rows"]))
+    known_sizes = [item["size"] for item in tables if item["size"] is not None]
+    biggest = max(known_sizes) if known_sizes else 0
+    for item in tables:
+        item["pct"] = round((item["size"] or 0) * 100 / biggest, 1) if biggest else 0
+
+    media = StoredFile.objects.aggregate(n=Count("id"), total=Sum("size"))
+    try:
+        migrations_count = MigrationRecorder.Migration.objects.count()
+        last_migration = MigrationRecorder.Migration.objects.order_by("-applied").first()
+    except Exception:
+        migrations_count = 0
+        last_migration = None
+
+    context = {
+        "info": info,
+        "tables": tables,
+        "tables_count": len(tables),
+        "total_rows": total_rows,
+        "media_count": media.get("n") or 0,
+        "media_size": media.get("total") or 0,
+        "last_backup": BackupRecord.objects.order_by("-created_at").first(),
+        "last_ok_backup": BackupRecord.objects.filter(status="sent").order_by("-created_at").first(),
+        "backup_count": BackupRecord.objects.count(),
+        "migrations_count": migrations_count,
+        "last_migration": last_migration,
+        "now": now,
+    }
+    return render(request, "accounts/admin_database.html", context)
+
+
 @login_required
 def country_test(request):
     """TEMPORAIRE : permet de choisir son pays à la main pour tester le globe."""
