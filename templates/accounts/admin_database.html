@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Base de données · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix .db-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;padding:11px 0;border-top:1px solid rgba(255,255,255,.08)}
+.ix .db-row:first-child{border-top:0}
+.ix .db-name{min-width:0}
+.ix .db-name strong{display:block;font-size:.9rem;font-weight:700;color:#eafaf4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ix .db-name span{display:block;font-size:.66rem;color:#78958a;font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ix .db-num{text-align:right;white-space:nowrap}
+.ix .db-num b{display:block;font-size:.92rem;color:#fff;font-weight:800}
+.ix .db-num span{display:block;font-size:.66rem;color:#89a79b}
+.ix .db-bar{grid-column:1 / -1;height:4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.ix .db-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#14b98e,#4bf3c5)}
+.ix .db-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ix .db-info > div{padding:11px 12px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);min-width:0}
+.ix .db-info span{display:block;font-size:.64rem;font-weight:600;color:#89a79b}
+.ix .db-info b{display:block;margin-top:3px;font-size:.86rem;font-weight:700;color:#eafaf4;word-break:break-word}
+.ix .db-ok{color:#78f2d0!important}
+.ix .db-ko{color:#ffb3b3!important}
+.ix .db-note{margin:10px 2px 0;font-size:.78rem;line-height:1.55;color:#89a79b}
+.ix .db-tag{display:inline-block;font-style:normal;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:.64rem;font-weight:700}
+.ix .db-tag.ok{background:rgba(47,227,176,.16);color:#78f2d0}
+.ix .db-tag.ko{background:rgba(255,107,107,.16);color:#ff9f9f}
+.ix .db-link{display:inline-flex;align-items:center;gap:5px;padding:9px 14px;border-radius:999px;font-size:.76rem;font-weight:700;color:#04231a;background:linear-gradient(135deg,#4bf3c5,#14b98e);white-space:nowrap}
+@media (max-width:420px){.ix .db-info{grid-template-columns:1fr 1fr}}
+</style>
+<div class="ix">
+
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-layout"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Base de données</h1>
+        <span class="ix-sub">État réel de la base qui conserve les comptes et les contenus</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      {% if info.ok %}<span class="ix-chip live"><i></i>Connectée</span>{% else %}<span class="ix-chip db-ko">Problème</span>{% endif %}
+      <span class="ix-chip">{{ now|date:"d/m · H:i" }}</span>
+    </div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin:auth_user_changelist' %}">Utilisateurs</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a href="{% url 'admin_push_settings' %}">Notifications</a>
+    <a href="{% url 'admin_sauvegarde' %}">Sauvegarde</a>
+    <a class="on" href="{% url 'admin_database' %}">Base de données</a>
+  </nav>
+
+  <section class="ix-hero">
+    <div class="ix-hero-top">
+      <span class="ix-hero-lab"><svg class="ic"><use href="#ix-activity"/></svg>Connexion à la base</span>
+      {% if info.latency_ms is not None %}<span class="ix-chip">Réponse en {{ info.latency_ms }} ms</span>{% endif %}
+    </div>
+    {% if info.ok %}
+      <div class="ix-hero-val">Bonne<small>la base répond normalement</small></div>
+    {% else %}
+      <div class="ix-hero-val" style="font-size:2rem">Problème<small>la base ne répond pas</small></div>
+      <p style="margin-top:8px;color:#ffb3b3;font-size:.8rem;word-break:break-word">{{ info.error }}</p>
+    {% endif %}
+    <div class="ix-hero-foot">
+      <div class="ix-mini"><span>Moteur</span><b>{{ info.engine|capfirst }}</b></div>
+      <div class="ix-mini"><span>Nom de la base</span><b>{{ info.db_name }}</b></div>
+      <div class="ix-mini"><span>Allumée depuis</span><b>{{ info.uptime_text }}</b></div>
+    </div>
+  </section>
+
+  <div class="ix-h"><h2>Vue d'ensemble</h2><span>Chiffres réels, à l'instant</span></div>
+  <div class="ix-kpis">
+    <div class="ix-kpi">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-chart"/></svg></span></div>
+      <span class="ix-lab">Taille de la base</span><strong>{% if info.size_total is not None %}{{ info.size_total|filesizeformat }}{% else %}—{% endif %}</strong><small>Données, index et structure</small>
+    </div>
+    <div class="ix-kpi">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-layout"/></svg></span></div>
+      <span class="ix-lab">Tables</span><strong>{{ tables_count|intcomma }}</strong><small>Espaces de rangement des données</small>
+    </div>
+    <div class="ix-kpi c-blue">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-activity"/></svg></span></div>
+      <span class="ix-lab">Enregistrements</span><strong>{{ total_rows|intcomma }}</strong><small>Comptes, publications, messages…</small>
+    </div>
+    <div class="ix-kpi c-amber">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-shield"/></svg></span></div>
+      <span class="ix-lab">Fichiers stockés</span><strong>{{ media_count|intcomma }}</strong><small>Photos, vidéos et sons · {{ media_size|filesizeformat }}</small>
+    </div>
+  </div>
+
+  <div class="ix-h"><h2>Contenu des tables</h2><span>{{ tables_count }} tables · taille et nombre d'enregistrements</span></div>
+  <section class="ix-card">
+    {% for t in tables %}
+      <div class="db-row">
+        <div class="db-name">
+          <strong>{{ t.label }}</strong>
+          <span>{{ t.table }}</span>
+        </div>
+        <div class="db-num">
+          <b>{{ t.rows|intcomma }}</b>
+          <span>{% if t.size is not None %}{{ t.size|filesizeformat }}{% else %}—{% endif %}</span>
+        </div>
+        <div class="db-bar"><i style="width:{% if t.pct > 1 %}{{ t.pct }}%{% else %}2%{% endif %}"></i></div>
+      </div>
+    {% empty %}
+      <p style="margin:0;color:#89a79b;font-size:.88rem">Aucune table trouvée.</p>
+    {% endfor %}
+  </section>
+  <p class="db-note">La barre verte montre la place occupée par chaque table par rapport à la plus grosse. Tout ce qui est publié sur LineUp — comptes, profils, publications, commentaires, messages, statuts, reels, directs, pages, événements et notifications — est rangé dans ces tables.</p>
+
+  <div class="ix-h"><h2>Sauvegarde et structure</h2><a href="{% url 'admin_sauvegarde' %}">Gérer la sauvegarde</a></div>
+  <section class="ix-card">
+    <div class="db-info">
+      <div>
+        <span>Dernière sauvegarde</span>
+        {% if last_backup %}
+          <b class="{% if last_backup.status == 'sent' %}db-ok{% else %}db-ko{% endif %}">{{ last_backup.created_at|date:"d/m/Y · H:i" }}<em class="db-tag {% if last_backup.status == 'sent' %}ok{% else %}ko{% endif %}">{% if last_backup.status == 'sent' %}Envoyée{% else %}Échec{% endif %}</em></b>
+        {% else %}
+          <b>Jamais encore</b>
+        {% endif %}
+      </div>
+      <div>
+        <span>Dernière sauvegarde réussie</span>
+        <b>{% if last_ok_backup %}{{ last_ok_backup.created_at|date:"d/m/Y · H:i" }} · {{ last_ok_backup.size_bytes|filesizeformat }}{% else %}—{% endif %}</b>
+      </div>
+      <div>
+        <span>Sauvegardes enregistrées</span>
+        <b>{{ backup_count|intcomma }}</b>
+      </div>
+      <div>
+        <span>Structure de la base</span>
+        <b>À jour · {{ migrations_count }} mises à jour{% if last_migration %} · dernière le {{ last_migration.applied|date:"d/m/Y" }}{% endif %}</b>
+      </div>
+    </div>
+    <p class="db-note" style="margin-top:12px">Une copie complète de la base est envoyée chaque nuit à 3 h sur votre Gmail. Vous pouvez en lancer une à tout moment depuis la page Sauvegarde.</p>
+  </section>
+
+  <div class="ix-h"><h2>Santé technique</h2><span>Renseignements utiles en cas de problème</span></div>
+  <section class="ix-card">
+    <div class="db-info">
+      <div><span>Version du serveur de base</span><b>{{ info.version|default:"—" }}</b></div>
+      <div><span>Connexions actives</span><b>{% if info.connections is not None %}{{ info.connections }}{% else %}—{% endif %}</b></div>
+      <div><span>Adresse du serveur de base</span><b>{{ info.host }}</b></div>
+      <div><span>Nom de la base</span><b>{{ info.db_name }}</b></div>
+    </div>
+  </section>
+
+</div>
+{% endblock %}
