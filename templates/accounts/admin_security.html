@@ -110,7 +110,7 @@
   </section>
   <p class="sec-note">Votre compte administrateur n'est jamais bloqué automatiquement pendant votre session : vous gardez toujours la main pour débloquer une adresse ci-dessous.</p>
 
-  <div class="ix-h"><h2>Alerte de test</h2><span>Vérifier que Gmail et la notification arrivent</span></div>
+  <div class="ix-h" id="test-alerte"><h2>Alerte de test</h2><span>Vérifier que Gmail et la notification arrivent</span></div>
   <section class="ix-card">
     <form method="post" action="{% url 'admin_security' %}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
       {% csrf_token %}
@@ -121,6 +121,7 @@
       </div>
       <button class="sec-btn" type="submit">Tester l'alerte</button>
     </form>
+    {% if test_result %}<p class="sec-note" style="margin-top:10px;color:#eafaf4;font-weight:600">{{ test_result }}</p>{% endif %}
   </section>
 
   <div class="ix-h"><h2>Adresses bloquées</h2><span>{{ stats.blocks_active }} active{{ stats.blocks_active|pluralize }}</span></div>

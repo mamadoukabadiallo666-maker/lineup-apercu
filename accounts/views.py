@@ -2187,6 +2187,8 @@ def admin_security(request):
                     messages.error(request, "Le déblocage a échoué. Réessayez.")
             return redirect("admin_security")
         if action == "test":
+            from . import security as _sec
+
             try:
                 event = log_event(
                     "test",
@@ -2195,14 +2197,29 @@ def admin_security(request):
                     detail="Alerte de test demandée par l'administrateur",
                     action="Aucune (test)",
                 )
-                ok = alert(event, force=True)
             except Exception:
-                ok = False
-            if ok:
-                messages.success(request, "Alerte de test envoyée : regardez votre boîte Gmail et la cloche de notifications.")
+                event = None
+            try:
+                alert(event, force=True)
+            except Exception:
+                pass
+            result = _sec.LAST_ALERT_RESULT or {}
+            bits = []
+            if result.get("email"):
+                bits.append("e-mail envoyé")
             else:
-                messages.error(request, "La notification est partie, mais l'e-mail n'a pas pu être envoyé. Vérifiez Administration → E-mails.")
-            return redirect("admin_security")
+                bits.append("e-mail NON envoyé (" + (result.get("email_error") or "raison inconnue") + ")")
+            if result.get("notifications"):
+                bits.append("notification LineUp créée pour " + str(result.get("notifications")) + " administrateur")
+            else:
+                bits.append("notification NON créée (" + (result.get("notif_error") or _sec.LAST_EVENT_ERROR or "aucun administrateur trouvé") + ")")
+            text = "Résultat du test : " + " · ".join(bits)
+            request.session["lu_sec_test_result"] = text
+            if result.get("email"):
+                messages.success(request, text)
+            else:
+                messages.error(request, text)
+            return redirect(reverse("admin_security") + "#test-alerte")
 
     now = timezone.now()
     day_ago = now - timedelta(hours=24)
@@ -2270,6 +2287,10 @@ def admin_security(request):
         "error_note": error_note,
         "now": now,
     }
+    try:
+        context["test_result"] = request.session.pop("lu_sec_test_result", "")
+    except Exception:
+        context["test_result"] = ""
     return render(request, "accounts/admin_security.html", context)
 
 

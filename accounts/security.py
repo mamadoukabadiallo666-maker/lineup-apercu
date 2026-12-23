@@ -14,6 +14,9 @@ from ipaddress import ip_address
 from django.core.cache import cache
 from django.utils import timezone
 
+LAST_ALERT_RESULT = {"email": False, "email_error": "", "notifications": 0, "notif_error": ""}
+LAST_EVENT_ERROR = ""
+
 KIND_LABELS = {
     "brute_force": "Mots de passe essayes en serie",
     "admin_brute": "Attaque sur l'administration",
@@ -155,7 +158,9 @@ def log_event(kind, level="warning", request=None, detail="", action="", blocked
         except Exception:
             pass
         return event
-    except Exception:
+    except Exception as exc:
+        global LAST_EVENT_ERROR
+        LAST_EVENT_ERROR = str(exc).split("\n")[0][:250]
         return None
 
 
@@ -243,8 +248,15 @@ def unblock_ip(ip):
 
 
 def send_alert(event):
-    """Previent l'administrateur : e-mail Gmail (Brevo) + notification dans LineUp."""
+    """Previent l'administrateur : e-mail Gmail (Brevo) + notification dans LineUp.
+
+    Le detail de ce qui a reussi ou echoue est garde dans LAST_ALERT_RESULT
+    pour etre affiche a l'administrateur (bouton « Tester l'alerte »).
+    """
+    global LAST_ALERT_RESULT
+    LAST_ALERT_RESULT = {"email": False, "email_error": "", "notifications": 0, "notif_error": ""}
     if event is None:
+        LAST_ALERT_RESULT["email_error"] = "incident non enregistre"
         return False
     from django.contrib.auth.models import Q, User
     from django.core.mail import EmailMessage
@@ -258,7 +270,9 @@ def send_alert(event):
         from config.mail_backend import get_mail_config
 
         conf = get_mail_config()
-        if conf:
+        if not conf:
+            LAST_ALERT_RESULT["email_error"] = "service e-mail non configure (Administration → E-mails)"
+        else:
             severity = {"info": "Information", "warning": "Alerte", "critical": "CRITIQUE"}.get(event.level, event.level)
             lines = [
                 "Bonjour,",
@@ -289,16 +303,22 @@ def send_alert(event):
                 to=[conf.get("username")],
             ).send(fail_silently=False)
             sent = True
-    except Exception:
+            LAST_ALERT_RESULT["email"] = True
+    except Exception as exc:
         sent = False
+        LAST_ALERT_RESULT["email"] = False
+        LAST_ALERT_RESULT["email_error"] = str(exc).split("\n")[0][:200]
+    created = 0
     try:
         from notifications.services import notify
 
         text = ("Securite : " + label + " depuis " + source)[:250]
         for admin in User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)):
-            notify(admin, None, "system", text, "/administration/securite/")
-    except Exception:
-        pass
+            if notify(admin, None, "system", text, "/administration/securite/") is not None:
+                created += 1
+    except Exception as exc:
+        LAST_ALERT_RESULT["notif_error"] = str(exc).split("\n")[0][:200]
+    LAST_ALERT_RESULT["notifications"] = created
     return sent
 
 
