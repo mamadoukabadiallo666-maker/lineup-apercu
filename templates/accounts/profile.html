@@ -133,7 +133,7 @@
   <div class="pf-videos">
     {% for post in video_posts %}
       <article class="card post pf-video-card">
-        <video class="post-image" src="{{ post.video.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>
+        {% if post.live_stream_id %}{% include "feed/_live_replay.html" with replay_post=post %}{% else %}<video class="post-image" src="{{ post.video.url }}" controls playsinline preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></video>{% endif %}
         <div class="pf-video-meta"><span class="meta">{{ post.created_at|naturalday }}</span>{% if post.body %}<p class="post-body">{{ post.body|truncatechars:160 }}</p>{% endif %}</div>
       </article>
     {% endfor %}
