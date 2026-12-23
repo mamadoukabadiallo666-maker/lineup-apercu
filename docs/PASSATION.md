@@ -1,0 +1,72 @@
+# LineUp — état du projet et journal de passation
+
+Dernière mise à jour : 23/12/2026 (après la mise en ligne de la Surveillance complète).
+
+## Vision
+
+Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et fonctionnalités façon Facebook, léger et pensé mobile. But : un service fiable, simple pour l'utilisateur, autonome techniquement, avec une administration complète réservée au seul administrateur (2FA obligatoire). Nom toujours écrit « LineUp ». Interface française, accents corrects, dernier carré de texte : l'utilisateur est non technique, lui expliquer simplement.
+
+## Architecture et production
+
+- Django 5 + PostgreSQL (Neon), hébergé sur Render (offre gratuite), code sur GitHub privé.
+- Site : https://lineup-66lo.onrender.com — santé : /sante/.
+- Push sur main = déploiement automatique Render en environ une minute. Vérifier après : /sante/ doit répondre status ok, database ok.
+- Marqueur public de version : https://lineup-66lo.onrender.com/static/lu-surveillance.txt (contient « LineUp surveillance active 2026-12-23 »).
+- Base gratuite Neon : 5 Go de transfert/mois ; 83 % utilisés le 22/12/2026 (4,2 Go). Taille de la base suivie par ServiceSample (seuil 500 Mo, alerte à 80 %).
+- Sauvegarde : chaque nuit vers 3 h, dumpdata complet compressé .json.gz envoyé par e-mail (Gmail via Brevo) en plusieurs parties .txt. La restauration se fait depuis Administration → Surveillance en déposant le fichier reçu.
+- Médias stockés en base (StoredFile dans Neon). Application Android : APK LineUp 1.8 sur le dépôt lineup-android.
+
+## Fonctionnalités en service (23/12/2026)
+
+- Comptes : inscription, connexion (limitation des essais), 2FA obligatoire pour le staff, mot de passe oublié par e-mail, profil, amis, recherche, blocage, signalement.
+- Fil : publications texte/photo/vidéo/note vocale, audience publique/amis/privée, 6 réactions, commentaires, partages, enregistrements.
+- Statuts 24 h, Reels, vidéos jusqu'à 120 Mo, directs avec rediffusion.
+- Messagerie : discussions privées et groupes (rôles, description, invitation, muet, réponses, réactions, épinglage, « en train d'écrire », ✓✓ Vu), pièces jointes.
+- Appels audio/vidéo à deux. Pas d'appel de groupe (limite).
+- Pages, événements, marketplace, notifications internes et push Android (Firebase), son LineUp.
+- Administration : statistiques (pays, actifs 1/7/30 j, courbe 14 j), globe 3D, e-mails, notifications push, sauvegarde, base de données, sécurité, surveillance.
+- Bouclier de sécurité dans le middleware : blocage IP, anti-force brute, scans, injections, rafales, exfiltration, pages 404 en série ; alerte e-mail + notification ; journal des incidents avec source/appareil/défense.
+- Surveillance complète (livrée le 23/12/2026, commit 12759f5 puis marqueur daabb6) : centre d'alertes avec compteur dans le menu, modération, sessions actives, erreurs 500 et requêtes lentes (> 2,5 s) via MonitorMiddleware, journal des actions admin, relevés de service toutes les 5 min (disponibilité 7 j, latence, taille base), mode urgence, restauration de sauvegarde, export CSV.
+
+## Routes utiles
+
+- /sante/ → {status: ok, database: ok, engine: postgresql, persistent: true}
+- /admin/ → administration Django
+- /administration/statistiques/ + /globe/ + /pays/<code>/ + /jour/<date>/
+- /administration/emails/, /administration/notifications/, /administration/sauvegarde/
+- /administration/base-de-donnees/ et /administration/base-de-donnees/services/ (JSON)
+- /administration/securite/
+- /administration/surveillance/ et /administration/surveillance/export/ (CSV)
+
+## Limites connues
+
+- Appels de groupe audio/vidéo non faits.
+- Page temporaire /parametres/pays/ à retirer.
+- Domaine personnalisé + Cloudflare non achetés.
+- Render gratuit : veille après 15 min sans visite, réveil ~1 min ; UptimeRobot surveille /sante/ toutes les 5 min.
+- Quota Neon élevé le 22/12/2026 (83 %) : économiser les transferts (photos en cache, sauvegarde moins fréquente, vidéos non préchargées).
+- Test d'alerte e-mail non fiable : s'appuyer sur les notifications internes/push et le centre d'alertes.
+- Restauration possiblement longue (fichier volumineux, timeout 60 s).
+- Le CUA (navigation navigateur de Twin) a une limite temporaire ; vérifier le déploiement avec /sante/ et le marqueur statique suffit pour le code public.
+
+## Journal des évolutions
+
+### 23/12/2026 — Surveillance complète de LineUp
+- Commit 12759f5 : accounts/monitoring.py (journal, erreurs, mode urgence, restauration, quotas), MonitorMiddleware + MaintenanceMiddleware, modèles MonitorEvent/MonitorSetting/ServiceSample + champs acknowledged sur SecurityEvent, vue admin_monitor + export CSV, template admin_monitor.html, lien Surveillance avec compteur dans tous les menus admin, contexte monitor_badge, hook relevé de service dans base de données et services.
+- Commit daabb6 : marqueur static/lu-surveillance.txt pour confirmer la mise en ligne.
+- Tests : /sante/ répond ok ; marqueur 200 ; build Render réussi (site réimporté avec les vues). Page admin non testée visuellement sans le code 2FA du propriétaire.
+
+### 23/12/2026 — Correctif test d'alerte et page Sécurité
+- Commits 0320fea puis 9ce0503 : import get_mail_config corrigé, _safe_services, ensure_tables, admin_security fail-safe, résultat détaillé du test d'alerte sous le bouton (e-mail envoyé ou raison, notification créée ou raison).
+
+### 23/12/2026 — Base de données et services
+- 2047881 : page Base de données réelle (+ _readable_duration).
+- ec37034 : section Services de LineUp en direct (Render, Neon, GitHub, Brevo, sauvegarde), rafraîchie toutes les 15 s.
+
+### 22/12/2026 et avant
+- Bouclier de sécurité (SecurityEvent, BlockedIP, IntrusionShieldMiddleware, page Sécurité) : commit cce7a14.
+- Sauvegarde nocturne, statistiques + globe 3D, 2FA, notifications push, reels, statuts, directs, groupes, marketplace, etc. (voir historique GitHub).
+
+## Règles de mise à jour de ce document
+
+À chaque amélioration publiée par Twin ou par Claude : ajouter une nouvelle entrée en tête du journal (date, commit, contenu, fichiers, tests, limites) et mettre à jour Fonctionnalités / Limites / Routes si besoin. Ne jamais y écrire de mot de passe, de clé secrète ni d'adresse e-mail complète.

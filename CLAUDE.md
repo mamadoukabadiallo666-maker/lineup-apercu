@@ -1,0 +1,77 @@
+# LineUp — mémoire et règles pour Claude Code
+
+Ce fichier est lu automatiquement par Claude Code au démarrage. Lis-le en entier, puis consulte docs/PASSATION.md pour l'état détaillé et le journal des évolutions. Mets ces deux documents à jour à chaque changement (voir « Mise à jour obligatoire » en bas).
+
+## Le projet et la vision
+
+LineUp est un réseau social Django : messagerie proche de WhatsApp, fil et fonctionnalités proches de Facebook. Public : Guinée et Afrique de l'Ouest, mobile d'abord (Samsung, taille WhatsApp). Interface en français impeccable, accents corrects, UTF-8, mots simples pour l'utilisateur final.
+Vision : un réseau simple, rapide, fiable et souverain ; hébergé gratuitement tant que possible ; administration autonome de l'administrateur (un seul compte staff, protégé par 2FA).
+Marque : toujours écrire « LineUp » (L majuscule, U majuscule).
+
+## Production
+
+- Dépôt GitHub : mamadoukabadiallo666-maker/lineup-apercu, branche main, privé. C'est la source de vérité.
+- Site : https://lineup-66lo.onrender.com — santé : /sante/ (JSON ok, database ok).
+- Render (offre gratuite) déploie automatiquement à chaque push sur main. Ne jamais demander ni cliquer « Manual Deploy ».
+- Base : Neon PostgreSQL. Le 22/12/2026 le transfert mensuel était à 83 % (4,2/5 Go). Surveiller.
+- Android : APK LineUp 1.8, dépôt mamadoukabadiallo666-maker/lineup-android (WebView).
+- build.sh : pip install, makemigrations (accounts chat feed stories links notifications directory), migrate, createcachetable, createsuperuser, collectstatic, sync_schema.py, secure_demo. Les migrations ne sont pas toutes versionnées : ne pas compter sur elles seules, les fonctions ensure_tables/ensure_monitor_tables créent tables et colonnes manquantes.
+- gunicorn config.wsgi:application --workers 2 --timeout 60.
+
+## Commandes locales (ordinateur)
+
+    python -m venv .venv
+    .venv\Scripts\activate        (Windows)   ou   source .venv/bin/activate   (Mac/Linux)
+    pip install -r requirements.txt
+    python manage.py migrate
+    python manage.py runserver
+    ouvrir http://127.0.0.1:8000
+
+Ne jamais mettre de secret (.env, DATABASE_URL, clés Brevo/Neon/Render/Firebase) dans le dépôt. En local, utiliser SQLite ou une base de test, jamais la base de production pour des essais destructifs.
+
+## Règles de travail
+
+- Écrire directement dans le dépôt, un seul sujet à la fois, ne pas toucher à ce qui n'est pas demandé.
+- Après chaque publication : dire ce qui change, donner le lien à tester.
+- UI : réutiliser l'administration existante (templates/accounts/_insights_css.html, _insights_icons.html ; icônes #ix-shield, #ix-eye, #ix-activity, #ix-chart, #ix-layout, #ix-up, #ix-down, #ix-users, #ix-globe, #ix-gear, #ix-back, #ix-chev ; #ix-chat n'existe pas).
+- Pages admin, statistiques, base de données, sécurité, surveillance : réservées au staff via _staff_only(request) sinon Http404.
+- Fonctions réellement utiles, pas de maquette ; code protégé par try/except quand il touche à la surveillance pour ne jamais faire tomber le site.
+- Valider avant de pousser : équilibre des balises Django, équilibre des parenthèses Python. Après déploiement vérifier /sante/ et la nouvelle page.
+- Ne pas casser l'existant ; préférer les ajouts fail-safe et les tests en ligne.
+
+## Carte du code
+
+- config/settings.py : réglages, MIDDLEWARE (IntrusionShield, Monitor, Maintenance…), cache DB, context processor monitor_badge.
+- config/middleware.py : CloudflareRealIP, AdminLoginThrottle, SecurityHeaders, InterfaceLanguage, Presence, AccountGate, _security_counter, IntrusionShield, MonitorMiddleware, MaintenanceMiddleware.
+- accounts/models.py : Profile, Follow, Friendship, Block, Report, StoredFile, DailyActivity, MailSettings, BackupRecord, SecurityEvent, BlockedIP, MonitorEvent, MonitorSetting, ServiceSample.
+- accounts/views.py : connexion/2FA, statistiques, globe, e-mails, notifications push, sauvegarde, base de données (_lineup_services), sécurité (admin_security), surveillance (admin_monitor, admin_monitor_export), _staff_only.
+- accounts/security.py : bouclier (détection, blocage IP, alertes e-mail + notification, LAST_ALERT_RESULT, ensure_tables).
+- accounts/monitoring.py : ensure_monitor_tables, log_monitor, record_error, sample_service, maintenance_on/set_maintenance, restore_backup, QUOTA_BYTES = 500 Mo.
+- accounts/backup.py : sauvegarde quotidienne (dumpdata gzip envoyée par e-mail en parties).
+- notifications/ : notifications internes + push Android (Firebase).
+- templates/accounts/admin_*.html : écrans d'administration ; templates/base.html : menu LineUp.
+- static/lu-surveillance.txt : marqueur de version déployée.
+
+## Administration (staff uniquement)
+
+- /admin/ (Django), /administration/statistiques/ (+ globe, pays, jour), /administration/emails/, /administration/notifications/, /administration/sauvegarde/, /administration/base-de-donnees/ (+ /services/), /administration/securite/, /administration/surveillance/ (+ /export/).
+- Surveillance : centre d'alertes (compteur dans le menu), modération des signalements (classer, avertir, désactiver/réactiver), sessions actives (déconnexion à distance), erreurs 500 et pages lentes (>2,5 s), journal des actions admin, disponibilité/latence/barres, taille base sur 500 Mo avec alerte à 80 %, mode urgence (page maintenance aux visiteurs, accès staff conservé), restauration d'une sauvegarde .txt/.gz/.json, export CSV.
+- Sécurité : 9 règles du bouclier, blocages IP et déblocage, test d'alerte avec résultat détaillé (e-mail + notification).
+- Base de données : état réel, latence, tables, lignes, taille, sauvegardes, services Render/Neon/GitHub/Brevo/sauvegarde (rafraîchi toutes les 15 s).
+
+## Limites connues et chantiers à venir
+
+- Appel audio/vidéo de groupe à plusieurs : pas encore fait ; les icônes d'un groupe ouvrent les paramètres.
+- Page temporaire /parametres/pays/ à retirer proprement un jour.
+- Domaine personnalisé et Cloudflare : pas achetés à ce jour.
+- Render gratuit s'endort après 15 min sans visite ; UptimeRobot appelle /sante/ toutes les 5 min. Passage payant « always on » non pris.
+- Quota Neon 5 Go/mois : éviter les requêtes inutiles, surveiller le pourcentage.
+- Le test d'alerte e-mail n'est pas le canal fiable ; s'appuyer sur le centre d'alertes interne et les notifications/push. La sauvegarde passe par le service e-mail.
+- La restauration de sauvegarde peut dépasser 60 s sur un gros fichier (limite gunicorn).
+- Le dépôt est privé ; ne jamais le rendre public sans prévenir l'utilisateur (cela peut couper Render).
+
+## Mise à jour obligatoire (à faire à chaque changement)
+
+1. Ajouter une ligne datée en tête du journal dans docs/PASSATION.md : date, numéro de commit, ce qui a changé, fichiers touchés, tests faits, limites ou risques.
+2. Mettre à jour dans docs/PASSATION.md les sections « Fonctionnalités », « Limites connues » et « Routes » si le changement les concerne.
+3. Si une nouvelle limite ou décision de vision apparaît, l'écrire ici aussi pour que la prochaine session Claude Code la connaisse immédiatement.
