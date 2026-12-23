@@ -30,6 +30,7 @@ urlpatterns = [
     path("direct/<int:pk>/animer/", views.live_host, name="live_host"),
     path("direct/<int:pk>/segment/", views.live_clip, name="live_clip"),
     path("direct/<int:pk>/fin/", views.live_end, name="live_end"),
+    path("direct/<int:pk>/relancer/", views.live_restart, name="live_restart"),
     path("direct/<int:pk>/", views.live_watch, name="live_watch"),
     path("direct/<int:pk>/etat/", views.live_state, name="live_state"),
     path("direct/<int:pk>/commentaires/", views.live_comments, name="live_comments"),
