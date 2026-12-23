@@ -22,7 +22,7 @@ from .forms import CommentForm, PostForm, ReelForm
 from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelComment, ReelLike, ReelSave, ReelShare, SavedPost, Share
 from config.uploads import validate_upload
 
-from .services import visible_posts_for
+from .services import finalize_stale_live_streams, live_streams_now, publish_live_replay, visible_posts_for
 
 
 def _safe_next(request, fallback):
@@ -72,6 +72,7 @@ def _home_view(request):
         "page_obj": page,
         "posts": _decorate(page.object_list, request.user),
         "reels": reels_strip,
+        "live_now": live_streams_now(request.user),
         "form": PostForm(),
         "reaction_choices": Reaction._meta.get_field("kind").choices,
     }
@@ -601,17 +602,8 @@ def reel_delete(request, pk):
 def live_list(request):
     from accounts.models import blocked_user_ids
 
-    now = timezone.now()
-    cutoff = now - timedelta(seconds=35)
-    LiveStream.objects.filter(status="live", last_heartbeat__lt=cutoff).update(status="ended", ended_at=now)
+    streams = live_streams_now(request.user)
     hidden = blocked_user_ids(request.user)
-    streams = list(
-        LiveStream.objects.filter(status="live", last_heartbeat__gte=cutoff)
-        .exclude(host_id__in=hidden)
-        .select_related("host__profile")
-    )
-    for stream in streams:
-        stream.viewer_count = stream.viewers.filter(last_seen__gte=now - timedelta(seconds=12)).count()
     replays = list(
         LiveStream.objects.filter(status="ended", clips__isnull=False)
         .exclude(host_id__in=hidden)
@@ -620,6 +612,13 @@ def live_list(request):
         .order_by("-ended_at")[:12]
     )
     return render(request, "feed/live_list.html", {"streams": streams, "replays": replays})
+
+
+@login_required
+def live_now_fragment(request):
+    streams = live_streams_now(request.user)
+    html = render_to_string("feed/_live_now.html", {"live_now": streams}, request=request)
+    return JsonResponse({"count": len(streams), "html": html})
 
 
 @login_required
@@ -666,9 +665,10 @@ def live_end(request, pk):
         stream.ended_at = timezone.now()
         stream.last_heartbeat = timezone.now()
         stream.save(update_fields=["status", "ended_at", "last_heartbeat"])
+    replay = publish_live_replay(stream)
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        return JsonResponse({"ok": True, "status": "ended"})
-    return redirect("live_list")
+        return JsonResponse({"ok": True, "status": "ended", "post_id": replay.pk if replay else None})
+    return redirect("home")
 
 
 @login_required
@@ -679,6 +679,7 @@ def live_watch(request, pk):
         stream.status = "ended"
         stream.ended_at = now
         stream.save(update_fields=["status", "ended_at"])
+        publish_live_replay(stream)
     return render(request, "feed/live_watch.html", {"stream": stream})
 
 
@@ -690,6 +691,7 @@ def live_state(request, pk):
         stream.status = "ended"
         stream.ended_at = now
         stream.save(update_fields=["status", "ended_at"])
+        publish_live_replay(stream)
     key = (request.GET.get("key") or "")[:64]
     if key and stream.status == "live":
         LiveViewer.objects.update_or_create(stream=stream, key=key, defaults={"last_seen": now})
