@@ -362,6 +362,8 @@ class SecurityEvent(models.Model):
     detail = models.CharField("detail", max_length=300, blank=True, default="")
     action = models.CharField("defense automatique", max_length=160, blank=True, default="")
     blocked = models.BooleanField("adresse bloquee", default=False)
+    acknowledged = models.BooleanField("traité par l'administrateur", default=False)
+    acknowledged_at = models.DateTimeField("traité le", null=True, blank=True)
     created_at = models.DateTimeField("date", auto_now_add=True, db_index=True)
 
     class Meta:
@@ -390,3 +392,64 @@ class BlockedIP(models.Model):
 
     def __str__(self):
         return self.ip
+
+
+class MonitorEvent(models.Model):
+    """Journal de surveillance : erreurs serveur, pages lentes, actions administration."""
+
+    KIND_CHOICES = [
+        ("error", "Erreur serveur"),
+        ("slow", "Page lente"),
+        ("action", "Action administrateur"),
+    ]
+    kind = models.CharField("type", max_length=12, choices=KIND_CHOICES, db_index=True)
+    path = models.CharField("adresse", max_length=255, blank=True, default="")
+    method = models.CharField("méthode", max_length=8, blank=True, default="")
+    status_code = models.IntegerField("code de réponse", null=True, blank=True)
+    duration_ms = models.IntegerField("durée (ms)", null=True, blank=True)
+    actor = models.CharField("administrateur", max_length=150, blank=True, default="")
+    ip = models.CharField("adresse IP", max_length=64, blank=True, default="")
+    message = models.CharField("résumé", max_length=300, blank=True, default="")
+    detail = models.TextField("détail", blank=True, default="")
+    resolved = models.BooleanField("traité", default=False)
+    created_at = models.DateTimeField("date", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "événement de surveillance"
+        verbose_name_plural = "événements de surveillance"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.kind + " · " + (self.path or "—")
+
+
+class MonitorSetting(models.Model):
+    """Réglage simple de surveillance (mode urgence, etc.)."""
+
+    key = models.CharField("clé", max_length=80, unique=True)
+    value = models.TextField("valeur", blank=True, default="")
+    updated_at = models.DateTimeField("mis à jour le", auto_now=True)
+
+    class Meta:
+        verbose_name = "réglage de surveillance"
+        verbose_name_plural = "réglages de surveillance"
+
+    def __str__(self):
+        return self.key
+
+
+class ServiceSample(models.Model):
+    """Relevé régulier de la santé de LineUp : disponibilité, latence, taille de la base."""
+
+    ok = models.BooleanField("en ligne", default=True)
+    latency_ms = models.IntegerField("latence (ms)", null=True, blank=True)
+    db_bytes = models.BigIntegerField("taille de la base (octets)", null=True, blank=True)
+    created_at = models.DateTimeField("date", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "relevé de service"
+        verbose_name_plural = "relevés de service"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.created_at.isoformat()

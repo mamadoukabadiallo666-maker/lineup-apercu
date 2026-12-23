@@ -27,6 +27,7 @@ KIND_LABELS = {
     "admin_login": "Connexion administrateur",
     "test": "Alerte de test",
     "manual_unblock": "Déblocage manuel",
+    "quota": "Quota de la base presque atteint",
 }
 
 SENSITIVE_PATHS = re.compile(

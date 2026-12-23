@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Surveillance · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.mon-row{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}
+.mon-row:first-of-type{border-top:0}
+.mon-dot{width:10px;height:10px;flex:0 0 10px;margin-top:5px;border-radius:50%;background:#78958a}
+.mon-dot.info{background:#5aa2ff;box-shadow:0 0 0 4px rgba(90,162,255,.15)}
+.mon-dot.warning{background:#ffb648;box-shadow:0 0 0 4px rgba(255,182,72,.15)}
+.mon-dot.critical{background:#ff6b6b;box-shadow:0 0 0 4px rgba(255,107,107,.18)}
+.mon-main{flex:1;min-width:0}
+.mon-main strong{display:block;font-size:.92rem;font-weight:800;color:#eafaf4}
+.mon-src{display:block;margin-top:2px;font-size:.72rem;color:#a9c2b8;word-break:break-word}
+.mon-detail{display:block;margin-top:2px;font-size:.72rem;color:#89a79b;line-height:1.45;word-break:break-word}
+.mon-when{font-size:.68rem;color:#78958a;white-space:nowrap;text-align:right}
+.mon-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.mon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border:0;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;color:#04231a;background:linear-gradient(135deg,#4bf3c5,#14b98e);white-space:nowrap}
+.mon-btn.small{padding:6px 11px;font-size:.7rem}
+.mon-btn.ghost{background:rgba(255,255,255,.06);color:#eafaf4;border:1px solid rgba(255,255,255,.14)}
+.mon-btn.warn{background:rgba(255,182,72,.2);color:#ffcf8a;border:1px solid rgba(255,182,72,.3)}
+.mon-btn.danger{background:rgba(255,107,107,.18);color:#ffb3b3;border:1px solid rgba(255,107,107,.3)}
+.mon-pill{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:999px;font-size:.64rem;font-weight:700;background:rgba(47,227,176,.16);color:#78f2d0}
+.mon-pill.ko{background:rgba(255,182,72,.15);color:#ffcf8a}
+.mon-empty{margin:0;color:#89a79b;font-size:.86rem}
+.mon-bars{display:flex;align-items:flex-end;gap:3px;height:64px;margin:12px 0 4px}
+.mon-bars i{flex:1;min-width:4px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,#4bf3c5,#14b98e);display:block}
+.mon-bars i.ko{background:#ff6b6b}
+.mon-gauge{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0}
+.mon-gauge i{display:block;height:100%;background:linear-gradient(90deg,#14b98e,#4bf3c5)}
+.mon-gauge i.hot{background:linear-gradient(90deg,#ffb648,#ff6b6b)}
+.mon-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.mon-form input[type=file]{font-size:.74rem;color:#cfe7dd;max-width:100%}
+.mon-ok{color:#78f2d0}
+.mon-ko{color:#ffb3b3}
+.mon-note{font-size:.76rem;line-height:1.55;color:#89a79b;margin:8px 0 0}
+.mon-sep{height:1px;background:rgba(255,255,255,.08);margin:14px 0}
+</style>
+<div class="ix">
+
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-activity"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Surveillance</h1>
+        <span class="ix-sub">Alertes, modération, erreurs, sessions et disponibilité</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      <span class="ix-chip live"><i></i>Surveillance active</span>
+      <span class="ix-chip">{{ now|date:"d/m · H:i" }}</span>
+    </div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a href="{% url 'admin_push_settings' %}">Notifications</a>
+    <a href="{% url 'admin_sauvegarde' %}">Sauvegarde</a>
+    <a href="{% url 'admin_database' %}">Base de données</a>
+    <a class="on" href="{% url 'admin_monitor' %}">Surveillance{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</a>
+    <a href="{% url 'admin_security' %}">Sécurité</a>
+  </nav>
+
+  {% if error_note %}
+  <section class="ix-card" style="border-color:rgba(255,107,107,.3)">
+    <p style="margin:0;color:#ffb3b3;font-size:.8rem;line-height:1.5">Un élément n'a pas pu être chargé pour le moment : {{ error_note }}</p>
+  </section>
+  {% endif %}
+
+  {% if messages %}
+    {% for m in messages %}<section class="ix-card ix-ok"><p style="margin:0;font-size:.82rem">{{ m }}</p></section>{% endfor %}
+  {% endif %}
+
+  <section class="ix-hero">
+    <div class="ix-hero-top">
+      <span class="ix-hero-lab"><svg class="ic"><use href="#ix-eye"/></svg>Vue d'ensemble</span>
+      {% if alerts_unread %}<span class="ix-chip">{{ alerts_unread }} alerte{{ alerts_unread|pluralize }} à traiter</span>{% else %}<span class="ix-chip">Aucune alerte en attente</span>{% endif %}
+    </div>
+    <div class="ix-hero-val">{% if alerts_unread %}{{ alerts_unread }}<small>alerte{{ alerts_unread|pluralize }} non traitée{{ alerts_unread|pluralize }}</small>{% else %}Tout est calme<small>aucune alerte non traitée</small>{% endif %}</div>
+    <div class="ix-hero-foot">
+      <div class="ix-mini"><span>Erreurs · 24 h</span><b>{{ errors_24h|intcomma }}</b></div>
+      <div class="ix-mini"><span>Pages lentes · 24 h</span><b>{{ slow_24h|intcomma }}</b></div>
+      <div class="ix-mini"><span>Signalements ouverts</span><b>{{ reports_open|intcomma }}</b></div>
+      <div class="ix-mini"><span>Sessions actives</span><b>{{ sessions_total|intcomma }}</b></div>
+      <div class="ix-mini"><span>Disponibilité 7 j</span><b>{% if infra.uptime is not None %}{{ infra.uptime }} %{% else %}—{% endif %}</b></div>
+    </div>
+  </section>
+
+  <div class="ix-h" id="alertes"><h2>Centre d'alertes</h2><span>Incidents de sécurité et suivi</span></div>
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div><h3>Alertes de sécurité</h3><p>Chaque alerte reste ici jusqu'à ce que vous l'ayez traitée.</p></div>
+      {% if alerts_unread %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="ack_all"><button class="mon-btn small" type="submit">Tout marquer traité</button></form>
+      {% endif %}
+    </div>
+    {% for a in alerts %}
+      <div class="mon-row">
+        <span class="mon-dot {{ a.level }}"></span>
+        <div class="mon-main">
+          <strong>{{ a.kind }}</strong>
+          <span class="mon-src">Source : {{ a.ip }} · {{ a.where }} · {{ a.device }}</span>
+          {% if a.detail %}<span class="mon-detail">{{ a.detail }}</span>{% endif %}
+          {% if a.action %}<span class="mon-detail">Défense : {{ a.action }}</span>{% endif %}
+          {% if a.acknowledged %}
+            <span class="mon-pill">Traitée</span>
+          {% else %}
+            <div class="mon-actions">
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="ack"><input type="hidden" name="pk" value="{{ a.pk }}"><button class="mon-btn small" type="submit">Marquer traitée</button></form>
+            </div>
+          {% endif %}
+        </div>
+        <span class="mon-when">{{ a.when }}</span>
+      </div>
+    {% empty %}
+      <p class="mon-empty">Aucune alerte enregistrée. Le bouclier n'a rien signalé.</p>
+    {% endfor %}
+  </section>
+
+  <div class="ix-h" id="moderation"><h2>Modération</h2><span>Signalements et comptes désactivés</span></div>
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div><h3>Signalements à traiter</h3><p>{{ reports_open }} signalement{{ reports_open|pluralize }} en attente.</p></div>
+    </div>
+    {% for r in reports %}
+      <div class="mon-row">
+        <span class="mon-dot warning"></span>
+        <div class="mon-main">
+          <strong>{{ r.reason }} : {{ r.target }} signalé par {{ r.reporter }}</strong>
+          {% if r.details %}<span class="mon-detail">{{ r.details }}</span>{% endif %}
+          <div class="mon-actions">
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="report_done"><input type="hidden" name="pk" value="{{ r.pk }}"><button class="mon-btn small ghost" type="submit">Classer</button></form>
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="report_warn"><input type="hidden" name="pk" value="{{ r.pk }}"><button class="mon-btn small warn" type="submit">Avertir</button></form>
+            <form method="post" onsubmit="return confirm('Désactiver ce compte ? Il ne pourra plus se connecter.');">{% csrf_token %}<input type="hidden" name="action" value="report_disable"><input type="hidden" name="pk" value="{{ r.pk }}"><button class="mon-btn small danger" type="submit">Désactiver le compte</button></form>
+          </div>
+        </div>
+        <span class="mon-when">{{ r.when }}</span>
+      </div>
+    {% empty %}
+      <p class="mon-empty">Aucun signalement en attente. Tout est traité.</p>
+    {% endfor %}
+    <div class="mon-sep"></div>
+    <h3 style="margin:0 0 6px;font-size:.86rem;color:#eafaf4">Comptes désactivés</h3>
+    {% for u in disabled_users %}
+      <div class="mon-row">
+        <span class="mon-dot info"></span>
+        <div class="mon-main"><strong>{{ u.username }}</strong><span class="mon-src">Désactivé le {{ u.when }}</span>
+          <div class="mon-actions"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="user_enable"><input type="hidden" name="pk" value="{{ u.pk }}"><button class="mon-btn small ghost" type="submit">Réactiver</button></form></div>
+        </div>
+      </div>
+    {% empty %}
+      <p class="mon-empty">Aucun compte désactivé.</p>
+    {% endfor %}
+  </section>
+
+  <div class="ix-h" id="sessions"><h2>Sessions actives</h2><span>Appareils connectés et déconnexion à distance</span></div>
+  <section class="ix-card">
+    <div class="ix-card-h"><div><h3>Connexions en cours</h3><p>{{ sessions_total }} session{{ sessions_total|pluralize }} ouverte{{ sessions_total|pluralize }}.</p></div></div>
+    {% for s in sessions %}
+      <div class="mon-row">
+        <span class="mon-dot info"></span>
+        <div class="mon-main">
+          <strong>{{ s.username }}{% if s.current %} <span class="mon-pill">Votre session</span>{% endif %}</strong>
+          <span class="mon-src">{{ s.count }} session{{ s.count|pluralize }} · expire le {{ s.exp }}{% if s.devices %} · {{ s.devices }} téléphone{{ s.devices|pluralize }} enregistré{{ s.devices|pluralize }}{% endif %}</span>
+          {% if not s.current %}
+          <div class="mon-actions"><form method="post" onsubmit="return confirm('Déconnecter toutes les sessions de ce compte ?');">{% csrf_token %}<input type="hidden" name="action" value="disconnect_user"><input type="hidden" name="pk" value="{{ s.pk }}"><button class="mon-btn small danger" type="submit">Déconnecter</button></form></div>
+          {% endif %}
+        </div>
+      </div>
+    {% empty %}
+      <p class="mon-empty">Aucune session active enregistrée pour le moment.</p>
+    {% endfor %}
+  </section>
+
+  <div class="ix-h" id="incidents"><h2>Erreurs et lenteurs</h2><span>Journal automatique du site</span></div>
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div><h3>Derniers incidents techniques</h3><p>Erreurs 500 et pages dépassant 2,5 secondes.</p></div>
+      {% if open_events %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="resolve_all"><button class="mon-btn small ghost" type="submit">Tout marquer traité</button></form>{% endif %}
+    </div>
+    {% for e in errors %}
+      <div class="mon-row">
+        <span class="mon-dot {% if e.is_error %}critical{% else %}warning{% endif %}"></span>
+        <div class="mon-main">
+          <strong>{{ e.kind }}{% if e.status %} · {{ e.status }}{% endif %} · {{ e.path }}</strong>
+          {% if e.message %}<span class="mon-src">{{ e.message }}</span>{% endif %}
+          {% if e.detail %}<span class="mon-detail">{{ e.detail }}</span>{% endif %}
+          {% if e.resolved %}<span class="mon-pill">Traité</span>{% else %}
+          <div class="mon-actions"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="resolve"><input type="hidden" name="pk" value="{{ e.pk }}"><button class="mon-btn small ghost" type="submit">Marquer traité</button></form></div>
+          {% endif %}
+        </div>
+        <span class="mon-when">{{ e.when }}</span>
+      </div>
+    {% empty %}
+      <p class="mon-empty">Aucune erreur ni lenteur enregistrée. Le site répond normalement.</p>
+    {% endfor %}
+  </section>
+
+  <div class="ix-h" id="journal"><h2>Journal de l'administration</h2><span>Qui a fait quoi et quand</span></div>
+  <section class="ix-card">
+    {% for a in actions %}
+      <div class="mon-row">
+        <span class="mon-dot info"></span>
+        <div class="mon-main">
+          <strong>{{ a.actor }} · {{ a.message }}</strong>
+          <span class="mon-src">{{ a.path }}{% if a.status %} · réponse {{ a.status }}{% endif %} · {{ a.ip }}</span>
+        </div>
+        <span class="mon-when">{{ a.when }}</span>
+      </div>
+    {% empty %}
+      <p class="mon-empty">Aucune action administrateur enregistrée pour le moment.</p>
+    {% endfor %}
+  </section>
+
+  <div class="ix-h" id="infrastructure"><h2>Infrastructure et quotas</h2><span>Disponibilité, latence et base de données</span></div>
+  <section class="ix-card">
+    <div class="ix-hero-foot" style="margin-top:0">
+      <div class="ix-mini"><span>Disponibilité 7 j</span><b>{% if infra.uptime is not None %}{{ infra.uptime }} %{% else %}—{% endif %}</b></div>
+      <div class="ix-mini"><span>Relevés</span><b>{{ infra.samples|default:0 }}</b></div>
+      <div class="ix-mini"><span>Latence moyenne</span><b>{% if infra.avg_latency is not None %}{{ infra.avg_latency }} ms{% else %}—{% endif %}</b></div>
+      <div class="ix-mini"><span>Dernier relevé</span><b>{% if infra.last_ok is None %}—{% elif infra.last_ok %}En ligne{% else %}Hors ligne{% endif %}</b></div>
+    </div>
+    {% if bars %}
+    <div class="mon-bars" aria-label="Latence des derniers relevés">
+      {% for b in bars %}<i class="{% if not b.ok %}ko{% endif %}" style="height:{{ b.h }}%" title="{{ b.title }}"></i>{% endfor %}
+    </div>
+    <p class="mon-note">Chaque barre représente un relevé (latence de la base). Relevé toutes les 5 minutes environ.</p>
+    {% else %}
+    <p class="mon-note">Les premiers relevés apparaissent dès maintenant ; la tendance se dessine après quelques minutes.</p>
+    {% endif %}
+    {% if infra.quota_pct is not None %}
+      <div class="mon-sep"></div>
+      <strong style="font-size:.86rem;color:#eafaf4">Base de données : {{ infra.db_mb }} Mo sur {{ infra.quota_mb }} Mo suivis ({{ infra.quota_pct }} %)</strong>
+      <div class="mon-gauge"><i class="{% if infra.quota_pct >= 80 %}hot{% endif %}" style="width:{{ infra.quota_pct }}%"></i></div>
+      <p class="mon-note">Une alerte est créée automatiquement dès que la base dépasse 80 % du seuil surveillé.</p>
+    {% else %}
+      <p class="mon-note">Taille de la base indisponible pour le moment.</p>
+    {% endif %}
+    <div class="mon-form">
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sample_now"><button class="mon-btn small ghost" type="submit">Relevé immédiat</button></form>
+      <a class="mon-btn small ghost" href="{% url 'admin_monitor_export' %}">Exporter le journal (CSV)</a>
+    </div>
+  </section>
+
+  <div class="ix-h" id="urgence"><h2>Réponse aux incidents</h2><span>Mode urgence et restauration</span></div>
+  <section class="ix-card">
+    <h3 style="margin:0 0 4px;font-size:.92rem;color:#eafaf4">Mode urgence</h3>
+    {% if maintenance %}
+      <p class="mon-note mon-ko">Le mode urgence est ACTIF : les visiteurs voient « LineUp revient très vite ». Vous et les administrateurs gardez l'accès au site.</p>
+      <form method="post" class="mon-form" onsubmit="return confirm('Désactiver le mode urgence et rouvrir LineUp à tous ?');">{% csrf_token %}<input type="hidden" name="action" value="maintenance_off"><button class="mon-btn" type="submit">Désactiver le mode urgence</button></form>
+    {% else %}
+      <p class="mon-note">En cas de problème grave, fermez temporairement LineUp aux visiteurs tout en gardant l'accès administrateur.</p>
+      <form method="post" class="mon-form" onsubmit="return confirm('Activer le mode urgence ? Les visiteurs verront une page de maintenance.');">{% csrf_token %}<input type="hidden" name="action" value="maintenance_on"><button class="mon-btn warn" type="submit">Activer le mode urgence</button></form>
+    {% endif %}
+    <div class="mon-sep"></div>
+    <h3 style="margin:0 0 4px;font-size:.92rem;color:#eafaf4">Restaurer une sauvegarde</h3>
+    <p class="mon-note">Choisissez une sauvegarde LineUp reçue par e-mail (.txt, .gz ou .json). Les enregistrements existants sont mis à jour, aucun compte n'est supprimé.</p>
+    <form method="post" enctype="multipart/form-data" class="mon-form" onsubmit="return confirm('Restaurer cette sauvegarde dans la base LineUp maintenant ?');">{% csrf_token %}<input type="hidden" name="action" value="restore"><input type="file" name="backup_file" accept=".txt,.gz,.json,application/gzip,application/json" required><button class="mon-btn small danger" type="submit">Restaurer</button></form>
+  </section>
+
+</div>
+{% endblock %}

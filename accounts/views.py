@@ -2148,6 +2148,12 @@ def admin_database_services(request):
     _staff_only(request)
     from django.http import JsonResponse
 
+    try:
+        from .monitoring import sample_service
+
+        sample_service()
+    except Exception:
+        pass
     return JsonResponse({
         "services": _lineup_services(request),
         "at": timezone.localtime().strftime("%H:%M:%S"),
@@ -2298,6 +2304,12 @@ def admin_security(request):
 def admin_database(request):
     """Administration → Base de données : état réel, tables, sauvegardes et médias."""
     _staff_only(request)
+    try:
+        from .monitoring import sample_service
+
+        sample_service()
+    except Exception:
+        pass
     import time as _time
 
     from django.apps import apps as django_apps
@@ -2437,3 +2449,355 @@ def country_test(request):
     resp = HttpResponse(html)
     resp["Cache-Control"] = "no-store"
     return resp
+
+
+@login_required
+def admin_monitor(request):
+    """Administration → Surveillance : centre d'alertes, modération, sessions, erreurs, infrastructure."""
+    _staff_only(request)
+
+    from django.contrib.auth.models import User
+    from django.contrib.sessions.models import Session
+    from django.db.models import Count
+
+    from . import monitoring as mon
+    from .models import MonitorEvent, MonitorSetting, Report, SecurityEvent, ServiceSample
+    from .security import KIND_LABELS, describe_device
+
+    try:
+        mon.ensure_monitor_tables()
+    except Exception:
+        pass
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+        try:
+            if action == "ack":
+                SecurityEvent.objects.filter(pk=request.POST.get("pk")).update(acknowledged=True, acknowledged_at=timezone.now())
+                cache.delete("lu-mon-alert-badge")
+                messages.success(request, "Alerte marquée comme traitée.")
+            elif action == "ack_all":
+                SecurityEvent.objects.filter(acknowledged=False).update(acknowledged=True, acknowledged_at=timezone.now())
+                cache.delete("lu-mon-alert-badge")
+                messages.success(request, "Toutes les alertes sont marquées comme traitées.")
+            elif action == "report_done":
+                Report.objects.filter(pk=request.POST.get("pk")).update(treated=True)
+                messages.success(request, "Signalement classé.")
+            elif action == "report_warn":
+                report = Report.objects.filter(pk=request.POST.get("pk")).select_related("target").first()
+                if report:
+                    Report.objects.filter(pk=report.pk).update(treated=True)
+                    notify(report.target, request.user, "system", "Avertissement de l'administration LineUp : votre compte a été signalé. Merci de respecter les règles de bonne conduite.", "/")
+                    messages.success(request, "Avertissement envoyé à " + report.target.username + ".")
+                else:
+                    messages.error(request, "Signalement introuvable.")
+            elif action == "report_disable":
+                report = Report.objects.filter(pk=request.POST.get("pk")).select_related("target").first()
+                if report and not (report.target.is_staff or report.target.is_superuser):
+                    report.target.is_active = False
+                    report.target.save(update_fields=["is_active"])
+                    Report.objects.filter(pk=report.pk).update(treated=True)
+                    messages.success(request, "Le compte " + report.target.username + " est désactivé.")
+                else:
+                    messages.error(request, "Ce compte ne peut pas être désactivé.")
+            elif action == "user_enable":
+                user = User.objects.filter(pk=request.POST.get("pk")).first()
+                if user:
+                    user.is_active = True
+                    user.save(update_fields=["is_active"])
+                    messages.success(request, "Le compte " + user.username + " est réactivé.")
+                else:
+                    messages.error(request, "Compte introuvable.")
+            elif action == "disconnect_user":
+                uid = str(request.POST.get("pk") or "")
+                removed = 0
+                current_key = getattr(request.session, "session_key", "")
+                for sess in Session.objects.filter(expire_date__gt=timezone.now()):
+                    try:
+                        data = sess.get_decoded()
+                    except Exception:
+                        continue
+                    if str(data.get("_auth_user_id") or "") == uid:
+                        if sess.session_key == current_key:
+                            continue
+                        sess.delete()
+                        removed += 1
+                messages.success(request, str(removed) + " session(s) déconnectée(s).")
+            elif action == "resolve":
+                MonitorEvent.objects.filter(pk=request.POST.get("pk")).update(resolved=True)
+                messages.success(request, "Événement marqué comme traité.")
+            elif action == "resolve_all":
+                MonitorEvent.objects.filter(resolved=False).update(resolved=True)
+                messages.success(request, "Tous les événements sont marqués comme traités.")
+            elif action == "maintenance_on":
+                mon.set_maintenance(True)
+                messages.success(request, "Mode urgence activé : les visiteurs voient « LineUp revient très vite ». Vous gardez l'accès.")
+            elif action == "maintenance_off":
+                mon.set_maintenance(False)
+                messages.success(request, "Mode urgence désactivé : LineUp est de nouveau ouvert à tous.")
+            elif action == "sample_now":
+                mon.sample_service(force=True)
+                messages.success(request, "Relevé de santé effectué.")
+            elif action == "restore":
+                upload = request.FILES.get("backup_file")
+                if not upload:
+                    messages.error(request, "Choisissez d'abord un fichier de sauvegarde (.txt, .gz ou .json).")
+                else:
+                    try:
+                        count = mon.restore_backup(upload)
+                        messages.success(request, "Sauvegarde restaurée : " + str(count) + " enregistrements relus.")
+                    except Exception as exc:
+                        messages.error(request, "Restauration impossible : " + str(exc).split("\n")[0][:160])
+            else:
+                messages.error(request, "Action inconnue.")
+        except Exception as exc:
+            messages.error(request, "Action impossible : " + str(exc).split("\n")[0][:140])
+        return redirect("admin_monitor")
+
+    now = timezone.now()
+    day_ago = now - timedelta(hours=24)
+    try:
+        mon.sample_service()
+    except Exception:
+        pass
+
+    ctx = {
+        "now": now,
+        "error_note": "",
+        "alerts": [],
+        "alerts_unread": 0,
+        "reports": [],
+        "reports_open": 0,
+        "disabled_users": [],
+        "sessions": [],
+        "sessions_total": 0,
+        "devices": {},
+        "errors": [],
+        "actions": [],
+        "bars": [],
+        "infra": {},
+        "maintenance": False,
+    }
+    try:
+        ctx["maintenance"] = mon.maintenance_on()
+    except Exception:
+        pass
+
+    try:
+        unread = SecurityEvent.objects.filter(acknowledged=False).order_by("-created_at")[:20]
+        recent_ack = SecurityEvent.objects.filter(acknowledged=True).order_by("-created_at")[:8]
+        ctx["alerts_unread"] = SecurityEvent.objects.filter(acknowledged=False).count()
+        for e in list(unread) + list(recent_ack):
+            where = ", ".join([p for p in [e.city, e.country] if p])
+            ctx["alerts"].append({
+                "pk": e.pk,
+                "kind": KIND_LABELS.get(e.kind, e.kind),
+                "level": e.level,
+                "ip": e.ip or "—",
+                "where": where or "Localisation inconnue",
+                "device": describe_device(e.user_agent),
+                "detail": e.detail,
+                "action": e.action,
+                "acknowledged": e.acknowledged,
+                "when": timezone.localtime(e.created_at).strftime("%d/%m %H:%M"),
+            })
+        ctx["alerts"].sort(key=lambda a: a["acknowledged"])
+    except Exception as exc:
+        ctx["error_note"] = str(exc).split("\n")[0][:150]
+
+    try:
+        ctx["reports_open"] = Report.objects.filter(treated=False).count()
+        for r in Report.objects.filter(treated=False).select_related("reporter", "target").order_by("-created_at")[:30]:
+            ctx["reports"].append({
+                "pk": r.pk,
+                "reporter": r.reporter.username,
+                "target": r.target.username,
+                "target_pk": r.target.pk,
+                "reason": r.get_reason_display(),
+                "details": r.details,
+                "when": timezone.localtime(r.created_at).strftime("%d/%m %H:%M"),
+            })
+        for u in User.objects.filter(is_active=False).order_by("-date_joined")[:20]:
+            ctx["disabled_users"].append({
+                "pk": u.pk,
+                "username": u.username,
+                "when": timezone.localtime(u.date_joined).strftime("%d/%m/%Y"),
+            })
+    except Exception:
+        pass
+
+    try:
+        current_key = getattr(request.session, "session_key", "")
+        grouped = {}
+        total = 0
+        for sess in Session.objects.filter(expire_date__gt=now).order_by("-expire_date")[:150]:
+            try:
+                data = sess.get_decoded()
+            except Exception:
+                continue
+            uid = str(data.get("_auth_user_id") or "")
+            if not uid:
+                continue
+            total += 1
+            item = grouped.setdefault(uid, {"pk": uid, "count": 0, "exp": sess.expire_date, "current": False})
+            item["count"] += 1
+            if sess.session_key == current_key:
+                item["current"] = True
+            if sess.expire_date > item["exp"]:
+                item["exp"] = sess.expire_date
+        users = User.objects.in_bulk([int(k) for k in grouped.keys() if k.isdigit()])
+        for uid, item in grouped.items():
+            u = users.get(int(uid)) if uid.isdigit() else None
+            item["username"] = u.username if u else "Compte supprimé"
+            item["exp"] = timezone.localtime(item["exp"]).strftime("%d/%m %H:%M")
+            ctx["sessions"].append(item)
+        ctx["sessions"].sort(key=lambda s: (-s["count"], s["username"]))
+        ctx["sessions_total"] = total
+    except Exception:
+        pass
+
+    try:
+        from notifications.models import DeviceToken
+
+        counts = DeviceToken.objects.values("user_id").annotate(n=Count("id"))
+        ctx["devices"] = {str(row["user_id"]): row["n"] for row in counts}
+        for item in ctx["sessions"]:
+            item["devices"] = ctx["devices"].get(str(item.get("pk")), 0)
+    except Exception:
+        pass
+
+    try:
+        for e in MonitorEvent.objects.filter(kind__in=["error", "slow"]).order_by("-created_at")[:30]:
+            ctx["errors"].append({
+                "pk": e.pk,
+                "kind": e.get_kind_display(),
+                "is_error": e.kind == "error",
+                "path": e.path or "—",
+                "message": e.message,
+                "detail": (e.detail or "").strip().split("\n")[-1][:160] if e.detail else "",
+                "status": e.status_code or "",
+                "duration": e.duration_ms,
+                "resolved": e.resolved,
+                "when": timezone.localtime(e.created_at).strftime("%d/%m %H:%M"),
+            })
+        for e in MonitorEvent.objects.filter(kind="action").order_by("-created_at")[:40]:
+            ctx["actions"].append({
+                "actor": e.actor or "—",
+                "path": e.path,
+                "message": e.message,
+                "status": e.status_code or "",
+                "ip": e.ip or "—",
+                "when": timezone.localtime(e.created_at).strftime("%d/%m %H:%M"),
+            })
+    except Exception:
+        pass
+
+    try:
+        week_ago = now - timedelta(days=7)
+        all_samples = list(ServiceSample.objects.filter(created_at__gte=week_ago).order_by("-created_at")[:3000])
+        total_s = len(all_samples)
+        ok_s = sum(1 for s in all_samples if s.ok)
+        uptime = int(round(ok_s * 100 / total_s)) if total_s else None
+        last = all_samples[0] if all_samples else None
+        db_bytes = None
+        for s in all_samples:
+            if s.db_bytes:
+                db_bytes = s.db_bytes
+                break
+        if db_bytes is None:
+            try:
+                from django.db import connection
+
+                if connection.vendor == "postgresql":
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT pg_database_size(current_database())")
+                        row = cursor.fetchone()
+                        db_bytes = int(row[0]) if row and row[0] is not None else None
+            except Exception:
+                db_bytes = None
+        recent = list(reversed(all_samples[:24]))
+        max_lat = max([s.latency_ms or 0 for s in recent] or [1]) or 1
+        for s in recent:
+            lat = s.latency_ms or 0
+            if not s.ok:
+                ctx["bars"].append({"h": 100, "ok": False, "title": "Hors ligne"})
+            else:
+                ctx["bars"].append({"h": max(8, int(round(lat * 100 / max_lat))), "ok": True, "title": str(lat) + " ms"})
+        latencies = [s.latency_ms for s in all_samples[:60] if s.ok and s.latency_ms is not None]
+        ctx["infra"] = {
+            "uptime": uptime,
+            "samples": total_s,
+            "last_ok": bool(last.ok) if last else None,
+            "last_latency": last.latency_ms if last else None,
+            "last_when": timezone.localtime(last.created_at).strftime("%d/%m %H:%M") if last else "",
+            "avg_latency": int(round(sum(latencies) / len(latencies))) if latencies else None,
+            "db_mb": round(db_bytes / 1048576, 1) if db_bytes else None,
+            "db_bytes": db_bytes,
+            "quota_mb": int(round(mon.QUOTA_BYTES / 1048576)),
+            "quota_pct": min(100, int(round(db_bytes * 100 / mon.QUOTA_BYTES))) if db_bytes else None,
+        }
+    except Exception as exc:
+        ctx["infra"] = {"uptime": None, "quota_mb": 500}
+
+    try:
+        ctx["errors_24h"] = MonitorEvent.objects.filter(kind="error", created_at__gte=day_ago).count()
+        ctx["slow_24h"] = MonitorEvent.objects.filter(kind="slow", created_at__gte=day_ago).count()
+        ctx["open_events"] = MonitorEvent.objects.filter(resolved=False).count()
+    except Exception:
+        ctx["errors_24h"] = 0
+        ctx["slow_24h"] = 0
+        ctx["open_events"] = 0
+    return render(request, "accounts/admin_monitor.html", ctx)
+
+
+@login_required
+def admin_monitor_export(request):
+    """Téléchargement CSV du journal de surveillance et des incidents de sécurité."""
+    _staff_only(request)
+    import csv
+
+    from django.http import HttpResponse
+
+    from .models import MonitorEvent, SecurityEvent
+
+    try:
+        from .monitoring import ensure_monitor_tables
+
+        ensure_monitor_tables()
+    except Exception:
+        pass
+
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="lineup-surveillance.csv"'
+    response.write("\ufeff")
+    writer = csv.writer(response)
+    writer.writerow(["famille", "date", "type", "adresse", "acteur", "ip", "niveau_statut", "message"])
+    try:
+        for e in MonitorEvent.objects.order_by("-created_at")[:1500]:
+            writer.writerow([
+                "journal",
+                timezone.localtime(e.created_at).strftime("%Y-%m-%d %H:%M:%S"),
+                e.kind,
+                e.path,
+                e.actor,
+                e.ip,
+                e.status_code or "",
+                (e.message or "").replace("\n", " ")[:300],
+            ])
+    except Exception:
+        pass
+    try:
+        for s in SecurityEvent.objects.order_by("-created_at")[:1500]:
+            writer.writerow([
+                "securite",
+                timezone.localtime(s.created_at).strftime("%Y-%m-%d %H:%M:%S"),
+                s.kind,
+                s.path,
+                s.username,
+                s.ip,
+                s.level,
+                (s.detail or "").replace("\n", " ")[:300],
+            ])
+    except Exception:
+        pass
+    return response

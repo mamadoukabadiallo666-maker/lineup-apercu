@@ -216,6 +216,7 @@
       <a class="lu-item" href="{% url 'settings_hub' %}#aide"><svg class="icon"><use href="#i-help"></use></svg><span>{% tr "Aide et assistance" %}</span></a>
       {% if user.is_staff %}<a class="lu-item" href="{% url 'admin_stats' %}"><svg class="icon"><use href="#i-chart"></use></svg><span>Statistiques de LineUp</span></a>
       <a class="lu-item" href="{% url 'admin_database' %}"><svg class="icon"><use href="#i-gear"></use></svg><span>Base de données</span></a>
+      <a class="lu-item" href="{% url 'admin_monitor' %}"><svg class="icon"><use href="#i-chart"></use></svg><span>Surveillance de LineUp{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</span></a>
       <a class="lu-item" href="{% url 'admin_security' %}"><svg class="icon"><use href="#i-shield"></use></svg><span>Sécurité de LineUp</span></a>
       <a class="lu-item" href="/admin/"><svg class="icon"><use href="#i-shield"></use></svg><span>{% tr "Administration" %}</span></a>{% endif %}
       <form method="post" action="{% url 'logout' %}" class="lu-logout-form">

@@ -81,6 +81,8 @@ urlpatterns = [
     path("administration/base-de-donnees/", views.admin_database, name="admin_database"),
     path("administration/base-de-donnees/services/", views.admin_database_services, name="admin_database_services"),
     path("administration/securite/", views.admin_security, name="admin_security"),
+    path("administration/surveillance/", views.admin_monitor, name="admin_monitor"),
+    path("administration/surveillance/export/", views.admin_monitor_export, name="admin_monitor_export"),
     path(
         "administration/statistiques/<slug:section>/",
         views.admin_stats_detail,

@@ -21,3 +21,28 @@ def email_status(request):
         return {"email_configured": bool(get_mail_config())}
     except Exception:
         return {"email_configured": False}
+
+
+def monitor_badge(request):
+    """Cloche de surveillance : nombre d'alertes de securite non traitees, pour les admins seulement."""
+    try:
+        user = getattr(request, "user", None)
+        if user is None or not getattr(user, "is_authenticated", False):
+            return {"monitor_alerts": 0}
+        if not (user.is_staff or user.is_superuser):
+            return {"monitor_alerts": 0}
+        path = getattr(request, "path", "") or ""
+        if not (path.startswith("/administration") or path.startswith("/admin")):
+            return {"monitor_alerts": 0}
+        from django.core.cache import cache
+
+        cached = cache.get("lu-mon-alert-badge")
+        if cached is not None:
+            return {"monitor_alerts": int(cached)}
+        from .models import SecurityEvent
+
+        count = SecurityEvent.objects.filter(acknowledged=False).count()
+        cache.set("lu-mon-alert-badge", count, 30)
+        return {"monitor_alerts": count}
+    except Exception:
+        return {"monitor_alerts": 0}

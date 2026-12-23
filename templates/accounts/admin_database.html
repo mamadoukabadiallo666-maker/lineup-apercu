@@ -65,6 +65,7 @@
     <a href="{% url 'admin_push_settings' %}">Notifications</a>
     <a href="{% url 'admin_sauvegarde' %}">Sauvegarde</a>
     <a class="on" href="{% url 'admin_database' %}">Base de données</a>
+    <a href="{% url 'admin_monitor' %}">Surveillance{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</a>
     <a href="{% url 'admin_security' %}">Sécurité</a>
   </nav>
 

@@ -388,3 +388,142 @@ class IntrusionShieldMiddleware:
         except Exception:
             pass
         return response
+
+
+class MonitorMiddleware:
+    """Journal de surveillance : erreurs serveur, pages lentes, actions administrateur.
+
+    Ne bloque jamais une requete : chaque enregistrement est isole dans un try/except.
+    """
+
+    EXEMPT_PREFIXES = ("/static/", "/favicon", "/media/", "/sante/")
+    SLOW_MS = 2500
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def _actor(self, request):
+        user = getattr(request, "user", None)
+        if user is not None and getattr(user, "is_authenticated", False):
+            return user.get_username(), bool(user.is_staff or user.is_superuser)
+        return "", False
+
+    def __call__(self, request):
+        import time as _mon_t
+
+        start = _mon_t.monotonic()
+        try:
+            response = self.get_response(request)
+        except Exception as exc:
+            try:
+                from accounts.monitoring import record_error
+
+                record_error(request, exc)
+                request._lu_error_logged = True
+            except Exception:
+                pass
+            raise
+        try:
+            self._after(request, response, int((_mon_t.monotonic() - start) * 1000))
+        except Exception:
+            pass
+        return response
+
+    def process_exception(self, request, exception):
+        try:
+            if getattr(request, "_lu_error_logged", False):
+                return None
+            from accounts.monitoring import record_error
+
+            record_error(request, exception)
+            request._lu_error_logged = True
+        except Exception:
+            pass
+        return None
+
+    def _after(self, request, response, ms):
+        path = request.path_info or "/"
+        if path.startswith(self.EXEMPT_PREFIXES):
+            return
+        actor, staff = self._actor(request)
+        from accounts.monitoring import log_monitor, record_error
+
+        if response.status_code >= 500:
+            if not getattr(request, "_lu_error_logged", False):
+                record_error(request, RuntimeError("Reponse " + str(response.status_code) + " sur " + path), status=response.status_code)
+            return
+        ip = ""
+        try:
+            from accounts.security import client_ip
+
+            ip = client_ip(request) or ""
+        except Exception:
+            pass
+        if staff and request.method == "POST" and (path.startswith("/administration/") or path.startswith("/admin/")):
+            action = ""
+            try:
+                action = (request.POST.get("action") or "").strip()[:60]
+            except Exception:
+                action = ""
+            log_monitor(
+                "action",
+                path=path,
+                method="POST",
+                status_code=response.status_code,
+                actor=actor,
+                ip=ip,
+                message="Action administrateur" + (" : " + action if action else ""),
+            )
+            return
+        if request.method == "GET" and ms >= self.SLOW_MS:
+            try:
+                if cache.add("lu-mon-slow:" + path[:120], 1, 600):
+                    log_monitor(
+                        "slow",
+                        path=path,
+                        method="GET",
+                        status_code=response.status_code,
+                        duration_ms=ms,
+                        actor=actor,
+                        ip=ip,
+                        message="Page lente : " + str(ms) + " ms",
+                    )
+            except Exception:
+                pass
+
+
+class MaintenanceMiddleware:
+    """Mode urgence : les visiteurs voient une page « maintenance », l'administrateur garde l'acces."""
+
+    ALLOW_PREFIXES = ("/static/", "/sante/", "/favicon", "/connexion/", "/admin/login", "/deconnexion/")
+    PAGE = (
+        "<!doctype html><html lang='fr'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Maintenance - LineUp</title></head>"
+        "<body style='font-family:system-ui,sans-serif;background:#0b1512;color:#eafaf4;"
+        "display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0'>"
+        "<div style='max-width:420px;padding:28px;text-align:center'>"
+        "<h1 style='font-size:1.3rem'>LineUp revient tres vite</h1>"
+        "<p style='color:#9db5ab;line-height:1.6'>Le service est momentanement en maintenance. "
+        "Merci de reessayer dans quelques minutes.</p>"
+        "</div></body></html>"
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        path = request.path_info or "/"
+        if path.startswith(self.ALLOW_PREFIXES):
+            return self.get_response(request)
+        user = getattr(request, "user", None)
+        if user is not None and getattr(user, "is_authenticated", False) and (user.is_staff or user.is_superuser):
+            return self.get_response(request)
+        try:
+            from accounts.monitoring import maintenance_on
+
+            if maintenance_on():
+                return HttpResponse(self.PAGE, status=503, content_type="text/html; charset=utf-8")
+        except Exception:
+            pass
+        return self.get_response(request)
