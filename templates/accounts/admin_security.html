@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Sécurité · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix .sec-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:3px 10px;align-items:start;padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}
+.ix .sec-row:first-child{border-top:0}
+.ix .sec-dot{width:10px;height:10px;margin-top:5px;border-radius:50%;background:#78958a}
+.ix .sec-dot.info{background:#5aa2ff;box-shadow:0 0 0 4px rgba(90,162,255,.15)}
+.ix .sec-dot.warning{background:#ffb648;box-shadow:0 0 0 4px rgba(255,182,72,.15)}
+.ix .sec-dot.critical{background:#ff6b6b;box-shadow:0 0 0 4px rgba(255,107,107,.18)}
+.ix .sec-main{min-width:0}
+.ix .sec-main strong{display:block;font-size:.92rem;font-weight:800;color:#eafaf4}
+.ix .sec-main .sec-src{display:block;margin-top:2px;font-size:.72rem;color:#a9c2b8;word-break:break-word}
+.ix .sec-main .sec-detail{display:block;margin-top:2px;font-size:.72rem;color:#89a79b;line-height:1.45;word-break:break-word}
+.ix .sec-main .sec-action{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:999px;font-size:.64rem;font-weight:700;background:rgba(47,227,176,.16);color:#78f2d0}
+.ix .sec-main .sec-action.ko{background:rgba(255,182,72,.15);color:#ffcf8a}
+.ix .sec-when{font-size:.68rem;color:#78958a;white-space:nowrap;text-align:right}
+.ix .sec-rule{display:grid;grid-template-columns:12px minmax(0,1fr);gap:4px 10px;padding:11px 0;border-top:1px solid rgba(255,255,255,.08);align-items:start}
+.ix .sec-rule:first-child{border-top:0}
+.ix .sec-rule strong{display:block;font-size:.9rem;font-weight:700;color:#eafaf4}
+.ix .sec-rule span{display:block;font-size:.74rem;color:#89a79b;line-height:1.5}
+.ix .sec-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:0;border-radius:999px;font-size:.74rem;font-weight:800;cursor:pointer;color:#04231a;background:linear-gradient(135deg,#4bf3c5,#14b98e);white-space:nowrap}
+.ix .sec-btn.ghost{background:rgba(255,255,255,.06);color:#eafaf4;border:1px solid rgba(255,255,255,.14)}
+.ix .sec-note{margin:10px 2px 0;font-size:.78rem;line-height:1.55;color:#89a79b}
+.ix .sec-ip{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;color:#eafaf4;font-weight:700}
+.ix .sec-empty{margin:0;color:#89a79b;font-size:.86rem}
+</style>
+<div class="ix">
+
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-shield"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Sécurité</h1>
+        <span class="ix-sub">Surveillance des intrusions et bouclier automatique</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      <span class="ix-chip live"><i></i>Bouclier actif</span>
+      <span class="ix-chip">{{ now|date:"d/m · H:i" }}</span>
+    </div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin:auth_user_changelist' %}">Utilisateurs</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a href="{% url 'admin_push_settings' %}">Notifications</a>
+    <a href="{% url 'admin_sauvegarde' %}">Sauvegarde</a>
+    <a href="{% url 'admin_database' %}">Base de données</a>
+    <a class="on" href="{% url 'admin_security' %}">Sécurité</a>
+  </nav>
+
+  <section class="ix-hero">
+    <div class="ix-hero-top">
+      <span class="ix-hero-lab"><svg class="ic"><use href="#ix-shield"/></svg>Bouclier de sécurité</span>
+      {% if stats.last_when %}<span class="ix-chip">Dernier incident : {{ stats.last_when }}</span>{% else %}<span class="ix-chip">Aucun incident</span>{% endif %}
+    </div>
+    <div class="ix-hero-val">Sous surveillance<small>protection automatique 24 h sur 24</small></div>
+    <div class="ix-hero-foot">
+      <div class="ix-mini"><span>Incidents · 24 h</span><b>{{ stats.events_24h|intcomma }}</b></div>
+      <div class="ix-mini"><span>Critiques · 24 h</span><b>{{ stats.critical_24h|intcomma }}</b></div>
+      <div class="ix-mini"><span>Adresses bloquées</span><b>{{ stats.blocks_active|intcomma }}</b></div>
+    </div>
+  </section>
+
+  <div class="ix-h"><h2>Protection en chiffres</h2><span>Dernières 24 heures</span></div>
+  <div class="ix-kpis">
+    <div class="ix-kpi">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-eye"/></svg></span></div>
+      <span class="ix-lab">Incidents détectés</span><strong>{{ stats.events_24h|intcomma }}</strong><small>Activités suspectes repérées</small>
+    </div>
+    <div class="ix-kpi c-amber">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-shield"/></svg></span></div>
+      <span class="ix-lab">Attaques critiques</span><strong>{{ stats.critical_24h|intcomma }}</strong><small>Injection, scan, force brute</small>
+    </div>
+    <div class="ix-kpi c-blue">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-activity"/></svg></span></div>
+      <span class="ix-lab">Blocages automatiques</span><strong>{{ stats.blocked_24h|intcomma }}</strong><small>Adresses neutralisées sur 24 h</small>
+    </div>
+    <div class="ix-kpi">
+      <div class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-up"/></svg></span></div>
+      <span class="ix-lab">Alertes Gmail</span><strong>{% if mail_ready %}Prêtes{% else %}À régler{% endif %}</strong><small>{% if mail_ready %}E-mail + notification à chaque attaque{% else %}Vérifiez Administration → E-mails{% endif %}</small>
+    </div>
+  </div>
+
+  <div class="ix-h"><h2>Bouclier automatique</h2><span>Défense active avant toute intervention</span></div>
+  <section class="ix-card">
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Blocage immédiat des pirates</strong><span>Une adresse dangereuse est bloquée dans la base : ses requêtes sont refusées avant même d'atteindre LineUp.</span></div></div>
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Mots de passe essayés en série</strong><span>Après 5 échecs depuis la même adresse, elle est bloquée 24 h et vous recevez une alerte. Chaque compte reste aussi protégé après 8 essais.</span></div></div>
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Attaque sur l'administration</strong><span>Les essais répétés sur /admin/ bloquent l'adresse 24 h et déclenchent une alerte critique.</span></div></div>
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Recherche de failles</strong><span>Les adresses connues des pirates (wp-admin, .env, phpMyAdmin, .git…) sont piégées : alerte au premier essai, blocage après 3.</span></div></div>
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Injection SQL et scripts malveillants</strong><span>Toute requête contenant du code d'attaque est refusée sur-le-champ et l'adresse est bloquée 24 h.</span></div></div>
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Vol de données</strong><span>Plus de 300 photos ou vidéos téléchargées en 10 minutes depuis une même adresse : blocage 1 h et alerte critique.</span></div></div>
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Rafales et exploration du site</strong><span>Trop de requêtes en une minute ou plus de 40 adresses inexistantes : blocage temporaire automatique.</span></div></div>
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Alerte Gmail et notification</strong><span>Chaque incident important envoie un e-mail avec la source (adresse IP, pays, ville, appareil) et une notification dans LineUp.</span></div></div>
+    <div class="sec-rule"><span class="sec-dot info"></span><div><strong>Nouvelle connexion administrateur</strong><span>Une connexion à l'administration depuis une adresse jamais vue déclenche une alerte.</span></div></div>
+  </section>
+  <p class="sec-note">Votre compte administrateur n'est jamais bloqué automatiquement pendant votre session : vous gardez toujours la main pour débloquer une adresse ci-dessous.</p>
+
+  <div class="ix-h"><h2>Alerte de test</h2><span>Vérifier que Gmail et la notification arrivent</span></div>
+  <section class="ix-card">
+    <form method="post" action="{% url 'admin_security' %}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="test">
+      <div style="min-width:0;flex:1">
+        <strong style="display:block;font-size:.9rem;color:#eafaf4">Envoyer une alerte de test</strong>
+        <span style="display:block;font-size:.74rem;color:#89a79b;line-height:1.45">Un e-mail part vers votre Gmail et une notification arrive dans LineUp. Aucun blocage n'est appliqué.</span>
+      </div>
+      <button class="sec-btn" type="submit">Tester l'alerte</button>
+    </form>
+  </section>
+
+  <div class="ix-h"><h2>Adresses bloquées</h2><span>{{ stats.blocks_active }} active{{ stats.blocks_active|pluralize }}</span></div>
+  <section class="ix-card">
+    {% for b in blocks %}
+      <div class="sec-row">
+        <span class="sec-dot critical"></span>
+        <div class="sec-main">
+          <strong class="sec-ip">{{ b.ip }}</strong>
+          <span class="sec-detail">{{ b.reason }}</span>
+          <span class="sec-src">Depuis le {{ b.since }} · {{ b.hits }} blocage{{ b.hits|pluralize }} · jusqu'à : {{ b.until }}</span>
+        </div>
+        <form method="post" action="{% url 'admin_security' %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="unblock">
+          <input type="hidden" name="ip" value="{{ b.ip }}">
+          <button class="sec-btn ghost" type="submit">Débloquer</button>
+        </form>
+      </div>
+    {% empty %}
+      <p class="sec-empty">Aucune adresse bloquée pour le moment. Le bouclier n'a rien eu à bloquer.</p>
+    {% endfor %}
+  </section>
+
+  <div class="ix-h"><h2>Derniers incidents</h2><span>Source, appareil et défense appliquée</span></div>
+  <section class="ix-card">
+    {% for e in events %}
+      <div class="sec-row">
+        <span class="sec-dot {{ e.level }}"></span>
+        <div class="sec-main">
+          <strong>{{ e.kind_label }}</strong>
+          <span class="sec-src">Source : {{ e.ip }} · {{ e.where }} · {{ e.device }}</span>
+          {% if e.detail %}<span class="sec-detail">{{ e.detail }}</span>{% endif %}
+          {% if e.path %}<span class="sec-detail">Adresse demandée : {{ e.path }}</span>{% endif %}
+          {% if e.action %}<span class="sec-action{% if not e.blocked %} ko{% endif %}">{{ e.action }}</span>{% endif %}
+        </div>
+        <span class="sec-when">{{ e.when }}</span>
+      </div>
+    {% empty %}
+      <p class="sec-empty">Aucun incident enregistré. Tout est calme.</p>
+    {% endfor %}
+  </section>
+
+</div>
+{% endblock %}

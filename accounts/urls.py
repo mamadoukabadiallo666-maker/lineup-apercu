@@ -80,6 +80,7 @@ urlpatterns = [
     path("administration/sauvegarde/", views.admin_sauvegarde, name="admin_sauvegarde"),
     path("administration/base-de-donnees/", views.admin_database, name="admin_database"),
     path("administration/base-de-donnees/services/", views.admin_database_services, name="admin_database_services"),
+    path("administration/securite/", views.admin_security, name="admin_security"),
     path(
         "administration/statistiques/<slug:section>/",
         views.admin_stats_detail,

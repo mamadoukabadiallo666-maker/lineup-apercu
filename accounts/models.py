@@ -341,3 +341,52 @@ class BackupRecord(models.Model):
 
     def __str__(self):
         return f"{self.filename} · {self.status}"
+
+
+class SecurityEvent(models.Model):
+    """Journal des incidents de sécurité détectés par le bouclier de LineUp."""
+
+    LEVEL_CHOICES = [
+        ("info", "Information"),
+        ("warning", "Alerte"),
+        ("critical", "Critique"),
+    ]
+    kind = models.CharField("type", max_length=40, db_index=True)
+    level = models.CharField("gravite", max_length=10, choices=LEVEL_CHOICES, default="warning")
+    ip = models.CharField("adresse IP source", max_length=64, blank=True, default="", db_index=True)
+    country = models.CharField("pays", max_length=80, blank=True, default="")
+    city = models.CharField("ville", max_length=80, blank=True, default="")
+    path = models.CharField("adresse demandee", max_length=255, blank=True, default="")
+    username = models.CharField("compte vise", max_length=150, blank=True, default="")
+    user_agent = models.CharField("appareil", max_length=255, blank=True, default="")
+    detail = models.CharField("detail", max_length=300, blank=True, default="")
+    action = models.CharField("defense automatique", max_length=160, blank=True, default="")
+    blocked = models.BooleanField("adresse bloquee", default=False)
+    created_at = models.DateTimeField("date", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "incident de securite"
+        verbose_name_plural = "incidents de securite"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.kind + " · " + (self.ip or "source inconnue")
+
+
+class BlockedIP(models.Model):
+    """Adresse bloque par le bouclier (attaque detectee ou decision de l'administrateur)."""
+
+    ip = models.CharField("adresse IP", max_length=64, unique=True)
+    reason = models.CharField("raison", max_length=200, blank=True, default="")
+    hits = models.PositiveIntegerField("nombre de blocages", default=1)
+    permanent = models.BooleanField("blocage definitif", default=False)
+    blocked_until = models.DateTimeField("bloque jusqu'a", null=True, blank=True)
+    created_at = models.DateTimeField("depuis", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "adresse bloquee"
+        verbose_name_plural = "adresses bloquees"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.ip

@@ -1,6 +1,7 @@
 import os
 import hashlib
 import hmac
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth import login, update_session_auth_hash
@@ -56,6 +57,24 @@ class ThrottledLoginView(LoginView):
 
     def post(self, request, *args, **kwargs):
         if cache.get(self._key(), 0) >= self.MAX_ATTEMPTS:
+            try:
+                from .security import client_ip, trigger
+
+                ip = client_ip(request)
+                username = (request.POST.get("username") or "").strip()[:150]
+                if ip and not cache.get("lu-sec-loginlock:" + ip):
+                    cache.set("lu-sec-loginlock:" + ip, 1, 900)
+                    trigger(
+                        "brute_force",
+                        "critical",
+                        request=request,
+                        detail="Compte « " + (username or "inconnu") + " : plus de 8 mots de passe essayes en 15 minutes",
+                        block_minutes=1440,
+                        username=username,
+                        ip=ip,
+                    )
+            except Exception:
+                pass
             form = self.get_form()
             form.add_error(None, "Trop de tentatives. Réessayez dans 15 minutes.")
             return self.render_to_response(self.get_context_data(form=form))
@@ -65,6 +84,33 @@ class ThrottledLoginView(LoginView):
         cache.delete(self._key())
         response = super().form_valid(form)
         user = self.request.user
+        try:
+            if user.is_staff or user.is_superuser:
+                from .models import SecurityEvent
+                from .security import client_ip, log_event, trigger
+
+                ip = client_ip(self.request)
+                seen = SecurityEvent.objects.filter(kind="admin_login", ip=ip).exists()
+                if not seen:
+                    trigger(
+                        "admin_login",
+                        "warning",
+                        request=self.request,
+                        detail="Connexion a l'administration depuis une nouvelle adresse (" + ip + ")",
+                        username=user.username,
+                        ip=ip,
+                    )
+                else:
+                    log_event(
+                        "admin_login",
+                        "info",
+                        request=self.request,
+                        detail="Connexion administrateur",
+                        username=user.username,
+                        ip=ip,
+                    )
+        except Exception:
+            pass
         if user.is_staff or user.is_superuser:
             # Un administrateur doit toujours franchir l'étape du code à 6 chiffres.
             self.request.session["lu_2fa_ok"] = False
@@ -82,6 +128,25 @@ class ThrottledLoginView(LoginView):
         key = self._key()
         try:
             cache.set(key, cache.get(key, 0) + 1, self.LOCK_SECONDS)
+        except Exception:
+            pass
+        try:
+            from config.middleware import _security_counter
+            from .security import client_ip, trigger
+
+            ip = client_ip(self.request)
+            if ip:
+                fails = _security_counter("lu-sec-loginip:" + ip, 900)
+                if fails == 5:
+                    trigger(
+                        "brute_force",
+                        "warning",
+                        request=self.request,
+                        detail="5 mots de passe incorrects essayes depuis la meme adresse en 15 minutes",
+                        block_minutes=1440,
+                        username=(self.request.POST.get("username") or "").strip()[:150],
+                        ip=ip,
+                    )
         except Exception:
             pass
         return super().form_invalid(form)
@@ -2070,6 +2135,100 @@ def admin_database_services(request):
         "services": _lineup_services(request),
         "at": timezone.localtime().strftime("%H:%M:%S"),
     })
+
+
+@login_required
+def admin_security(request):
+    """Administration → Sécurité : détection d'intrusion, blocages et alertes."""
+    _staff_only(request)
+
+    from .models import BlockedIP, SecurityEvent
+    from .security import KIND_LABELS, alert, describe_device, log_event, unblock_ip
+
+    if request.method == "POST":
+        action = request.POST.get("action") or ""
+        if action == "unblock":
+            ip = (request.POST.get("ip") or "").strip()
+            if ip:
+                unblock_ip(ip)
+                log_event(
+                    "manual_unblock",
+                    "info",
+                    request=request,
+                    detail="Adresse débloquée par l'administrateur : " + ip,
+                    action="Déblocage manuel",
+                    ip=ip,
+                )
+                messages.success(request, "L'adresse " + ip + " est débloquée.")
+            return redirect("admin_security")
+        if action == "test":
+            event = log_event(
+                "test",
+                "warning",
+                request=request,
+                detail="Alerte de test demandée par l'administrateur",
+                action="Aucune (test)",
+            )
+            ok = alert(event, force=True)
+            if ok:
+                messages.success(request, "Alerte de test envoyée : regardez votre boîte Gmail et la cloche de notifications.")
+            else:
+                messages.error(request, "La notification est partie, mais l'e-mail n'a pas pu être envoyé. Vérifiez Administration → E-mails.")
+            return redirect("admin_security")
+
+    now = timezone.now()
+    day_ago = now - timedelta(hours=24)
+    raw_events = list(SecurityEvent.objects.order_by("-created_at")[:40])
+    events = []
+    for e in raw_events:
+        where = ", ".join([part for part in [e.city, e.country] if part])
+        events.append({
+            "kind_label": KIND_LABELS.get(e.kind, e.kind),
+            "level": e.level,
+            "ip": e.ip or "—",
+            "where": where or "Localisation inconnue",
+            "device": describe_device(e.user_agent),
+            "path": e.path,
+            "detail": e.detail,
+            "action": e.action,
+            "blocked": e.blocked,
+            "username": e.username,
+            "when": timezone.localtime(e.created_at).strftime("%d/%m %H:%M"),
+        })
+    blocks = []
+    for b in BlockedIP.objects.order_by("-created_at")[:60]:
+        active = bool(b.permanent or b.blocked_until is None or b.blocked_until > now)
+        if not active:
+            continue
+        blocks.append({
+            "ip": b.ip,
+            "reason": b.reason or "Activité suspecte",
+            "hits": b.hits,
+            "until": "Définitif" if (b.permanent or b.blocked_until is None) else timezone.localtime(b.blocked_until).strftime("%d/%m à %H:%M"),
+            "since": timezone.localtime(b.created_at).strftime("%d/%m %H:%M"),
+        })
+    last = raw_events[0] if raw_events else None
+    mail_ready = False
+    try:
+        from config.mail_backend import get_mail_config
+
+        mail_ready = bool(get_mail_config())
+    except Exception:
+        mail_ready = False
+    context = {
+        "events": events,
+        "blocks": blocks,
+        "mail_ready": mail_ready,
+        "stats": {
+            "events_24h": SecurityEvent.objects.filter(created_at__gte=day_ago).count(),
+            "critical_24h": SecurityEvent.objects.filter(created_at__gte=day_ago, level="critical").count(),
+            "blocked_24h": SecurityEvent.objects.filter(created_at__gte=day_ago, blocked=True).count(),
+            "blocks_active": len(blocks),
+            "last_when": timezone.localtime(last.created_at).strftime("%d/%m · %H:%M") if last is not None else "",
+        },
+        "now": now,
+    }
+    return render(request, "accounts/admin_security.html", context)
 
 
 @login_required

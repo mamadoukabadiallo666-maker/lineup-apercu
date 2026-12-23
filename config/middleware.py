@@ -34,6 +34,23 @@ class AdminLoginThrottleMiddleware:
                 ip = request.META.get("REMOTE_ADDR", "")[:64]
                 key = f"lu-admin-fail:ip:{ip}"
             if cache.get(key, 0) >= self.MAX_ATTEMPTS:
+                try:
+                    from accounts.security import client_ip, trigger
+
+                    ip = client_ip(request)
+                    if ip and not cache.get("lu-sec-adminalarm:" + ip):
+                        cache.set("lu-sec-adminalarm:" + ip, 1, 600)
+                        trigger(
+                            "admin_brute",
+                            "critical",
+                            request=request,
+                            detail="Plus de 10 essais de connexion sur l'administration (compte " + (username or "inconnu") + ")",
+                            block_minutes=1440,
+                            username=username,
+                            ip=ip,
+                        )
+                except Exception:
+                    pass
                 return HttpResponse(
                     "Trop de tentatives. Réessayez dans 15 minutes.",
                     status=429,
@@ -43,6 +60,24 @@ class AdminLoginThrottleMiddleware:
             if response.status_code == 200:
                 try:
                     cache.set(key, cache.get(key, 0) + 1, self.LOCK_SECONDS)
+                except Exception:
+                    pass
+                try:
+                    from accounts.security import client_ip, trigger
+
+                    ip = client_ip(request)
+                    if ip:
+                        fails = _security_counter("lu-sec-adminip:" + ip, 900)
+                        if fails == 5:
+                            trigger(
+                                "admin_brute",
+                                "critical",
+                                request=request,
+                                detail="5 essais de mot de passe rates sur l'administration depuis la meme adresse",
+                                block_minutes=1440,
+                                username=username,
+                                ip=ip,
+                            )
                 except Exception:
                     pass
             elif response.status_code in (302, 303):
@@ -186,3 +221,170 @@ class AccountGateMiddleware:
         from django.contrib.auth.views import redirect_to_login
 
         return redirect_to_login(request.get_full_path())
+
+
+def _security_counter(key, seconds):
+    """Compteur partage entre les processus (cache), utilise par le bouclier."""
+    try:
+        if cache.add(key, 1, seconds):
+            return 1
+        try:
+            return cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, seconds)
+            return 1
+    except Exception:
+        return 0
+
+
+class IntrusionShieldMiddleware:
+    """Bouclier de securite : bloque les adresses pirates et detecte les intrusions.
+
+    Place juste apres l'authentification. Les adresses bloquees recoivent une page
+    403 immediate, sans atteindre le site. Les comportements suspects declenchent
+    le blocage automatique, l'alerte e-mail et la notification administrateur.
+    """
+
+    EXEMPT_PREFIXES = ("/static/", "/favicon", "/sante/")
+    BLOCK_PAGE = (
+        "<!doctype html><html lang='fr'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>Acces bloque - LineUp</title></head>"
+        "<body style='font-family:system-ui,sans-serif;background:#0b1512;color:#eafaf4;"
+        "display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0'>"
+        "<div style='max-width:420px;padding:28px;text-align:center'>"
+        "<h1 style='font-size:1.25rem'>Acces bloque</h1>"
+        "<p style='color:#9db5ab;line-height:1.6'>Votre adresse a ete bloquee par le bouclier de "
+        "securite de LineUp suite a une activite suspecte.</p>"
+        "</div></body></html>"
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def _hit(self, request, kind, level, ip, detail, minutes, is_admin):
+        from accounts.security import trigger
+
+        try:
+            event = trigger(
+                kind,
+                level,
+                request=request,
+                detail=detail,
+                block_minutes=(0 if is_admin else minutes),
+                ip=ip,
+            )
+            return bool(event is not None and event.blocked)
+        except Exception:
+            return False
+
+    def __call__(self, request):
+        path = request.path_info or "/"
+        if path.startswith(self.EXEMPT_PREFIXES):
+            return self.get_response(request)
+        from accounts.security import INJECTION_PATTERNS, SENSITIVE_PATHS, client_ip, ip_blocked
+
+        ip = client_ip(request)
+        if not ip:
+            return self.get_response(request)
+        try:
+            if ip_blocked(ip):
+                return HttpResponse(self.BLOCK_PAGE, status=403, content_type="text/html; charset=utf-8")
+        except Exception:
+            pass
+        user = getattr(request, "user", None)
+        is_admin = bool(
+            user is not None
+            and getattr(user, "is_authenticated", False)
+            and (user.is_staff or user.is_superuser)
+        )
+        full = request.get_full_path()[:600] or "/"
+        method = request.method or "GET"
+
+        try:
+            # 1. Code malveillant dans l'adresse (injection SQL, script, traversee de dossier)
+            if INJECTION_PATTERNS.search(full):
+                blocked = self._hit(
+                    request,
+                    "injection",
+                    "critical",
+                    ip,
+                    "Tentative d'injection dans l'adresse demandee (" + method + " " + path[:100] + ")",
+                    1440,
+                    is_admin,
+                )
+                return HttpResponse(
+                    self.BLOCK_PAGE if blocked else "Requete refusee.",
+                    status=403,
+                    content_type="text/html; charset=utf-8",
+                )
+            # 2. Recherche de failles (fichiers sensibles : wp-admin, .env, phpMyAdmin...)
+            if SENSITIVE_PATHS.search(path):
+                hits = _security_counter("lu-sec-scan:" + ip, 600)
+                if hits >= 3:
+                    self._hit(
+                        request,
+                        "scan",
+                        "critical",
+                        ip,
+                        "Recherche de failles : " + str(hits) + " adresses sensibles essayees (" + path[:80] + ")",
+                        1440,
+                        is_admin,
+                    )
+                else:
+                    self._hit(
+                        request,
+                        "scan",
+                        "warning",
+                        ip,
+                        "Adresse sensible demandee : " + path[:120],
+                        0,
+                        is_admin,
+                    )
+                if not is_admin and ip_blocked(ip):
+                    return HttpResponse(self.BLOCK_PAGE, status=403, content_type="text/html; charset=utf-8")
+            # 3. Rafale de requetes
+            requests_count = _security_counter("lu-sec-req:" + ip, 60)
+            if requests_count == 301 and not is_admin:
+                self._hit(
+                    request,
+                    "flood",
+                    "warning",
+                    ip,
+                    "Rafale anormale : plus de 300 requetes en une minute",
+                    15,
+                    is_admin,
+                )
+            # 4. Telechargement massif de fichiers (vol de donnees)
+            if "/media/" in path or path.startswith("/fichier") or "/fichiers/" in path:
+                media_count = _security_counter("lu-sec-media:" + ip, 600)
+                if media_count == 301 and not is_admin:
+                    self._hit(
+                        request,
+                        "exfiltration",
+                        "critical",
+                        ip,
+                        "Telechargement massif : plus de 300 fichiers en 10 minutes",
+                        60,
+                        is_admin,
+                    )
+        except Exception:
+            pass
+
+        response = self.get_response(request)
+        try:
+            if response.status_code == 404 and not is_admin and not path.startswith("/api"):
+                missing = _security_counter("lu-sec-404:" + ip, 60)
+                if missing == 41:
+                    self._hit(
+                        request,
+                        "scan",
+                        "warning",
+                        ip,
+                        "Exploration du site : plus de 40 adresses inexistantes en une minute",
+                        30,
+                        is_admin,
+                    )
+        except Exception:
+            pass
+        return response

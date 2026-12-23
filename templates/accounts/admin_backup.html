@@ -36,6 +36,7 @@
     <a href="{% url 'admin_push_settings' %}">Notifications</a>
     <a class="on" href="{% url 'admin_sauvegarde' %}">Sauvegarde</a>
     <a href="{% url 'admin_database' %}">Base de données</a>
+    <a href="{% url 'admin_security' %}">Sécurité</a>
   </nav>
 
   {% if messages %}{% for m in messages %}<section class="ix-card ix-ok"><p style="margin:0">{{ m }}</p></section>{% endfor %}{% endif %}
