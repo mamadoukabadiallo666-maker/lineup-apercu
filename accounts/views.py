@@ -157,7 +157,7 @@ def profile(request, username):
     if tab not in ("publications", "photos", "videos", "amis", "apropos"):
         tab = "publications"
     photo_posts = posts.exclude(image="").exclude(image__isnull=True)
-    video_posts = posts.exclude(video="").exclude(video__isnull=True)
+    video_posts = posts.filter((Q(video__isnull=False) & ~Q(video="")) | Q(live_stream__isnull=False))
     reels = Reel.objects.filter(author=account).order_by("-created_at")
     friends_list = account.profile.friends().order_by("profile__display_name", "username")
     context = {
@@ -333,7 +333,7 @@ def profile_dashboard(request):
     posts = Post.objects.filter(author=user)
     posts_count = posts.count()
     photos_count = posts.exclude(image="").exclude(image__isnull=True).count()
-    videos_count = posts.exclude(video="").exclude(video__isnull=True).count()
+    videos_count = posts.filter((Q(video__isnull=False) & ~Q(video="")) | Q(live_stream__isnull=False)).count()
     audio_count = posts.exclude(audio="").exclude(audio__isnull=True).count()
     reels_count = Reel.objects.filter(author=user).count()
 
