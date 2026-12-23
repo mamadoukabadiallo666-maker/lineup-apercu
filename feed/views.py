@@ -22,7 +22,7 @@ from .forms import CommentForm, PostForm, ReelForm
 from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelComment, ReelLike, ReelSave, ReelShare, SavedPost, Share
 from config.uploads import validate_upload
 
-from .services import LIVE_MAX_SECONDS, enforce_live_limit, finalize_stale_live_streams, live_limit_reached, live_streams_now, publish_live_replay, visible_posts_for
+from .services import LIVE_MAX_SECONDS, finalize_stale_live_streams, live_limit_reached, live_streams_now, publish_live_replay, visible_posts_for
 
 
 def _safe_next(request, fallback):
@@ -644,9 +644,14 @@ def live_host(request, pk):
 @login_required
 @require_POST
 def live_restart(request, pk):
-    old = get_object_or_404(LiveStream, pk=pk, host=request.user)
-    stream = LiveStream.objects.create(host=request.user, title=old.title)
-    return JsonResponse({"ok": True, "pk": stream.pk, "host_url": reverse("live_host", args=[stream.pk]) + "?auto=1"})
+    """Repart pour une nouvelle periode de 2 h, sans couper le direct ni perdre les spectateurs."""
+    stream = get_object_or_404(LiveStream, pk=pk, host=request.user)
+    if stream.status == "ended":
+        return JsonResponse({"ok": False, "error": "Direct terminé."}, status=400)
+    now = timezone.now()
+    stream.started_at = now
+    stream.save(update_fields=["started_at"])
+    return JsonResponse({"ok": True, "pk": stream.pk, "started_at_ms": int(now.timestamp() * 1000)})
 
 
 @login_required
@@ -656,8 +661,6 @@ def live_clip(request, pk):
     if stream.status == "ended":
         return JsonResponse({"ok": False, "error": "Direct terminé."}, status=400)
     now = timezone.now()
-    if enforce_live_limit(stream, now):
-        return JsonResponse({"ok": False, "error": "limit", "status": "ended"}, status=400)
     clip_file = request.FILES.get("clip")
     if not clip_file:
         return JsonResponse({"ok": False, "error": "Segment manquant."}, status=400)
@@ -698,7 +701,6 @@ def live_watch(request, pk):
         stream.ended_at = now
         stream.save(update_fields=["status", "ended_at"])
         publish_live_replay(stream)
-    enforce_live_limit(stream, now)
     return render(request, "feed/live_watch.html", {"stream": stream})
 
 
@@ -711,7 +713,7 @@ def live_state(request, pk):
         stream.ended_at = now
         stream.save(update_fields=["status", "ended_at"])
         publish_live_replay(stream)
-    limit_reached = enforce_live_limit(stream, now)
+    limit_reached = stream.status == "live" and live_limit_reached(stream, now)
     key = (request.GET.get("key") or "")[:64]
     if key and stream.status == "live":
         LiveViewer.objects.update_or_create(stream=stream, key=key, defaults={"last_seen": now})
