@@ -26,6 +26,17 @@
 .ix .db-tag.ok{background:rgba(47,227,176,.16);color:#78f2d0}
 .ix .db-tag.ko{background:rgba(255,107,107,.16);color:#ff9f9f}
 .ix .db-link{display:inline-flex;align-items:center;gap:5px;padding:9px 14px;border-radius:999px;font-size:.76rem;font-weight:700;color:#04231a;background:linear-gradient(135deg,#4bf3c5,#14b98e);white-space:nowrap}
+.ix .svc-row{display:grid;grid-template-columns:12px minmax(0,1fr) minmax(0,46%);gap:4px 10px;align-items:center;padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}
+.ix .svc-row:first-child{border-top:0}
+.ix .svc-dot{width:10px;height:10px;border-radius:50%;background:#78958a}
+.ix .svc-dot.ok{background:#2fe3b0;box-shadow:0 0 0 4px rgba(47,227,176,.15)}
+.ix .svc-dot.ko{background:#ff6b6b;box-shadow:0 0 0 4px rgba(255,107,107,.15)}
+.ix .svc-main{min-width:0}
+.ix .svc-main strong{display:block;font-size:.92rem;font-weight:800;color:#eafaf4}
+.ix .svc-main span{display:block;font-size:.7rem;color:#89a79b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ix .svc-side{text-align:right;min-width:0}
+.ix .svc-state{display:block;font-size:.82rem;font-weight:800}
+.ix .svc-detail{display:block;font-size:.68rem;color:#89a79b;line-height:1.35;word-break:break-word}
 @media (max-width:420px){.ix .db-info{grid-template-columns:1fr 1fr}}
 </style>
 <div class="ix">
@@ -73,6 +84,21 @@
       <div class="ix-mini"><span>Allumée depuis</span><b>{{ info.uptime_text }}</b></div>
     </div>
   </section>
+
+  <div class="ix-h"><h2>Services de LineUp</h2><span id="svc-at">Vérifié à {{ svc_at }} · actualisation toutes les 15 s</span></div>
+  <section class="ix-card" id="svc-card">
+    {% for s in services %}
+      <div class="svc-row" data-svc="{{ s.key }}">
+        <span class="svc-dot {% if s.ok %}ok{% else %}ko{% endif %}"></span>
+        <div class="svc-main"><strong>{{ s.name }}</strong><span>{{ s.role }}</span></div>
+        <div class="svc-side">
+          <b class="svc-state {% if s.ok %}db-ok{% else %}db-ko{% endif %}">{{ s.state }}</b>
+          <span class="svc-detail">{{ s.detail }}</span>
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+  <p class="db-note">Vérification faite en direct depuis le serveur : le site Render, la base Neon, la version GitHub en ligne, le service d'e-mails Brevo et la sauvegarde Gmail. Les points verts sont normaux, les points rouges demandent une vérification.</p>
 
   <div class="ix-h"><h2>Vue d'ensemble</h2><span>Chiffres réels, à l'instant</span></div>
   <div class="ix-kpis">
@@ -151,5 +177,33 @@
     </div>
   </section>
 
+
+<script>
+(function () {
+  var url = "{% url 'admin_database_services' %}";
+  function refresh() {
+    fetch(url, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !data.services) { return; }
+        data.services.forEach(function (s) {
+          var row = document.querySelector('[data-svc="' + s.key + '"]');
+          if (!row) { return; }
+          var dot = row.querySelector(".svc-dot");
+          if (dot) { dot.className = "svc-dot " + (s.ok ? "ok" : "ko"); }
+          var st = row.querySelector(".svc-state");
+          if (st) { st.textContent = s.state; st.className = "svc-state " + (s.ok ? "db-ok" : "db-ko"); }
+          var de = row.querySelector(".svc-detail");
+          if (de) { de.textContent = s.detail; }
+        });
+        var at = document.getElementById("svc-at");
+        if (at && data.at) { at.textContent = "Vérifié à " + data.at + " · actualisation toutes les 15 s"; }
+      })
+      .catch(function () {});
+  }
+  setInterval(refresh, 15000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { refresh(); } });
+})();
+</script>
 </div>
 {% endblock %}

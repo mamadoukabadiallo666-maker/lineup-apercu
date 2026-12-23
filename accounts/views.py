@@ -1,3 +1,4 @@
+import os
 import hashlib
 import hmac
 
@@ -1933,6 +1934,144 @@ def _readable_duration(delta):
     return f"{minutes} min"
 
 
+def _lineup_services(request):
+    """Vérifie en direct les services qui font tourner LineUp (Render, Neon, GitHub, e-mails, sauvegarde)."""
+    import json as _json
+    import time as _time
+    from urllib import request as _urlreq
+
+    from django.db import connection
+
+    from .backup import get_mail_config
+    from .models import BackupRecord
+
+    services = []
+
+    # 1. Render : le site répond-il ?
+    render_ok = False
+    render_ms = None
+    render_detail = ""
+    try:
+        site_url = request.build_absolute_uri("/sante/")
+        start = _time.monotonic()
+        with _urlreq.urlopen(site_url, timeout=4) as resp:
+            raw = resp.read(400)
+            render_ms = int(round((_time.monotonic() - start) * 1000))
+            data = _json.loads(raw.decode("utf-8", "ignore"))
+            render_ok = resp.status == 200 and isinstance(data, dict) and data.get("status") == "ok"
+        render_detail = ("Réponse en " + str(render_ms) + " ms · site et API en ligne") if render_ok else "Réponse inattendue du site"
+    except Exception:
+        if render_ms is None:
+            render_detail = "Le site ne répond pas pour le moment"
+    services.append({
+        "key": "render",
+        "name": "Render",
+        "role": "Hébergement du site web",
+        "ok": render_ok,
+        "state": "En ligne" if render_ok else "Ne répond pas",
+        "detail": render_detail,
+    })
+
+    # 2. Neon : la base de données répond-elle et quelle place reste-t-il ?
+    neon_ok = False
+    neon_ms = None
+    neon_detail = "Connexion impossible"
+    try:
+        start = _time.monotonic()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        neon_ms = int(round((_time.monotonic() - start) * 1000))
+        neon_ok = True
+        neon_detail = "Réponse en " + str(neon_ms) + " ms"
+        if connection.vendor == "postgresql":
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_database_size(current_database())")
+                    size_bytes = cursor.fetchone()[0] or 0
+                limit = 512 * 1024 * 1024
+                pct = round(size_bytes * 100.0 / limit)
+                neon_detail += " · stockage " + str(round(size_bytes / (1024 * 1024))) + " Mo sur 500 Mo (" + str(pct) + " %)"
+            except Exception:
+                pass
+    except Exception:
+        pass
+    services.append({
+        "key": "neon",
+        "name": "Neon",
+        "role": "Base de données PostgreSQL",
+        "ok": neon_ok,
+        "state": "Connectée" if neon_ok else "En panne",
+        "detail": neon_detail,
+    })
+
+    # 3. GitHub : version actuellement déployée
+    commit = (os.environ.get("RENDER_GIT_COMMIT") or "")[:7]
+    branch = os.environ.get("RENDER_GIT_BRANCH") or "main"
+    services.append({
+        "key": "github",
+        "name": "GitHub",
+        "role": "Code source et déploiement automatique",
+        "ok": bool(commit),
+        "state": ("Version " + commit) if commit else "Dépôt relié",
+        "detail": "Chaque modification envoyée sur la branche " + branch + " est déployée automatiquement",
+    })
+
+    # 4. Brevo : envoi des e-mails
+    try:
+        conf = get_mail_config()
+    except Exception:
+        conf = None
+    services.append({
+        "key": "brevo",
+        "name": "Brevo",
+        "role": "Envoi des e-mails (comptes, alertes, sauvegardes)",
+        "ok": bool(conf),
+        "state": "Prêt" if conf else "Non configuré",
+        "detail": ("Compte expéditeur : " + str(conf.get("username") or conf.get("from_email") or "réglé")) if conf else "Aucun envoi d'e-mail possible",
+    })
+
+    # 5. Sauvegarde automatique vers Gmail
+    last = BackupRecord.objects.order_by("-created_at").first()
+    last_ok = BackupRecord.objects.filter(status="sent").order_by("-created_at").first()
+    if last is not None and last.status == "sent":
+        backup_ok = True
+        backup_state = "OK · " + timezone.localtime(last.created_at).strftime("%d/%m %H:%M")
+    elif last is not None:
+        backup_ok = False
+        backup_state = "Échec · " + timezone.localtime(last.created_at).strftime("%d/%m %H:%M")
+    else:
+        backup_ok = False
+        backup_state = "Jamais encore"
+    backup_detail = "Chaque nuit à 3 h vers votre Gmail"
+    if last_ok is not None:
+        backup_detail = "Dernière réussie le " + timezone.localtime(last_ok.created_at).strftime("%d/%m à %H:%M") + " · " + str(round((last_ok.size_bytes or 0) / (1024 * 1024), 1)).replace(".", ",") + " Mo"
+        if last is not None and last.status != "sent" and last.detail:
+            backup_detail += " · Dernier souci : " + str(last.detail)[:120]
+    services.append({
+        "key": "backup",
+        "name": "Sauvegarde Gmail",
+        "role": "Copie complète de la base chaque nuit",
+        "ok": backup_ok,
+        "state": backup_state,
+        "detail": backup_detail,
+    })
+
+    return services
+
+
+@login_required
+def admin_database_services(request):
+    """Petit relevé en direct des services de LineUp, rafraîchi par la page Base de données."""
+    _staff_only(request)
+    from django.http import JsonResponse
+
+    return JsonResponse({
+        "services": _lineup_services(request),
+        "at": timezone.localtime().strftime("%H:%M:%S"),
+    })
+
+
 @login_required
 def admin_database(request):
     """Administration → Base de données : état réel, tables, sauvegardes et médias."""
@@ -2019,6 +2158,8 @@ def admin_database(request):
         last_migration = None
 
     context = {
+        "services": _lineup_services(request),
+        "svc_at": timezone.localtime(now).strftime("%H:%M:%S"),
         "info": info,
         "tables": tables,
         "tables_count": len(tables),
