@@ -53,6 +53,14 @@ class Post(models.Model):
         blank=True,
         related_name="shares",
     )
+    live_stream = models.OneToOneField(
+        "LiveStream",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="replay_post",
+        verbose_name="direct d'origine",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
