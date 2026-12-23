@@ -6,6 +6,8 @@ from django.utils import timezone
 from accounts.models import blocked_user_ids, friend_ids
 from .models import LiveStream, Post
 
+LIVE_MAX_SECONDS = 2 * 60 * 60
+
 
 def friend_ids_for(user):
     return friend_ids(user)
@@ -23,6 +25,27 @@ def visible_posts_for(user):
         .exclude(author_id__in=hidden)
         .order_by("-created_at")
     )
+
+
+def live_limit_reached(stream, now=None):
+    """Vrai quand le direct a atteint sa duree maximale (2 heures)."""
+    if not stream.started_at:
+        return False
+    now = now or timezone.now()
+    return (now - stream.started_at) >= timedelta(seconds=LIVE_MAX_SECONDS)
+
+
+def enforce_live_limit(stream, now=None):
+    """Termine un direct arrive a 2 heures et publie sa rediffusion."""
+    if stream.status != "live" or not live_limit_reached(stream, now):
+        return False
+    now = now or timezone.now()
+    stream.status = "ended"
+    stream.ended_at = now
+    stream.last_heartbeat = now
+    stream.save(update_fields=["status", "ended_at", "last_heartbeat"])
+    publish_live_replay(stream)
+    return True
 
 
 def publish_live_replay(stream):
@@ -50,6 +73,9 @@ def finalize_stale_live_streams(now=None):
         stream.ended_at = now
         stream.save(update_fields=["status", "ended_at"])
         publish_live_replay(stream)
+    limite = now - timedelta(seconds=LIVE_MAX_SECONDS)
+    for stream in LiveStream.objects.filter(status="live", started_at__isnull=False, started_at__lte=limite):
+        enforce_live_limit(stream, now)
 
 
 def live_streams_now(user):
