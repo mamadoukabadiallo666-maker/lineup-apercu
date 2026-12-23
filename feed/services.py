@@ -1,7 +1,10 @@
+from datetime import timedelta
+
 from django.db.models import Q
+from django.utils import timezone
 
 from accounts.models import blocked_user_ids, friend_ids
-from .models import Post
+from .models import LiveStream, Post
 
 
 def friend_ids_for(user):
@@ -9,7 +12,7 @@ def friend_ids_for(user):
 
 
 def visible_posts_for(user):
-    queryset = Post.objects.select_related("author", "author__profile", "page")
+    queryset = Post.objects.select_related("author", "author__profile", "page", "live_stream")
     if not user.is_authenticated:
         return queryset.filter(audience="public").order_by("-created_at")
     hidden = blocked_user_ids(user)
@@ -20,3 +23,48 @@ def visible_posts_for(user):
         .exclude(author_id__in=hidden)
         .order_by("-created_at")
     )
+
+
+def publish_live_replay(stream):
+    """Publie la rediffusion d'un direct termine comme publication du fil."""
+    if stream.status != "ended":
+        return None
+    if Post.objects.filter(live_stream=stream).exists():
+        return None
+    if not stream.clips.exists():
+        return None
+    return Post.objects.create(
+        author=stream.host,
+        body=stream.title,
+        audience="public",
+        live_stream=stream,
+    )
+
+
+def finalize_stale_live_streams(now=None):
+    """Termine les directs dont l'animateur n'envoie plus de segments."""
+    now = now or timezone.now()
+    cutoff = now - timedelta(seconds=35)
+    for stream in LiveStream.objects.filter(status="live", last_heartbeat__lt=cutoff):
+        stream.status = "ended"
+        stream.ended_at = now
+        stream.save(update_fields=["status", "ended_at"])
+        publish_live_replay(stream)
+
+
+def live_streams_now(user):
+    """Directs reellement en cours, visibles par cet utilisateur."""
+    now = timezone.now()
+    cutoff = now - timedelta(seconds=35)
+    finalize_stale_live_streams(now)
+    hidden = blocked_user_ids(user) if getattr(user, "is_authenticated", False) else []
+    streams = list(
+        LiveStream.objects.filter(status="live", last_heartbeat__gte=cutoff)
+        .exclude(host_id__in=hidden)
+        .select_related("host__profile")
+    )
+    for stream in streams:
+        stream.viewer_count = stream.viewers.filter(
+            last_seen__gte=now - timedelta(seconds=12)
+        ).count()
+    return streams
