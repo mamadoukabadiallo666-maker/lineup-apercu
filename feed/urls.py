@@ -25,6 +25,7 @@ urlpatterns = [
     path("reels/<int:pk>/partager/", views.reel_share, name="reel_share"),
     path("reels/<int:pk>/supprimer/", views.reel_delete, name="reel_delete"),
     path("direct/", views.live_list, name="live_list"),
+    path("direct/en-cours/", views.live_now_fragment, name="live_now"),
     path("direct/nouveau/", views.live_create, name="live_create"),
     path("direct/<int:pk>/animer/", views.live_host, name="live_host"),
     path("direct/<int:pk>/segment/", views.live_clip, name="live_clip"),
