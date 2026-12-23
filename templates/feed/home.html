@@ -22,6 +22,10 @@
   </div>
 </form>
 
+<div id="feed-live-slot" data-count="{{ live_now|length }}" data-live-now-url="{% url 'live_now' %}">
+  {% include "feed/_live_now.html" %}
+</div>
+
 {% if reels %}
 <section class="fb-reels-home" aria-label="Reels">
   <div class="fb-reels-head">
@@ -95,4 +99,26 @@
 {% endfor %}
 
 {% include "feed/_pagination.html" %}
+
+<script>
+(function () {
+  var slot = document.getElementById('feed-live-slot');
+  if (!slot) return;
+  var last = slot.getAttribute('data-count') || '0';
+  function refresh() {
+    fetch(slot.getAttribute('data-live-now-url'), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var count = String(j.count || 0);
+        if (count === last) return;
+        last = count;
+        slot.setAttribute('data-count', count);
+        slot.innerHTML = j.html || '';
+      })
+      .catch(function () {});
+  }
+  setInterval(function () { if (!document.hidden) refresh(); }, 10000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+})();
+</script>
 {% endblock %}
