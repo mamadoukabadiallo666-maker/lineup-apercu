@@ -39,6 +39,29 @@ INJECTION_PATTERNS = re.compile(
 )
 
 
+def ensure_tables():
+    """Cree les tables de securite si elles manquent (base Neon)."""
+    from django.db import connection
+
+    from .models import BlockedIP, SecurityEvent
+
+    try:
+        existing = set(connection.introspection.table_names())
+    except Exception:
+        return False
+    created = False
+    for model in (SecurityEvent, BlockedIP):
+        if model._meta.db_table in existing:
+            continue
+        try:
+            with connection.schema_editor() as editor:
+                editor.create_model(model)
+            created = True
+        except Exception:
+            pass
+    return created
+
+
 def client_ip(request):
     try:
         from config.geo import _client_ip
@@ -296,6 +319,10 @@ def alert(event, force=False):
 
 def trigger(kind, level="warning", request=None, detail="", block_minutes=0, action="", username="", ip="", permanent=False, force_alert=False):
     """Signale un incident, applique la defense automatique et previent l'administrateur."""
+    try:
+        ensure_tables()
+    except Exception:
+        pass
     address = ip or (client_ip(request) if request is not None else "")
     note = action or ""
     blocked = False

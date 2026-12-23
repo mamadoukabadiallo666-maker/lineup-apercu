@@ -1999,6 +1999,14 @@ def _readable_duration(delta):
     return f"{minutes} min"
 
 
+def _safe_services(request):
+    """Renvoie la liste des services sans jamais faire tomber la page."""
+    try:
+        return _lineup_services(request)
+    except Exception:
+        return []
+
+
 def _lineup_services(request):
     """Vérifie en direct les services qui font tourner LineUp (Render, Neon, GitHub, e-mails, sauvegarde)."""
     import json as _json
@@ -2007,7 +2015,7 @@ def _lineup_services(request):
 
     from django.db import connection
 
-    from .backup import get_mail_config
+    from config.mail_backend import get_mail_config
     from .models import BackupRecord
 
     services = []
@@ -2097,31 +2105,40 @@ def _lineup_services(request):
     })
 
     # 5. Sauvegarde automatique vers Gmail
-    last = BackupRecord.objects.order_by("-created_at").first()
-    last_ok = BackupRecord.objects.filter(status="sent").order_by("-created_at").first()
-    if last is not None and last.status == "sent":
-        backup_ok = True
-        backup_state = "OK · " + timezone.localtime(last.created_at).strftime("%d/%m %H:%M")
-    elif last is not None:
-        backup_ok = False
-        backup_state = "Échec · " + timezone.localtime(last.created_at).strftime("%d/%m %H:%M")
-    else:
-        backup_ok = False
-        backup_state = "Jamais encore"
-    backup_detail = "Chaque nuit à 3 h vers votre Gmail"
-    if last_ok is not None:
-        backup_detail = "Dernière réussie le " + timezone.localtime(last_ok.created_at).strftime("%d/%m à %H:%M") + " · " + str(round((last_ok.size_bytes or 0) / (1024 * 1024), 1)).replace(".", ",") + " Mo"
-        if last is not None and last.status != "sent" and last.detail:
-            backup_detail += " · Dernier souci : " + str(last.detail)[:120]
-    services.append({
-        "key": "backup",
-        "name": "Sauvegarde Gmail",
-        "role": "Copie complète de la base chaque nuit",
-        "ok": backup_ok,
-        "state": backup_state,
-        "detail": backup_detail,
-    })
-
+    try:
+        last = BackupRecord.objects.order_by("-created_at").first()
+        last_ok = BackupRecord.objects.filter(status="sent").order_by("-created_at").first()
+        if last is not None and last.status == "sent":
+            backup_ok = True
+            backup_state = "OK · " + timezone.localtime(last.created_at).strftime("%d/%m %H:%M")
+        elif last is not None:
+            backup_ok = False
+            backup_state = "Échec · " + timezone.localtime(last.created_at).strftime("%d/%m %H:%M")
+        else:
+            backup_ok = False
+            backup_state = "Jamais encore"
+        backup_detail = "Chaque nuit à 3 h vers votre Gmail"
+        if last_ok is not None:
+            backup_detail = "Dernière réussie le " + timezone.localtime(last_ok.created_at).strftime("%d/%m à %H:%M") + " · " + str(round((last_ok.size_bytes or 0) / (1024 * 1024), 1)).replace(".", ",") + " Mo"
+            if last is not None and last.status != "sent" and last.detail:
+                backup_detail += " · Dernier souci : " + str(last.detail)[:120]
+        services.append({
+            "key": "backup",
+            "name": "Sauvegarde Gmail",
+            "role": "Copie complète de la base chaque nuit",
+            "ok": backup_ok,
+            "state": backup_state,
+            "detail": backup_detail,
+        })
+    except Exception:
+        services.append({
+            "key": "backup",
+            "name": "Sauvegarde Gmail",
+            "role": "Copie complète de la base chaque nuit",
+            "ok": False,
+            "state": "Indisponible",
+            "detail": "Vérification impossible pour le moment",
+        })
     return services
 
 
@@ -2143,33 +2160,44 @@ def admin_security(request):
     _staff_only(request)
 
     from .models import BlockedIP, SecurityEvent
-    from .security import KIND_LABELS, alert, describe_device, log_event, unblock_ip
+    from .security import KIND_LABELS, alert, describe_device, ensure_tables, log_event, unblock_ip
+
+    try:
+        ensure_tables()
+    except Exception:
+        pass
 
     if request.method == "POST":
         action = request.POST.get("action") or ""
         if action == "unblock":
             ip = (request.POST.get("ip") or "").strip()
             if ip:
-                unblock_ip(ip)
-                log_event(
-                    "manual_unblock",
-                    "info",
-                    request=request,
-                    detail="Adresse débloquée par l'administrateur : " + ip,
-                    action="Déblocage manuel",
-                    ip=ip,
-                )
-                messages.success(request, "L'adresse " + ip + " est débloquée.")
+                try:
+                    unblock_ip(ip)
+                    log_event(
+                        "manual_unblock",
+                        "info",
+                        request=request,
+                        detail="Adresse débloquée par l'administrateur : " + ip,
+                        action="Déblocage manuel",
+                        ip=ip,
+                    )
+                    messages.success(request, "L'adresse " + ip + " est débloquée.")
+                except Exception:
+                    messages.error(request, "Le déblocage a échoué. Réessayez.")
             return redirect("admin_security")
         if action == "test":
-            event = log_event(
-                "test",
-                "warning",
-                request=request,
-                detail="Alerte de test demandée par l'administrateur",
-                action="Aucune (test)",
-            )
-            ok = alert(event, force=True)
+            try:
+                event = log_event(
+                    "test",
+                    "warning",
+                    request=request,
+                    detail="Alerte de test demandée par l'administrateur",
+                    action="Aucune (test)",
+                )
+                ok = alert(event, force=True)
+            except Exception:
+                ok = False
             if ok:
                 messages.success(request, "Alerte de test envoyée : regardez votre boîte Gmail et la cloche de notifications.")
             else:
@@ -2178,36 +2206,55 @@ def admin_security(request):
 
     now = timezone.now()
     day_ago = now - timedelta(hours=24)
-    raw_events = list(SecurityEvent.objects.order_by("-created_at")[:40])
     events = []
-    for e in raw_events:
-        where = ", ".join([part for part in [e.city, e.country] if part])
-        events.append({
-            "kind_label": KIND_LABELS.get(e.kind, e.kind),
-            "level": e.level,
-            "ip": e.ip or "—",
-            "where": where or "Localisation inconnue",
-            "device": describe_device(e.user_agent),
-            "path": e.path,
-            "detail": e.detail,
-            "action": e.action,
-            "blocked": e.blocked,
-            "username": e.username,
-            "when": timezone.localtime(e.created_at).strftime("%d/%m %H:%M"),
-        })
     blocks = []
-    for b in BlockedIP.objects.order_by("-created_at")[:60]:
-        active = bool(b.permanent or b.blocked_until is None or b.blocked_until > now)
-        if not active:
-            continue
-        blocks.append({
-            "ip": b.ip,
-            "reason": b.reason or "Activité suspecte",
-            "hits": b.hits,
-            "until": "Définitif" if (b.permanent or b.blocked_until is None) else timezone.localtime(b.blocked_until).strftime("%d/%m à %H:%M"),
-            "since": timezone.localtime(b.created_at).strftime("%d/%m %H:%M"),
-        })
-    last = raw_events[0] if raw_events else None
+    stats = {
+        "events_24h": 0,
+        "critical_24h": 0,
+        "blocked_24h": 0,
+        "blocks_active": 0,
+        "last_when": "",
+    }
+    error_note = ""
+    try:
+        raw_events = list(SecurityEvent.objects.order_by("-created_at")[:40])
+        for e in raw_events:
+            where = ", ".join([part for part in [e.city, e.country] if part])
+            events.append({
+                "kind_label": KIND_LABELS.get(e.kind, e.kind),
+                "level": e.level,
+                "ip": e.ip or "—",
+                "where": where or "Localisation inconnue",
+                "device": describe_device(e.user_agent),
+                "path": e.path,
+                "detail": e.detail,
+                "action": e.action,
+                "blocked": e.blocked,
+                "username": e.username,
+                "when": timezone.localtime(e.created_at).strftime("%d/%m %H:%M"),
+            })
+        for b in BlockedIP.objects.order_by("-created_at")[:60]:
+            active = bool(b.permanent or b.blocked_until is None or b.blocked_until > now)
+            if not active:
+                continue
+            blocks.append({
+                "ip": b.ip,
+                "reason": b.reason or "Activité suspecte",
+                "hits": b.hits,
+                "until": "Définitif" if (b.permanent or b.blocked_until is None) else timezone.localtime(b.blocked_until).strftime("%d/%m à %H:%M"),
+                "since": timezone.localtime(b.created_at).strftime("%d/%m %H:%M"),
+            })
+        last = raw_events[0] if raw_events else None
+        stats = {
+            "events_24h": SecurityEvent.objects.filter(created_at__gte=day_ago).count(),
+            "critical_24h": SecurityEvent.objects.filter(created_at__gte=day_ago, level="critical").count(),
+            "blocked_24h": SecurityEvent.objects.filter(created_at__gte=day_ago, blocked=True).count(),
+            "blocks_active": len(blocks),
+            "last_when": timezone.localtime(last.created_at).strftime("%d/%m · %H:%M") if last is not None else "",
+        }
+    except Exception as exc:
+        error_note = str(exc).split("\n")[0][:220]
+
     mail_ready = False
     try:
         from config.mail_backend import get_mail_config
@@ -2219,13 +2266,8 @@ def admin_security(request):
         "events": events,
         "blocks": blocks,
         "mail_ready": mail_ready,
-        "stats": {
-            "events_24h": SecurityEvent.objects.filter(created_at__gte=day_ago).count(),
-            "critical_24h": SecurityEvent.objects.filter(created_at__gte=day_ago, level="critical").count(),
-            "blocked_24h": SecurityEvent.objects.filter(created_at__gte=day_ago, blocked=True).count(),
-            "blocks_active": len(blocks),
-            "last_when": timezone.localtime(last.created_at).strftime("%d/%m · %H:%M") if last is not None else "",
-        },
+        "stats": stats,
+        "error_note": error_note,
         "now": now,
     }
     return render(request, "accounts/admin_security.html", context)
@@ -2317,7 +2359,7 @@ def admin_database(request):
         last_migration = None
 
     context = {
-        "services": _lineup_services(request),
+        "services": _safe_services(request),
         "svc_at": timezone.localtime(now).strftime("%H:%M:%S"),
         "info": info,
         "tables": tables,

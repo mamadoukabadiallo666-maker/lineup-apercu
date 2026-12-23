@@ -57,6 +57,12 @@
     <a class="on" href="{% url 'admin_security' %}">Sécurité</a>
   </nav>
 
+  {% if error_note %}
+  <section class="ix-card" style="border-color:rgba(255,107,107,.3)">
+    <p style="margin:0;color:#ffb3b3;font-size:.8rem;line-height:1.5">Un élément n'a pas pu être chargé pour le moment : {{ error_note }}</p>
+  </section>
+  {% endif %}
+
   <section class="ix-hero">
     <div class="ix-hero-top">
       <span class="ix-hero-lab"><svg class="ic"><use href="#ix-shield"/></svg>Bouclier de sécurité</span>
