@@ -1,0 +1,134 @@
+<div class="fb-replay" data-replay-player data-clips="{% for clip in replay_post.live_stream.clips.all %}{{ clip.video.url }}{% if not forloop.last %}|{% endif %}{% endfor %}">
+  <video class="fb-replay-video" playsinline preload="metadata" muted aria-label="Rediffusion du direct de {{ replay_post.author.profile.name }}"></video>
+  <span class="fb-replay-tag"><svg class="icon"><use href="#i-live"></use></svg> REDIFFUSION</span>
+  <button type="button" class="fb-replay-play" data-replay-state aria-label="Lire la rediffusion"><svg class="icon"><use href="#i-play"></use></svg></button>
+  <div class="fb-replay-controls">
+    <button type="button" class="fb-replay-ctrl" data-replay-state aria-label="Lecture ou pause"><svg class="icon"><use href="#i-play"></use></svg></button>
+    <span class="fb-replay-track"><span class="fb-replay-fill" data-replay-fill></span></span>
+    <button type="button" class="fb-replay-ctrl" data-replay-mute aria-label="Couper le son" aria-pressed="true"><svg class="icon"><use href="#i-speaker"></use></svg></button>
+  </div>
+</div>
+<style>
+.fb-replay { position: relative; width: 100%; background: #000; margin: 0; overflow: hidden; }
+.fb-replay-video { display: block; width: 100%; max-height: 460px; aspect-ratio: 16 / 9; object-fit: contain; background: #000; }
+.fb-replay-tag { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 5px; background: rgba(0,0,0,.62); color: #fff; font-size: .64rem; font-weight: 800; letter-spacing: .05em; padding: 4px 8px; border-radius: 999px; pointer-events: none; }
+.fb-replay-tag .icon { width: 12px; height: 12px; }
+.fb-replay-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 58px; height: 58px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: opacity .18s; }
+.fb-replay-play .icon { width: 26px; height: 26px; }
+.fb-replay.is-playing .fb-replay-play { opacity: 0; pointer-events: none; }
+.fb-replay-controls { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 8px 10px 9px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.72)); }
+.fb-replay-ctrl { width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; padding: 0; }
+.fb-replay-ctrl .icon { width: 18px; height: 18px; }
+.fb-replay-ctrl.is-muted { opacity: .55; }
+.fb-replay-track { flex: 1; height: 4px; border-radius: 999px; background: rgba(255,255,255,.28); overflow: hidden; display: block; }
+.fb-replay-fill { display: block; height: 100%; width: 0; background: #fff; border-radius: 999px; }
+</style>
+<script>
+(function () {
+  if (window.__fbReplayReady) return;
+  window.__fbReplayReady = true;
+
+  function clipsOf(box) {
+    return (box.getAttribute('data-clips') || '').split('|').filter(function (u) { return !!u; });
+  }
+  function idxOf(box) {
+    return parseInt(box.getAttribute('data-idx') || '0', 10) || 0;
+  }
+  function setIcons(box, v) {
+    var playing = !v.paused && !v.ended;
+    var nodes = box.querySelectorAll('[data-replay-state] use');
+    for (var i = 0; i < nodes.length; i++) { nodes[i].setAttribute('href', playing ? '#i-pause' : '#i-play'); }
+  }
+  function paint(box, v) {
+    var clips = clipsOf(box);
+    var idx = idxOf(box);
+    var frac = 0;
+    if (v.duration && isFinite(v.duration)) { frac = Math.min(v.currentTime / v.duration, 1); }
+    var pct = clips.length ? ((idx + frac) / clips.length) * 100 : 0;
+    var fill = box.querySelector('[data-replay-fill]');
+    if (fill) { fill.style.width = Math.max(0, Math.min(100, pct)) + '%'; }
+    box.classList.toggle('is-playing', !v.paused && !v.ended);
+    setIcons(box, v);
+  }
+  function setMuted(box, v, muted) {
+    box.setAttribute('data-muted', muted ? '1' : '0');
+    v.muted = muted;
+    var btn = box.querySelector('[data-replay-mute]');
+    if (btn) {
+      btn.classList.toggle('is-muted', muted);
+      btn.setAttribute('aria-label', muted ? 'Activer le son' : 'Couper le son');
+      btn.setAttribute('aria-pressed', muted ? 'false' : 'true');
+    }
+  }
+  function playFrom(box, v, i) {
+    var clips = clipsOf(box);
+    if (!clips.length) return;
+    if (i >= clips.length) { i = 0; }
+    box.setAttribute('data-idx', String(i));
+    v.src = clips[i];
+    setMuted(box, v, box.getAttribute('data-muted') === '1');
+    var p = v.play();
+    if (p && p.catch) { p.catch(function () { setMuted(box, v, true); v.play().catch(function () {}); }); }
+  }
+  function togglePlay(box, v) {
+    var clips = clipsOf(box);
+    if (!clips.length) return;
+    if (v.paused || v.ended) {
+      if (!v.getAttribute('src') || v.ended) { playFrom(box, v, idxOf(box)); return; }
+      setMuted(box, v, box.getAttribute('data-muted') === '1');
+      var p = v.play();
+      if (p && p.catch) { p.catch(function () { setMuted(box, v, true); v.play().catch(function () {}); }); }
+    } else {
+      v.pause();
+    }
+  }
+  function initReplay(box) {
+    if (box.getAttribute('data-ready') === '1') return;
+    var v = box.querySelector('video');
+    var clips = clipsOf(box);
+    if (!v || !clips.length) return;
+    box.setAttribute('data-ready', '1');
+    if (!box.hasAttribute('data-muted')) { box.setAttribute('data-muted', '0'); }
+    box.setAttribute('data-idx', '0');
+    v.muted = true;
+    v.src = clips[0];
+    v.addEventListener('click', function () { togglePlay(box, v); });
+    v.addEventListener('play', function () { paint(box, v); });
+    v.addEventListener('pause', function () { paint(box, v); });
+    v.addEventListener('timeupdate', function () { paint(box, v); });
+    v.addEventListener('loadedmetadata', function () { paint(box, v); });
+    v.addEventListener('ended', function () {
+      var idx = idxOf(box);
+      if (idx + 1 < clips.length) { playFrom(box, v, idx + 1); }
+      else { box.setAttribute('data-idx', '0'); v.src = clips[0]; paint(box, v); }
+    });
+    paint(box, v);
+  }
+  function initAll() {
+    var boxes = document.querySelectorAll('[data-replay-player]');
+    for (var i = 0; i < boxes.length; i++) { initReplay(boxes[i]); }
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    if (!el || !el.closest) return;
+    var btn = el.closest('[data-replay-state], [data-replay-mute]');
+    if (!btn) return;
+    var box = btn.closest('[data-replay-player]');
+    if (!box) return;
+    var v = box.querySelector('video');
+    if (!v) return;
+    if (btn.hasAttribute('data-replay-mute')) { setMuted(box, v, !v.muted); return; }
+    togglePlay(box, v);
+  });
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initAll); } else { initAll(); }
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) { var pv = en.target.querySelector('video'); if (pv && !pv.paused) { pv.pause(); } }
+      });
+    }, { threshold: 0.2 });
+    var boxes = document.querySelectorAll('[data-replay-player]');
+    for (var j = 0; j < boxes.length; j++) { io.observe(boxes[j]); }
+  }
+})();
+</script>
