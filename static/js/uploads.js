@@ -137,7 +137,7 @@
         var conteneur = null;
         if (kind === 'image') {
           conteneur = document.createElement('div');
-          conteneur.className = 'up-grid up-grid-' + (liste.length >= 5 ? 'many' : liste.length);
+          conteneur.className = 'up-grid up-grid-' + Math.min(liste.length, 7);
           box.appendChild(conteneur);
         }
         liste.forEach(function (f) {

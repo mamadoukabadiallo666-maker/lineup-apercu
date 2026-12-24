@@ -1,9 +1,8 @@
-/* LineUp — album photo du fil (façon Facebook) */
+/* LineUp — photos du fil et aperçu avant envoi (façon Facebook) */
 
-/* --- Album : plusieurs photos dans une publication, sans case vide --- */
+/* --- Publication : album de plusieurs photos --- */
 .fb-album {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 2px;
   margin: 10px 0 0;
   border-radius: 12px;
@@ -11,24 +10,27 @@
   background: #e4e6eb;
 }
 .fb-album img {
-  flex: 1 1 calc(33.333% - 2px);
-  min-width: 0;
-  width: auto;
-  height: auto;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   display: block;
   aspect-ratio: 1 / 1;
   cursor: zoom-in;
   background: #e4e6eb;
 }
-/* Trois photos : une grande à gauche, deux petites à droite */
-.fb-album-3 { display: grid; grid-template-columns: 1fr 1fr; }
-.fb-album-3 img { width: 100%; }
+/* 2 et 4 photos : deux par ligne */
+.fb-album-2, .fb-album-4 { grid-template-columns: 1fr 1fr; }
+/* 3 photos : une grande à gauche, deux petites à droite */
+.fb-album-3 { grid-template-columns: 1fr 1fr; }
 .fb-album-3 img:first-child { grid-row: span 2; height: 100%; aspect-ratio: auto; }
-/* Deux ou quatre photos : deux par ligne */
-.fb-album-2 img, .fb-album-4 img { flex-basis: calc(50% - 1px); }
-/* Une seule photo choisie en plus : elle prend toute la largeur */
-.fb-album-2 img:only-child { flex-basis: 100%; }
+/* 5 et 6 photos : deux grandes en haut, les autres en dessous, comme Facebook */
+.fb-album-5, .fb-album-6 { grid-template-columns: repeat(12, 1fr); }
+.fb-album-5 img:nth-child(-n+2),
+.fb-album-6 img:nth-child(-n+2) { grid-column: span 6; aspect-ratio: 3 / 2; }
+.fb-album-5 img:nth-child(n+3) { grid-column: span 4; }
+.fb-album-6 img:nth-child(n+3) { grid-column: span 3; }
+/* 7 photos : trois colonnes de vignettes carrées */
+.fb-album-7 { grid-template-columns: repeat(3, 1fr); }
 
 /* --- Aperçu avant envoi : les photos choisies restent dans une seule grille --- */
 .up-card { position: relative; }
@@ -40,20 +42,23 @@
   overflow: hidden;
   background: #e4e6eb;
 }
-.up-grid-1 { grid-template-columns: 1fr; }
-.up-grid-1 .up-card { aspect-ratio: 4 / 3; }
-.up-grid-2 { grid-template-columns: 1fr 1fr; }
-.up-grid-3 { grid-template-columns: 1fr 1fr; }
-.up-grid-3 .up-card:first-child { grid-row: span 2; }
-.up-grid-4 { grid-template-columns: 1fr 1fr; }
-.up-grid-many { grid-template-columns: repeat(3, 1fr); }
 .up-grid .up-card {
   position: relative;
   overflow: hidden;
   background: #111b21;
   aspect-ratio: 1 / 1;
 }
-.up-grid-3 .up-card:first-child { aspect-ratio: auto; }
+.up-grid-1 .up-card { aspect-ratio: 4 / 3; }
+.up-grid-2 { grid-template-columns: 1fr 1fr; }
+.up-grid-3 { grid-template-columns: 1fr 1fr; }
+.up-grid-3 .up-card:first-child { grid-row: span 2; aspect-ratio: auto; }
+.up-grid-4 { grid-template-columns: 1fr 1fr; }
+.up-grid-5, .up-grid-6 { grid-template-columns: repeat(12, 1fr); }
+.up-grid-5 .up-card:nth-child(-n+2),
+.up-grid-6 .up-card:nth-child(-n+2) { grid-column: span 6; aspect-ratio: 3 / 2; }
+.up-grid-5 .up-card:nth-child(n+3) { grid-column: span 4; }
+.up-grid-6 .up-card:nth-child(n+3) { grid-column: span 3; }
+.up-grid-7 { grid-template-columns: repeat(3, 1fr); }
 .up-grid .up-card img {
   display: block;
   width: 100%;
@@ -68,7 +73,6 @@
   height: 100%;
   color: #e4e6eb;
   font-size: 12px;
-  letter-spacing: .02em;
 }
 .up-grid .up-remove {
   position: absolute;

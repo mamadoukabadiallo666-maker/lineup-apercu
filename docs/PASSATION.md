@@ -51,6 +51,13 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Style d'album demandé (référence Facebook)
+- Référence envoyée : deux grandes photos en haut, trois plus petites en dessous.
+- static/css/feed_fb.css : album et aperçu suivent ce schéma sur une grille de 12 colonnes — 2 photos = deux par ligne ; 3 = une grande à gauche et deux petites à droite ; 4 = 2×2 ; 5 = deux grandes en haut puis trois petites ; 6 = deux grandes puis quatre petites ; 7 = trois colonnes de vignettes carrées.
+- static/js/uploads.js : la classe de grille de l'aperçu utilise le nombre réel de photos (1 à 7) au lieu d'un groupe « many ».
+- templates/base.html : uploads.js v11, feed_fb.css v9.
+
+
 ### 24/12/2026 — Aperçu des photos dans la zone de publication
 - Signalé : dans la zone de publication, les photos choisies apparaissaient en rectangles noirs avec un texte « Aperçu de la photo » (image non affichée).
 - static/js/uploads.js : l'aperçu ne dépend plus des adresses temporaires (blob) mais lit directement le fichier (FileReader, data URL) ; si un format n'est pas affichable par le navigateur, la case affiche simplement « Photo » au lieu d'une icône cassée.
