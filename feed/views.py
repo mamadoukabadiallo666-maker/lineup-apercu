@@ -79,6 +79,14 @@ def _why_text(post, user):
     return f"{nom} a partagé cette publication avec ses amis."
 
 
+def _photo_ok(champ):
+    """Vrai seulement si le fichier de la photo existe vraiment sur le disque."""
+    try:
+        return bool(champ) and bool(getattr(champ, "name", "")) and champ.storage.exists(champ.name)
+    except Exception:
+        return False
+
+
 def _decorate(posts, user):
     followed_ids = set()
     amis = set()
@@ -103,7 +111,18 @@ def _decorate(posts, user):
         post.author_followed = post.author_id in followed_ids
         post.author_is_friend = post.author_id in amis
         post.why_text = _why_text(post, user)
-        post.gallery = [im for im in post.extra_images.all() if im.image] if post.pk else []
+        # Une photo dont le fichier a disparu ne doit pas laisser de case vide.
+        if post.pk:
+            galerie = [im for im in post.extra_images.all() if _photo_ok(im.image)]
+            if post.image and not _photo_ok(post.image):
+                if galerie:
+                    post.image = galerie[0].image
+                    galerie = galerie[1:]
+                else:
+                    post.image = None
+            post.gallery = galerie
+        else:
+            post.gallery = []
     return posts
 
 

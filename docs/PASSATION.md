@@ -51,6 +51,12 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Carré blanc dans une publication de photos
+- Le carré blanc venait d'une photo dont le fichier n'existait plus : la publication gardait une case réservée.
+- feed/views.py : nouvelle fonction _photo_ok() qui vérifie que le fichier existe ; les photos sans fichier sont écartées de l'album, et si la photo principale a disparu c'est la première photo valide qui la remplace.
+- templates/base.html : versions de cache portées à uploads.js v8 et feed_fb.css v6 pour forcer le téléphone à recharger.
+
+
 ### 24/12/2026 — Album sans case vide
 - Signalé : avec 3 photos, une case blanche restait dans la grille de la publication.
 - static/css/feed_fb.css : l'album passe en flexbox (2 photos = 2 par ligne, 3 et plus = 3 par ligne, la dernière ligne s'élargit) : plus aucune case vide quel que soit le nombre de photos.
