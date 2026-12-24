@@ -19,7 +19,7 @@ class Profile(models.Model):
     last_seen = models.DateTimeField("vu pour la dernière fois", null=True, blank=True, editable=False)
     theme = models.CharField("thème", max_length=10, default="dark")
     language = models.CharField("langue de l'interface", max_length=12, default="fr")
-    data_saver = models.BooleanField("économiser les données mobiles", default=False)
+    data_saver = models.BooleanField("économiser les données mobiles", default=True)
     country = models.CharField("pays (code ISO)", max_length=2, blank=True, default="")
     country_name = models.CharField("pays", max_length=80, blank=True, default="")
     geo_city = models.CharField("ville détectée", max_length=80, blank=True, default="")

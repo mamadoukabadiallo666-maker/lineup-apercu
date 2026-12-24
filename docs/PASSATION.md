@@ -51,6 +51,15 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — LineUp en mode léger (peu de données)
+- Demande : pouvoir ouvrir LineUp avec une très petite quantité de données.
+- config/settings.py : ajout de GZipMiddleware, donc toutes les pages, styles et scripts partent compressés (souvent 70 à 80 % de moins). DATA_UPLOAD_MAX_NUMBER_FIELDS fixé à 2000.
+- accounts/models.py : l'économie de données est activée par défaut pour les nouveaux comptes.
+- build.sh : à chaque déploiement, l'économie de données est activée pour tous les comptes qui l'avaient désactivée (le réglage reste modifiable dans Paramètres → Données mobiles).
+- feed/views.py : le fil charge 6 publications à l'ouverture au lieu de 10 ; les suivantes arrivent en défilant.
+- Effet attendu : une page de fil passe d'environ 100 Ko de texte à 20-25 Ko, les photos ne se chargent qu'à l'écran et les vidéos seulement à la lecture.
+
+
 ### 24/12/2026 — Album : le nombre de photos comptait une de trop
 - Cause du carré blanc sur une publication de 3 photos : templates/feed/_post.html utilisait le nombre de photos supplémentaires (post.gallery) pour choisir la grille, soit 2 au lieu de 3. La grille tombait donc sur « deux par ligne » et laissait une case vide.
 - Correction : la grille utilise maintenant le total, photo principale comprise ({% with total=post.gallery|length|add:"1" %}). 3 photos = une grande et deux petites, 4 = 2×2, 5 à 7 = trois vignettes avec le voile « +N ».

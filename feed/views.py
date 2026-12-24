@@ -126,7 +126,7 @@ def _decorate(posts, user):
     return posts
 
 
-FEED_PAGE_SIZE = 10
+FEED_PAGE_SIZE = 6
 FEED_REFRESH_MAX = 30
 
 
