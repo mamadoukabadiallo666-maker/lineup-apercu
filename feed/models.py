@@ -361,3 +361,60 @@ class PostImage(models.Model):
     def __str__(self):
         return f"Photo de la publication {self.post_id}"
 
+# Les trois modèles ci-dessous ne servent plus à rien depuis le retrait du
+# sondage (24/12/2026). Ils restent déclarés uniquement pour que la migration
+# générée automatiquement au déploiement garde exactement le même nom qu'avant
+# et ne tente pas de recréer les tables PostImage (risque d'échec de build).
+# Aucune vue, aucun formulaire et aucun gabarit ne les utilise.
+
+
+class Poll(models.Model):
+    post = models.OneToOneField(Post, on_delete=models.CASCADE, related_name="poll")
+    question = models.CharField("question", max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "sondage (inutilisé)"
+        verbose_name_plural = "sondages (inutilisés)"
+
+    def __str__(self):
+        return self.question
+
+    @property
+    def total_votes(self):
+        return PollVote.objects.filter(poll=self).count()
+
+
+class PollOption(models.Model):
+    poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="options")
+    text = models.CharField("réponse", max_length=80)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "réponse de sondage (inutilisée)"
+        verbose_name_plural = "réponses de sondage (inutilisées)"
+        ordering = ["order", "pk"]
+
+    def __str__(self):
+        return self.text
+
+
+class PollVote(models.Model):
+    poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="votes")
+    option = models.ForeignKey(
+        PollOption, on_delete=models.CASCADE, related_name="votes"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="poll_votes"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "vote de sondage (inutilisé)"
+        verbose_name_plural = "votes de sondage (inutilisés)"
+        constraints = [
+            models.UniqueConstraint(fields=["poll", "user"], name="unique_vote_par_sondage")
+        ]
+
+    def __str__(self):
+        return f"{self.user} → {self.option}"
