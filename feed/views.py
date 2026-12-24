@@ -58,19 +58,86 @@ def _decorate(posts, user):
     return posts
 
 
-def _home_view(request):
-    queryset = (
-        visible_posts_for(request.user)
-        .prefetch_related("reactions", "share_records", "comments__author__profile", "comments__replies__author__profile")
+FEED_PAGE_SIZE = 10
+FEED_REFRESH_MAX = 30
+
+
+def _feed_queryset(user):
+    """Fil commun : mêmes règles de visibilité, du plus récent au plus ancien."""
+    return (
+        visible_posts_for(user)
+        .prefetch_related(
+            "reactions",
+            "share_records",
+            "comments__author__profile",
+            "comments__replies__author__profile",
+        )
         .annotate(nb_comments=Count("comments", distinct=True))
     )
+
+
+def _feed_html(request, posts):
+    return render_to_string(
+        "feed/_feed_posts.html",
+        {"posts": _decorate(list(posts), request.user)},
+        request=request,
+    )
+
+
+def _as_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+@login_required
+def feed_refresh(request):
+    """Publications parues depuis la dernière actualisation du fil (façon Facebook)."""
+    queryset = _feed_queryset(request.user).order_by("-created_at", "-pk")
+    after = _as_int(request.GET.get("after"))
+    nouvelles = queryset.filter(pk__gt=after) if after else queryset.none()
+    compte = nouvelles.count()
+    posts = list(nouvelles[:FEED_REFRESH_MAX]) if compte else []
+    return JsonResponse(
+        {
+            "count": compte,
+            "shown": len(posts),
+            "html": _feed_html(request, posts) if posts else "",
+            "top": _as_int(queryset.values_list("pk", flat=True).first()),
+        }
+    )
+
+
+@login_required
+def feed_more(request):
+    """Publications plus anciennes, chargées au défilement (comme Facebook)."""
+    queryset = _feed_queryset(request.user).order_by("-created_at", "-pk")
+    before = _as_int(request.GET.get("before"))
+    if before:
+        queryset = queryset.filter(pk__lt=before)
+    posts = list(queryset[:FEED_PAGE_SIZE])
+    suite = bool(posts) and queryset.filter(pk__lt=posts[-1].pk).exists()
+    return JsonResponse(
+        {
+            "html": _feed_html(request, posts) if posts else "",
+            "more": suite,
+            "last": posts[-1].pk if posts else 0,
+        }
+    )
+
+
+def _home_view(request):
+    queryset = _feed_queryset(request.user)
     page = _pages(queryset, request)
     reels_strip = _decorate_reels(
         list(_visible_reels(request.user).order_by("-created_at")[:8]), request.user
     )
+    posts_du_fil = _decorate(page.object_list, request.user)
     context = {
         "page_obj": page,
-        "posts": _decorate(page.object_list, request.user),
+        "posts": posts_du_fil,
+        "top_id": posts_du_fil[0].pk if posts_du_fil else 0,
         "reels": reels_strip,
         "live_now": live_streams_now(request.user),
         "form": PostForm(),
