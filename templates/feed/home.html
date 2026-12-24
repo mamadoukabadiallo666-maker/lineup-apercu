@@ -28,6 +28,8 @@
   </div>
 </form>
 
+{% include "stories/_feed_bar.html" %}
+
 <div id="feed-live-slot" data-count="{{ live_now|length }}" data-live-now-url="{% url 'live_now' %}">
   {% include "feed/_live_now.html" %}
 </div>
