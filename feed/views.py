@@ -39,7 +39,7 @@ from .models import (
     SavedPost,
     Share,
 )
-from config.uploads import validate_upload
+from config.uploads import shrink_photo, validate_upload
 
 from .services import LIVE_MAX_SECONDS, finalize_stale_live_streams, live_limit_reached, live_streams_now, publish_live_replay, visible_posts_for
 
@@ -373,7 +373,7 @@ def explore(request):
 
 
 MAX_ALBUM = 7
-MAX_PHOTO_BYTES = 15 * 1024 * 1024
+MAX_PHOTO_BYTES = 25 * 1024 * 1024
 
 
 def _enregistrer_photos(post, fichiers):
@@ -401,7 +401,7 @@ def post_create(request):
             if getattr(fichier, "size", 0) > MAX_PHOTO_BYTES:
                 continue
             try:
-                photos.append(validate_upload(fichier, "image"))
+                photos.append(shrink_photo(validate_upload(fichier, "image")))
             except ValidationError:
                 continue
             except Exception:

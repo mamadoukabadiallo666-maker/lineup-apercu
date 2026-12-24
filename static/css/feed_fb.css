@@ -1,8 +1,9 @@
-/* LineUp — album photo et sondages du fil (façon Facebook) */
+/* LineUp — album photo du fil (façon Facebook) */
 
-/* --- Album : plusieurs photos dans une publication --- */
+/* --- Album : plusieurs photos dans une publication, sans case vide --- */
 .fb-album {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   margin: 10px 0 0;
   border-radius: 12px;
@@ -10,26 +11,20 @@
   background: #e4e6eb;
 }
 .fb-album img {
-  width: 100%;
-  height: 100%;
+  flex: 1 1 calc(33.333% - 2px);
+  min-width: 0;
+  width: auto;
+  height: auto;
   object-fit: cover;
   display: block;
   aspect-ratio: 1 / 1;
   cursor: zoom-in;
-  background: #f0f2f5;
+  background: #e4e6eb;
 }
-.fb-album-2 { grid-template-columns: 1fr 1fr; }
-.fb-album-3 { grid-template-columns: 1fr 1fr; }
-.fb-album-3 img:first-child { grid-row: span 2; aspect-ratio: auto; }
-.fb-album-4 { grid-template-columns: 1fr 1fr; }
-.fb-album-5, .fb-album-6, .fb-album-7 { grid-template-columns: repeat(3, 1fr); }
-.fb-album-5 img:first-child, .fb-album-6 img:first-child {
-  grid-column: span 2;
-  grid-row: span 2;
-  aspect-ratio: auto;
-}
-/* 7 photos : trois colonnes, toutes les vignettes carrées */
-.fb-album-7 img { aspect-ratio: 1 / 1; }
+/* Deux ou quatre photos : deux par ligne */
+.fb-album-2 img, .fb-album-4 img { flex-basis: calc(50% - 1px); }
+/* Une seule photo choisie en plus : elle prend toute la largeur */
+.fb-album-2 img:only-child { flex-basis: 100%; }
 
 /* --- Aperçu avant envoi : les photos choisies restent dans une seule case --- */
 .up-card { position: relative; }
