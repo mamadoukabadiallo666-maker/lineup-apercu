@@ -27,6 +27,11 @@ if not SECRET_KEY:
         SECRET_KEY = "dev-insecure-change-me"
     else:
         raise RuntimeError("DJANGO_SECRET_KEY manquant dans les variables d'environnement.")
+# Envoi de plusieurs photos d'un coup : on laisse de la place au serveur.
+DATA_UPLOAD_MAX_NUMBER_FILES = 40
+DATA_UPLOAD_MAX_MEMORY_SIZE = 80 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024 * 1024
+
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")

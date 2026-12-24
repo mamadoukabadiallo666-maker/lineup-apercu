@@ -354,14 +354,21 @@ def explore(request):
 
 
 @login_required
+MAX_ALBUM = 7
+MAX_PHOTO_BYTES = 15 * 1024 * 1024
+
+
 def _enregistrer_photos(post, fichiers):
     """Ajoute les photos d'un album (max 6 en plus de la première)."""
     index = 1
-    for propre in fichiers[:6]:
+    for propre in fichiers[: MAX_ALBUM - 1]:
         if not propre:
             continue
-        PostImage.objects.create(post=post, image=propre, order=index)
-        index += 1
+        try:
+            PostImage.objects.create(post=post, image=propre, order=index)
+            index += 1
+        except Exception:
+            continue
 
 
 @login_required
@@ -369,12 +376,17 @@ def post_create(request):
     form = PostForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         photos = []
-        for fichier in request.FILES.getlist("image")[:7]:
+        for fichier in request.FILES.getlist("image")[:MAX_ALBUM]:
             if not fichier:
+                continue
+            # Une photo trop lourde est ignorée au lieu de faire échouer l'envoi.
+            if getattr(fichier, "size", 0) > MAX_PHOTO_BYTES:
                 continue
             try:
                 photos.append(validate_upload(fichier, "image"))
             except ValidationError:
+                continue
+            except Exception:
                 continue
         post = form.save(commit=False)
         post.author = request.user
@@ -382,7 +394,11 @@ def post_create(request):
             post.image = photos[0]
         post.save()
         if len(photos) > 1:
-            _enregistrer_photos(post, photos[1:])
+            # Si une photo de l'album échoue, la publication part quand même.
+            try:
+                _enregistrer_photos(post, photos[1:])
+            except Exception:
+                pass
         flash.success(request, "Publication envoyée.")
         return redirect("home")
     return render(request, "feed/post_form.html", {"form": form})

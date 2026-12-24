@@ -17,6 +17,47 @@
     return b;
   }
 
+  /* ---------- Réduction des photos sur le téléphone avant l'envoi ---------- */
+  function compresserPhoto(fichier) {
+    return new Promise(function (resolve) {
+      try {
+        if (!fichier || !/^image\//.test(fichier.type || '') || fichier.size < 300 * 1024) {
+          resolve(fichier);
+          return;
+        }
+        var lecteur = new FileReader();
+        lecteur.onload = function () {
+          var image = new Image();
+          image.onload = function () {
+            try {
+              var maximum = 1600;
+              var rapport = Math.min(1, maximum / Math.max(image.width || maximum, image.height || maximum));
+              var largeur = Math.max(1, Math.round((image.width || maximum) * rapport));
+              var hauteur = Math.max(1, Math.round((image.height || maximum) * rapport));
+              var toile = document.createElement('canvas');
+              toile.width = largeur;
+              toile.height = hauteur;
+              toile.getContext('2d').drawImage(image, 0, 0, largeur, hauteur);
+              toile.toBlob(function (morceau) {
+                if (!morceau || morceau.size >= fichier.size) { resolve(fichier); return; }
+                var nom = (fichier.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg';
+                try {
+                  resolve(new File([morceau], nom, { type: 'image/jpeg', lastModified: Date.now() }));
+                } catch (e) {
+                  resolve(fichier);
+                }
+              }, 'image/jpeg', 0.82);
+            } catch (e) { resolve(fichier); }
+          };
+          image.onerror = function () { resolve(fichier); };
+          image.src = lecteur.result;
+        };
+        lecteur.onerror = function () { resolve(fichier); };
+        lecteur.readAsDataURL(fichier);
+      } catch (e) { resolve(fichier); }
+    });
+  }
+
   /* ---------- Publication : aperçu et cumul des photos, vidéos, notes vocales ---------- */
   document.querySelectorAll('form[data-upload="post"]').forEach(function (form) {
     var box = form.querySelector('.up-preview');
@@ -109,14 +150,29 @@
 
     inputs.forEach(function (inp) {
       inp.addEventListener('change', function () {
-        var deja = listeDe(inp).slice();
-        var vus = {};
-        deja.forEach(function (f) { vus[cleDe(f)] = true; });
-        (inp.files ? Array.prototype.slice.call(inp.files) : []).forEach(function (f) {
-          if (!vus[cleDe(f)]) { deja.push(f); vus[cleDe(f)] = true; }
+        var nouveaux = inp.files ? Array.prototype.slice.call(inp.files) : [];
+        if (!nouveaux.length) {
+          poser(inp, listeDe(inp));
+          refresh();
+          return;
+        }
+        form.classList.add('is-compressing');
+        Promise.all(nouveaux.map(function (f) {
+          return inp.name === 'image' ? compresserPhoto(f) : Promise.resolve(f);
+        })).then(function (prets) {
+          var deja = listeDe(inp).slice();
+          var vus = {};
+          deja.forEach(function (f) { vus[cleDe(f)] = true; });
+          prets.forEach(function (f) {
+            if (!f) return;
+            var marque = cleDe(f);
+            if (!vus[marque]) { deja.push(f); vus[marque] = true; }
+          });
+          poser(inp, deja);
+          refresh();
+        }).then(function () {
+          form.classList.remove('is-compressing');
         });
-        poser(inp, deja);
-        refresh();
       });
     });
     form.addEventListener('reset', function () {

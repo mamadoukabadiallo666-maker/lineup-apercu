@@ -51,6 +51,15 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Correctif : publication de plusieurs photos en erreur 500
+- Cause : les photos partaient du téléphone à leur taille d'origine (jusqu'à 25 Mo chacune). Avec plusieurs photos, l'envoi dépassait ce que le serveur gratuit peut traiter dans le délai d'un seul passage, d'où l'erreur 500.
+- static/js/uploads.js : chaque photo est maintenant réduite sur le téléphone (1600 pixels de côté, JPEG 0,82) avant d'être ajoutée à la publication ; le serveur reçoit quelques centaines de kilooctets au lieu de plusieurs mégaoctets.
+- feed/views.py : constantes MAX_ALBUM = 7 et MAX_PHOTO_BYTES = 15 Mo, une photo trop lourde ou illisible est ignorée sans faire échouer la publication, et l'écriture de l'album est protégée : si une photo échoue, les autres partent quand même.
+- config/settings.py : DATA_UPLOAD_MAX_NUMBER_FILES = 40, DATA_UPLOAD_MAX_MEMORY_SIZE = 80 Mo, FILE_UPLOAD_MAX_MEMORY_SIZE = 3 Mo.
+- templates/base.html : uploads.js en version 6 et feed_fb.css en version 3 pour forcer le rechargement.
+- Tests : à refaire sur le téléphone (7 photos d'un coup). L'application 1.9 garde la sélection multiple ; le site fonctionne aussi dans Chrome.
+
+
 ### 24/12/2026 — Sondage retiré, choix de plusieurs photos réparé
 - Sondage supprimé entièrement sur demande : bouton du compositeur, bloc question/réponses, affichage dans la publication, champs du formulaire, vue poll_vote et route de vote. Les modèles Poll/PollOption/PollVote restent déclarés dans feed/models.py mais ne sont plus utilisés : c'est volontaire, pour que la migration créée automatiquement au déploiement garde le même nom et ne tente pas de recréer les tables PostImage (sinon le build Render échoue). static/js/feed_poll.js neutralisé (gardé vide pour les pages en cache) et styles .fb-poll retirés de feed_fb.css.
 - Photos multiples : le sélecteur du téléphone ne renvoie souvent qu'une photo à la fois. static/js/uploads.js garde maintenant chaque photo choisie et la réinjecte dans le champ image avec DataTransfer, donc on ajoute les photos une par une (7 au maximum), chaque vignette numérotée et retirable séparément. Le formulaire envoie alors toutes les photos et post_create crée l'album.
