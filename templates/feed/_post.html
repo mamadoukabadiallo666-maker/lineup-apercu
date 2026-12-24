@@ -81,15 +81,17 @@
   {% if post.body %}<div class="fb-post-text">{{ post.body|linebreaksbr }}</div>{% endif %}
   {% if post.image %}
     {% if post.gallery %}
-    <div class="fb-album fb-album-{{ post.gallery|length }}">
+    {% with total=post.gallery|length|add:"1" %}
+    <div class="fb-album fb-album-{{ total }}">
       <img src="{{ post.image.url }}" alt="Photo de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">
       {% for autre in post.gallery %}
       {% if autre.image %}<img src="{{ autre.image.url }}" alt="Photo de la publication" data-lightbox="{{ autre.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">{% endif %}
       {% endfor %}
-      {% if post.gallery|length > 3 %}
-      <span class="fb-album-more">+{{ post.gallery|length|add:"-2" }}</span>
+      {% if total > 4 %}
+      <span class="fb-album-more">+{{ total|add:"-3" }}</span>
       {% endif %}
     </div>
+    {% endwith %}
     <div class="media-quick">
       <a class="media-chip" href="{{ post.image.url }}" download aria-label="Télécharger la photo"><svg class="icon"><use href="#i-download"></use></svg></a>
     </div>

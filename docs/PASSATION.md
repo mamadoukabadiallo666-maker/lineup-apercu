@@ -51,6 +51,12 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Album : le nombre de photos comptait une de trop
+- Cause du carré blanc sur une publication de 3 photos : templates/feed/_post.html utilisait le nombre de photos supplémentaires (post.gallery) pour choisir la grille, soit 2 au lieu de 3. La grille tombait donc sur « deux par ligne » et laissait une case vide.
+- Correction : la grille utilise maintenant le total, photo principale comprise ({% with total=post.gallery|length|add:"1" %}). 3 photos = une grande et deux petites, 4 = 2×2, 5 à 7 = trois vignettes avec le voile « +N ».
+- Règle : dans ce gabarit, toujours compter la photo principale avec les supplémentaires.
+
+
 ### 24/12/2026 — Album de 5 à 7 photos : trois visibles et « +N »
 - Demande : sur une publication de 7 photos, n'en montrer que 3 et indiquer les 4 autres sur la troisième, comme Facebook.
 - static/css/feed_fb.css : pour 5, 6 et 7 photos, trois vignettes carrées sur une ligne, les suivantes masquées (display:none, elles restent dans la page pour la visionneuse), et un voile « +N » sur la troisième vignette.
