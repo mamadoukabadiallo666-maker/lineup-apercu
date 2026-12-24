@@ -51,6 +51,14 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Album de 5 à 7 photos : trois visibles et « +N »
+- Demande : sur une publication de 7 photos, n'en montrer que 3 et indiquer les 4 autres sur la troisième, comme Facebook.
+- static/css/feed_fb.css : pour 5, 6 et 7 photos, trois vignettes carrées sur une ligne, les suivantes masquées (display:none, elles restent dans la page pour la visionneuse), et un voile « +N » sur la troisième vignette.
+- templates/feed/_post.html : badge .fb-album-more affiché dès que la publication compte plus de 4 photos, avec le nombre de photos non visibles.
+- L'aperçu avant envoi montre toujours toutes les photos choisies, pour pouvoir en retirer une.
+- templates/base.html : feed_fb.css v10.
+
+
 ### 24/12/2026 — Style d'album demandé (référence Facebook)
 - Référence envoyée : deux grandes photos en haut, trois plus petites en dessous.
 - static/css/feed_fb.css : album et aperçu suivent ce schéma sur une grille de 12 colonnes — 2 photos = deux par ligne ; 3 = une grande à gauche et deux petites à droite ; 4 = 2×2 ; 5 = deux grandes en haut puis trois petites ; 6 = deux grandes puis quatre petites ; 7 = trois colonnes de vignettes carrées.

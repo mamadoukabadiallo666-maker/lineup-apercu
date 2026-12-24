@@ -86,6 +86,9 @@
       {% for autre in post.gallery %}
       {% if autre.image %}<img src="{{ autre.image.url }}" alt="Photo de la publication" data-lightbox="{{ autre.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">{% endif %}
       {% endfor %}
+      {% if post.gallery|length > 3 %}
+      <span class="fb-album-more">+{{ post.gallery|length|add:"-2" }}</span>
+      {% endif %}
     </div>
     <div class="media-quick">
       <a class="media-chip" href="{{ post.image.url }}" download aria-label="Télécharger la photo"><svg class="icon"><use href="#i-download"></use></svg></a>
