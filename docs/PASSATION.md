@@ -51,6 +51,14 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Aperçu des photos dans la zone de publication
+- Signalé : dans la zone de publication, les photos choisies apparaissaient en rectangles noirs avec un texte « Aperçu de la photo » (image non affichée).
+- static/js/uploads.js : l'aperçu ne dépend plus des adresses temporaires (blob) mais lit directement le fichier (FileReader, data URL) ; si un format n'est pas affichable par le navigateur, la case affiche simplement « Photo » au lieu d'une icône cassée.
+- static/css/feed_fb.css : grille d'aperçu façon Facebook — 1 photo en 4/3 pleine largeur, 2 photos côte à côte, 3 photos avec une grande à gauche et deux petites à droite, 4 photos en 2×2, 5 et plus en 3 colonnes, chaque case carrée avec une croix.
+- Album du fil : 3 photos = une grande + deux petites, sans case vide.
+- templates/base.html : uploads.js v10, feed_fb.css v8.
+
+
 ### 24/12/2026 — Pourquoi la case blanche restait (leçon)
 - Erreur de ma part : le fichier static/css/feed_fb.css modifié n'avait pas été enregistré dans la variable utilisée pour publier ; le dépôt gardait donc l'ancienne grille grid alors que la page annonçait déjà la nouvelle version. La case blanche venait de là.
 - Commit 836f6b6 : le vrai CSS (album en flexbox, sans case vide) est enfin publié, avec les versions de cache feed_fb.css v7 et uploads.js v9.

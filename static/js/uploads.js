@@ -105,6 +105,27 @@
       refresh();
     }
 
+    function apercuPhoto(card, fichier) {
+      var img = document.createElement('img');
+      img.alt = '';
+      img.onerror = function () {
+        card.innerHTML = '';
+        var ph = document.createElement('span');
+        ph.className = 'up-ph';
+        ph.textContent = 'Photo';
+        card.appendChild(ph);
+      };
+      card.appendChild(img);
+      try {
+        var lecteur = new FileReader();
+        lecteur.onload = function () { img.src = lecteur.result; };
+        lecteur.onerror = img.onerror;
+        lecteur.readAsDataURL(fichier);
+      } catch (e) {
+        img.onerror();
+      }
+    }
+
     function refresh() {
       clear();
       var total = 0;
@@ -125,9 +146,7 @@
           var card = document.createElement('div');
           card.className = 'up-card up-' + kind;
           if (kind === 'image') {
-            var img = document.createElement('img');
-            img.src = url; img.alt = 'Aperçu de la photo';
-            card.appendChild(img);
+            apercuPhoto(card, f);
           } else if (kind === 'video') {
             var vid = document.createElement('video');
             vid.src = url; vid.controls = true; vid.muted = true; vid.playsInline = true; vid.preload = 'metadata';
