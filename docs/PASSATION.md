@@ -1,6 +1,6 @@
 # LineUp — état du projet et journal de passation
 
-Dernière mise à jour : 23/12/2026 (après la mise en ligne de la Surveillance complète).
+Dernière mise à jour : 24/12/2026 (fil d'actualité vivant, à la façon de Facebook).
 
 ## Vision
 
@@ -19,7 +19,7 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 ## Fonctionnalités en service (23/12/2026)
 
 - Comptes : inscription, connexion (limitation des essais), 2FA obligatoire pour le staff, mot de passe oublié par e-mail, profil, amis, recherche, blocage, signalement.
-- Fil : publications texte/photo/vidéo/note vocale, audience publique/amis/privée, 6 réactions, commentaires, partages, enregistrements.
+- Fil : publications texte/photo/vidéo/note vocale, audience publique/amis/privée, 6 réactions, commentaires, partages, enregistrements. Fil vivant façon Facebook : toucher l'icône « Fil » actualise et remonte en haut, glisser vers le bas actualise, les nouvelles publications arrivent seules (pastille « N nouvelles publications » quand on lit plus bas), défilement infini pour les plus anciennes, ordre du plus récent au plus ancien.
 - Statuts 24 h, Reels, vidéos jusqu'à 120 Mo, directs avec rediffusion.
 - Messagerie : discussions privées et groupes (rôles, description, invitation, muet, réponses, réactions, épinglage, « en train d'écrire », ✓✓ Vu), pièces jointes.
 - Appels audio/vidéo à deux. Pas d'appel de groupe (limite).
@@ -50,6 +50,16 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 - Le CUA (navigation navigateur de Twin) a une limite temporaire ; vérifier le déploiement avec /sante/ et le marqueur statique suffit pour le code public.
 
 ## Journal des évolutions
+
+### 24/12/2026 — Fil d'actualité vivant, façon Facebook
+- feed/views.py : requête de fil commune _feed_queryset, rendu partagé _feed_html, nouvelles vues feed_refresh (GET /fil/actualiser/?after=<id> → nombre + HTML des publications parues depuis) et feed_more (GET /fil/suite/?before=<id> → publications plus anciennes, 10 par page). _home_view expose top_id.
+- feed/urls.py : routes feed_refresh et feed_more.
+- templates/feed/_feed_posts.html (nouveau) : liste réutilisable des publications.
+- templates/feed/home.html : fil enveloppé dans #luFeedStream (URLs, top_id, has_next), indicateur d'actualisation, indicateur de glissement, pastille des nouvelles publications, chargement au défilement, bouton d'actualisation dans l'en-tête, styles associés, chargement de static/js/feed_live.js.
+- static/js/feed_live.js (nouveau) : actualisation au toucher de l'icône « Fil », glisser-pour-actualiser, contrôle des nouvelles publications toutes les 45 s et au retour sur l'onglet, pastille cliquable, défilement infini, conservation de la position de lecture quand des publications arrivent au-dessus.
+- static/js/feed.js : initialisation répétable (data-fb-ready) et exposition window.LineUpFeed.init pour les publications ajoutées dynamiquement.
+- templates/base.html : icônes i-refresh et i-arrow-up, repère data-feed-home sur l'onglet Fil.
+- Tests : à vérifier sur le téléphone après déploiement (actualisation, pastille, défilement infini). Aucune migration nécessaire.
 
 ### 23/12/2026 — Surveillance complète de LineUp
 - Commit 12759f5 : accounts/monitoring.py (journal, erreurs, mode urgence, restauration, quotas), MonitorMiddleware + MaintenanceMiddleware, modèles MonitorEvent/MonitorSetting/ServiceSample + champs acknowledged sur SecurityEvent, vue admin_monitor + export CSV, template admin_monitor.html, lien Surveillance avec compteur dans tous les menus admin, contexte monitor_badge, hook relevé de service dans base de données et services.
