@@ -288,3 +288,57 @@ class LiveComment(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class HiddenPost(models.Model):
+    """Publication masquée par un utilisateur (« Masquer cette publication »)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="hidden_posts",
+        verbose_name="utilisateur",
+    )
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="hidden_by")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "publication masquée"
+        verbose_name_plural = "publications masquées"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "post"], name="unique_hidden_post")
+        ]
+
+    def __str__(self):
+        return f"{self.user} masque la publication {self.post_id}"
+
+
+class MutedAuthor(models.Model):
+    """Sourdine : ne plus voir les publications d'une personne pendant 30 jours."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="muted_authors",
+        verbose_name="utilisateur",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="muted_by",
+        verbose_name="auteur mis en sourdine",
+    )
+    until = models.DateTimeField("jusqu'au")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "auteur en sourdine"
+        verbose_name_plural = "auteurs en sourdine"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "author"], name="unique_muted_author")
+        ]
+
+    def __str__(self):
+        return f"{self.user} ne voit plus {self.author}"
