@@ -347,6 +347,8 @@
   });
   function init() {
     each(document.querySelectorAll('.fb-post'), function (post) {
+      if (post.getAttribute('data-fb-ready') === '1') return;
+      post.setAttribute('data-fb-ready', '1');
       initLike(post);
       var extras = post.querySelectorAll('.fb-comment-extra');
       var more = post.querySelector('[data-more-comments]');
@@ -358,4 +360,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+  window.LineUpFeed = { init: init };
 })();
