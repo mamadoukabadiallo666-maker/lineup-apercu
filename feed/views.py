@@ -103,7 +103,7 @@ def _decorate(posts, user):
         post.author_followed = post.author_id in followed_ids
         post.author_is_friend = post.author_id in amis
         post.why_text = _why_text(post, user)
-        post.gallery = list(post.extra_images.all()) if post.pk else []
+        post.gallery = [im for im in post.extra_images.all() if im.image] if post.pk else []
     return posts
 
 

@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="{% static 'img/favicon-64.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
   <link rel="stylesheet" href="{% static 'css/style.css' %}?v=19">
-  <link rel="stylesheet" href="{% static 'css/feed_fb.css' %}?v=4">
+  <link rel="stylesheet" href="{% static 'css/feed_fb.css' %}?v=5">
   <script>
     (function () {
       var light = document.documentElement.getAttribute('data-theme') === 'light';
@@ -387,6 +387,11 @@
       index = Math.max(0, toutes.indexOf(t));
     }
     openLb(t.getAttribute('data-lightbox'), t.getAttribute('data-title') || 'Photo', liste, index);
+  }, true);
+  // Une photo sans fichier ne doit pas laisser de case vide dans l'album.
+  document.addEventListener('error', function (e) {
+    var el = e.target;
+    if (el && el.tagName === 'IMG' && el.closest && el.closest('.fb-album')) { el.remove(); }
   }, true);
   document.getElementById('luLbClose').addEventListener('click', closeLb);
   stage.addEventListener('click', function (e) { if (e.target === stage) closeLb(); });

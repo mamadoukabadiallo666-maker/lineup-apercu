@@ -84,7 +84,7 @@
     <div class="fb-album fb-album-{{ post.gallery|length }}">
       <img src="{{ post.image.url }}" alt="Photo de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">
       {% for autre in post.gallery %}
-      <img src="{{ autre.image.url }}" alt="Photo de la publication" data-lightbox="{{ autre.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">
+      {% if autre.image %}<img src="{{ autre.image.url }}" alt="Photo de la publication" data-lightbox="{{ autre.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">{% endif %}
       {% endfor %}
     </div>
     <div class="media-quick">

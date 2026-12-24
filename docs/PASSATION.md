@@ -51,6 +51,14 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Album sans case vide
+- Signalé : avec 3 photos, une case blanche restait dans la grille de la publication.
+- static/css/feed_fb.css : l'album passe en flexbox (2 photos = 2 par ligne, 3 et plus = 3 par ligne, la dernière ligne s'élargit) : plus aucune case vide quel que soit le nombre de photos.
+- templates/feed/_post.html : une photo enregistrée sans fichier n'affiche plus d'image cassée.
+- feed/views.py : post.gallery ignore désormais les photos sans fichier.
+- templates/base.html : une image qui ne se charge pas est retirée de l'album au lieu de laisser un rectangle vide ; feed_fb.css en version 5.
+
+
 ### 24/12/2026 — Visionneuse : défiler d'une photo à l'autre
 - Signalé : dans une publication à plusieurs photos, la visionneuse plein écran n'affichait qu'une photo, sans moyen de passer à la suivante.
 - templates/base.html : la visionneuse retient toutes les photos de la publication (.fb-album), s'ouvre sur celle touchée, et permet de glisser le doigt à gauche ou à droite pour passer à la photo suivante ou précédente (seuil 45 px), avec un compteur « 2/3 » en haut et les flèches du clavier sur ordinateur. Les photos voisines sont préchargées.
