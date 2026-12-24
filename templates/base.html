@@ -14,6 +14,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="{% static 'img/favicon-64.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
   <link rel="stylesheet" href="{% static 'css/style.css' %}?v=19">
+  <link rel="stylesheet" href="{% static 'css/feed_fb.css' %}?v=1">
   <script>
     (function () {
       var light = document.documentElement.getAttribute('data-theme') === 'light';
@@ -471,6 +472,7 @@
 {% endif %}
 <script src="{% static 'js/uploads.js' %}?v=4" defer></script>
 <script src="{% static 'js/feed.js' %}?v=1" defer></script>
+<script src="{% static 'js/feed_poll.js' %}?v=1" defer></script>
 <script>
 (function(){
   window.lineupPushToken = function(token){

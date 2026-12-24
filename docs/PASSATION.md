@@ -51,6 +51,20 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Sondages et albums photo dans le fil (niveau Facebook)
+- feed/models.py : nouveaux modèles PostImage (photos en plus, related_name extra_images), Poll, PollOption, PollVote (un seul vote par membre et par sondage).
+- feed/forms.py : champs poll_question et poll_options (une réponse par ligne, 2 à 4), analyse poll_options_list(), validation d'un sondage valide et d'une publication qui ne contient qu'un sondage.
+- feed/views.py : _enregistrer_photos et _enregistrer_sondage, post_create gère jusqu'à 7 photos (la première reste Post.image), nouvelle vue poll_vote (JSON : total, pourcentages, mon choix), _decorate remplit post.gallery, post.poll_options, post.poll_total et post.my_poll_option, préchargement extra_images et poll__options__votes dans _feed_queryset et post_detail.
+- feed/urls.py : /fil/p/<pk>/sondage/<option_id>/ (poll_vote).
+- templates/feed/_post.html : grille d'album .fb-album (2 à 6 photos, appui = plein écran) et carte de sondage avec barres de résultat, appui pour voter ou changer de vote.
+- templates/feed/home.html : photos multiples dans le compositeur, bouton Sondage (icône i-chart) et bloc question/réponses repliable.
+- static/js/feed_poll.js (nouveau) : vote sans rechargement, mise à jour des barres et du total, ouverture du bloc sondage. static/css/feed_fb.css (nouveau) : styles album, sondage et compositeur.
+- static/js/uploads.js : aperçu de plusieurs photos avec compteur 1/4.
+- templates/base.html : chargement de feed_fb.css et feed_poll.js.
+- Tests : vérifiés au déploiement (routes, /sante/). À contrôler sur le téléphone : publier 3 photos, voter à un sondage, revenir sur le fil.
+- Migration automatique par build.sh (makemigrations feed).
+
+
 ### 24/12/2026 — Fil façon Facebook : masquer, sourdine, suivre, suggestions et statuts
 - feed/models.py : nouveaux modèles HiddenPost (publication masquée par un utilisateur) et MutedAuthor (sourdine de 30 jours). Migration créée automatiquement par build.sh (makemigrations feed).
 - feed/services.py inchangé : le filtrage se fait dans `_feed_queryset`, donc le fil d'accueil, /fil/actualiser/ et /fil/suite/ respectent masquages et sourdines.

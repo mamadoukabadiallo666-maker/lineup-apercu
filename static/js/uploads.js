@@ -34,30 +34,38 @@
       clear();
       var cards = [];
       inputs.forEach(function (inp) {
-        var f = inp.files && inp.files[0];
-        if (!f) return;
+        var liste = inp.files ? Array.prototype.slice.call(inp.files) : [];
+        if (!liste.length) return;
         var kind = inp.name;
-        var url = URL.createObjectURL(f);
-        urls.push(url);
-        var card = document.createElement('div');
-        card.className = 'up-card up-' + kind;
-        if (kind === 'image') {
-          var img = document.createElement('img');
-          img.src = url; img.alt = 'Aperçu de la photo';
-          card.appendChild(img);
-        } else if (kind === 'video') {
-          var vid = document.createElement('video');
-          vid.src = url; vid.controls = true; vid.muted = true; vid.playsInline = true; vid.preload = 'metadata';
-          card.appendChild(vid);
-        } else {
-          card.innerHTML = '<span class="up-file-ico">' + svgIcon('i-mic') + '</span><span class="up-file-meta"><strong></strong><span></span></span>';
-          card.querySelector('strong').textContent = f.name;
-          card.querySelector('.up-file-meta span').textContent = 'Note vocale · ' + humanSize(f.size);
-        }
-        var rm = closeButton('Retirer ce fichier');
-        rm.addEventListener('click', function () { inp.value = ''; refresh(); });
-        card.appendChild(rm);
-        cards.push(card);
+        liste.slice(0, 7).forEach(function (f, position) {
+          var url = URL.createObjectURL(f);
+          urls.push(url);
+          var card = document.createElement('div');
+          card.className = 'up-card up-' + kind;
+          if (kind === 'image') {
+            var img = document.createElement('img');
+            img.src = url; img.alt = 'Aperçu de la photo';
+            card.appendChild(img);
+            if (liste.length > 1) {
+              var num = document.createElement('span');
+              num.className = 'up-num';
+              num.textContent = (position + 1) + '/' + liste.length;
+              card.appendChild(num);
+            }
+          } else if (kind === 'video') {
+            var vid = document.createElement('video');
+            vid.src = url; vid.controls = true; vid.muted = true; vid.playsInline = true; vid.preload = 'metadata';
+            card.appendChild(vid);
+          } else {
+            card.innerHTML = '<span class="up-file-ico">' + svgIcon('i-mic') + '</span><span class="up-file-meta"><strong></strong><span></span></span>';
+            card.querySelector('strong').textContent = f.name;
+            card.querySelector('.up-file-meta span').textContent = 'Note vocale · ' + humanSize(f.size);
+          }
+          var rm = closeButton(liste.length > 1 ? 'Retirer ces photos' : 'Retirer ce fichier');
+          rm.addEventListener('click', function () { inp.value = ''; refresh(); });
+          card.appendChild(rm);
+          cards.push(card);
+        });
       });
       if (!cards.length) return;
       cards.forEach(function (c) { box.appendChild(c); });

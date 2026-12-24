@@ -79,11 +79,37 @@
   </header>
 
   {% if post.body %}<div class="fb-post-text">{{ post.body|linebreaksbr }}</div>{% endif %}
+  {% if post.poll_options %}
+  <form class="fb-poll" method="post" data-poll="{{ post.pk }}">
+    {% csrf_token %}
+    <p class="fb-poll-q">{{ post.poll.question }}</p>
+    {% for row in post.poll_options %}
+    <button type="button" class="fb-poll-opt{% if post.my_poll_option == row.option.pk %} is-mine{% endif %}{% if post.poll_total %} has-results{% endif %}" data-vote-url="{% url 'poll_vote' post.pk row.option.pk %}" data-option="{{ row.option.pk }}">
+      <span class="fb-poll-fill" style="width: {{ row.percent }}%"></span>
+      <span class="fb-poll-label">{{ row.option.text }}</span>
+      <span class="fb-poll-pct">{% if post.poll_total %}{{ row.percent }} %{% endif %}</span>
+    </button>
+    {% endfor %}
+    <p class="fb-poll-meta">{{ post.poll_total }} vote{{ post.poll_total|pluralize }}{% if post.my_poll_option %} · Vous avez voté{% endif %}</p>
+  </form>
+  {% endif %}
   {% if post.image %}
+    {% if post.gallery %}
+    <div class="fb-album fb-album-{{ post.gallery|length }}">
+      <img src="{{ post.image.url }}" alt="Photo de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">
+      {% for autre in post.gallery %}
+      <img src="{{ autre.image.url }}" alt="Photo de la publication" data-lightbox="{{ autre.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">
+      {% endfor %}
+    </div>
+    <div class="media-quick">
+      <a class="media-chip" href="{{ post.image.url }}" download aria-label="Télécharger la photo"><svg class="icon"><use href="#i-download"></use></svg></a>
+    </div>
+    {% else %}
     <img class="post-image" src="{{ post.image.url }}" alt="Image de la publication" data-lightbox="{{ post.image.url }}" data-title="Photo de {{ post.author.profile.name }}" loading="lazy" decoding="async">
     <div class="media-quick">
       <a class="media-chip" href="{{ post.image.url }}" download aria-label="Télécharger la photo"><svg class="icon"><use href="#i-download"></use></svg></a>
     </div>
+    {% endif %}
   {% endif %}
   {% if post.live_stream_id %}{% include "feed/_live_replay.html" with replay_post=post %}{% elif post.video %}<video class="post-image" src="{{ post.video.url }}#t=0.1" controls playsinline preload="none"></video>{% endif %}
   {% if post.audio %}<audio class="post-audio" src="{{ post.audio.url }}" controls preload="{% if user.profile.data_saver %}none{% else %}metadata{% endif %}"></audio>{% endif %}

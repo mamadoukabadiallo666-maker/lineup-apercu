@@ -1,0 +1,132 @@
+/* LineUp — album photo et sondages du fil (façon Facebook) */
+
+/* --- Album : plusieurs photos dans une publication --- */
+.fb-album {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #e4e6eb;
+}
+.fb-album img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  aspect-ratio: 1 / 1;
+  cursor: zoom-in;
+  background: #f0f2f5;
+}
+.fb-album-2 { grid-template-columns: 1fr 1fr; }
+.fb-album-3 { grid-template-columns: 1fr 1fr; }
+.fb-album-3 img:first-child { grid-row: span 2; aspect-ratio: auto; }
+.fb-album-4 { grid-template-columns: 1fr 1fr; }
+.fb-album-5, .fb-album-6 { grid-template-columns: 1fr 1fr 1fr; }
+.fb-album-5 img:first-child, .fb-album-6 img:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+  aspect-ratio: auto;
+}
+
+/* --- Sondage --- */
+.fb-poll {
+  margin: 10px 0 0;
+  padding: 0;
+  display: block;
+}
+.fb-poll-q {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #050505;
+  line-height: 1.3;
+}
+.fb-poll-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  margin-bottom: 6px;
+  padding: 9px 12px;
+  border: 1px solid #ced0d4;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  font: inherit;
+  font-size: 14px;
+  color: #050505;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fb-poll-opt:active { background: #f0f2f5; }
+.fb-poll-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: #e7f3ff;
+  transition: width .35s ease;
+  pointer-events: none;
+}
+.fb-poll-label { position: relative; flex: 1; }
+.fb-poll-pct {
+  position: relative;
+  font-weight: 600;
+  font-size: 13px;
+  color: #65676b;
+  white-space: nowrap;
+}
+.fb-poll-opt.is-mine { border-color: #1877f2; }
+.fb-poll-opt.is-mine .fb-poll-fill { background: #d8e9ff; }
+.fb-poll-opt.is-mine .fb-poll-label { font-weight: 700; color: #1877f2; }
+.fb-poll-opt.is-busy { opacity: .6; }
+.fb-poll-meta {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #65676b;
+}
+
+/* --- Compositeur : bloc sondage --- */
+.composer-poll {
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid #e4e6eb;
+  border-radius: 12px;
+  background: #f7f8fa;
+}
+.composer-poll input[type="text"],
+.composer-poll textarea {
+  width: 100%;
+  border: 1px solid #ced0d4;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+  box-sizing: border-box;
+}
+.composer-poll textarea { margin-top: 6px; resize: vertical; }
+.composer-poll-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #65676b;
+}
+
+.up-card { position: relative; }
+.up-num {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0,0,0,.6);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
