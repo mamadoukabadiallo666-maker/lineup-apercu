@@ -107,12 +107,19 @@
 
     function refresh() {
       clear();
-      var cards = [];
+      var total = 0;
       inputs.forEach(function (inp) {
         var liste = listeDe(inp);
         if (!liste.length) return;
         var kind = inp.name;
-        liste.forEach(function (f, position) {
+        // Les photos choisies restent ensemble dans une seule case, en grille.
+        var conteneur = null;
+        if (kind === 'image') {
+          conteneur = document.createElement('div');
+          conteneur.className = 'up-grid up-grid-' + (liste.length >= 5 ? 'many' : liste.length);
+          box.appendChild(conteneur);
+        }
+        liste.forEach(function (f) {
           var url = URL.createObjectURL(f);
           urls.push(url);
           var card = document.createElement('div');
@@ -121,12 +128,6 @@
             var img = document.createElement('img');
             img.src = url; img.alt = 'Aperçu de la photo';
             card.appendChild(img);
-            if (liste.length > 1) {
-              var num = document.createElement('span');
-              num.className = 'up-num';
-              num.textContent = (position + 1) + '/' + liste.length;
-              card.appendChild(num);
-            }
           } else if (kind === 'video') {
             var vid = document.createElement('video');
             vid.src = url; vid.controls = true; vid.muted = true; vid.playsInline = true; vid.preload = 'metadata';
@@ -139,11 +140,11 @@
           var rm = closeButton('Retirer ce fichier');
           rm.addEventListener('click', function () { retirer(inp, f); });
           card.appendChild(rm);
-          cards.push(card);
+          if (conteneur) { conteneur.appendChild(card); } else { box.appendChild(card); }
+          total += 1;
         });
       });
-      if (!cards.length) return;
-      cards.forEach(function (c) { box.appendChild(c); });
+      if (!total) return;
       box.hidden = false;
       form.classList.add('has-media');
     }

@@ -51,6 +51,14 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Plusieurs photos : une seule publication, une seule grille
+- Signalé : en choisissant beaucoup de photos, elles apparaissaient en blocs séparés au lieu d'une grille unique comme sur Facebook.
+- static/js/uploads.js : les photos choisies sont maintenant réunies dans une seule grille d'aperçu (.up-grid) dans la zone de publication, avec une croix par photo ; une seule publication est envoyée avec toutes les photos.
+- static/css/feed_fb.css : grille d'aperçu (1, 2, 3, 4, puis 3 colonnes au-delà) et style d'album pour 7 photos (.fb-album-7), qui manquait : sans lui, 7 photos s'empilaient en pleine largeur.
+- templates/base.html : uploads.js v7, feed_fb.css v4.
+- Tests : choisir 3, 5 puis 7 photos et vérifier qu'elles apparaissent en grille dans la publication, puis en grille dans le fil.
+
+
 ### 24/12/2026 — Correctif : publication de plusieurs photos en erreur 500
 - Cause : les photos partaient du téléphone à leur taille d'origine (jusqu'à 25 Mo chacune). Avec plusieurs photos, l'envoi dépassait ce que le serveur gratuit peut traiter dans le délai d'un seul passage, d'où l'erreur 500.
 - static/js/uploads.js : chaque photo est maintenant réduite sur le téléphone (1600 pixels de côté, JPEG 0,82) avant d'être ajoutée à la publication ; le serveur reçoit quelques centaines de kilooctets au lieu de plusieurs mégaoctets.
