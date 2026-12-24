@@ -51,6 +51,13 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Pourquoi la case blanche restait (leçon)
+- Erreur de ma part : le fichier static/css/feed_fb.css modifié n'avait pas été enregistré dans la variable utilisée pour publier ; le dépôt gardait donc l'ancienne grille grid alors que la page annonçait déjà la nouvelle version. La case blanche venait de là.
+- Commit 836f6b6 : le vrai CSS (album en flexbox, sans case vide) est enfin publié, avec les versions de cache feed_fb.css v7 et uploads.js v9.
+- feed/views.py : chaque photo passe maintenant par shrink_photo() avant enregistrement (allègement serveur) et la limite par photo monte à 25 Mo, comme partout ailleurs : une grosse photo n'est plus écartée.
+- Règle : après toute modification d'un fichier statique, vérifier le contenu réellement publié (télécharger le fichier depuis le site) avant d'annoncer que c'est corrigé.
+
+
 ### 24/12/2026 — Carré blanc dans une publication de photos
 - Le carré blanc venait d'une photo dont le fichier n'existait plus : la publication gardait une case réservée.
 - feed/views.py : nouvelle fonction _photo_ok() qui vérifie que le fichier existe ; les photos sans fichier sont écartées de l'album, et si la photo principale a disparu c'est la première photo valide qui la remplace.
