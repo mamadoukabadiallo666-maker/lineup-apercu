@@ -1,6 +1,6 @@
 # LineUp — état du projet et journal de passation
 
-Dernière mise à jour : 24/12/2026 (fil d'actualité vivant, à la façon de Facebook).
+Dernière mise à jour : 24/12/2026 (fil façon Facebook : options de publication, masquage, sourdine, suggestions et statuts dans le fil).
 
 ## Vision
 
@@ -50,6 +50,19 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 - Le CUA (navigation navigateur de Twin) a une limite temporaire ; vérifier le déploiement avec /sante/ et le marqueur statique suffit pour le code public.
 
 ## Journal des évolutions
+
+### 24/12/2026 — Fil façon Facebook : masquer, sourdine, suivre, suggestions et statuts
+- feed/models.py : nouveaux modèles HiddenPost (publication masquée par un utilisateur) et MutedAuthor (sourdine de 30 jours). Migration créée automatiquement par build.sh (makemigrations feed).
+- feed/services.py inchangé : le filtrage se fait dans `_feed_queryset`, donc le fil d'accueil, /fil/actualiser/ et /fil/suite/ respectent masquages et sourdines.
+- feed/views.py : _display_name, _why_text (explication réelle de « Pourquoi je vois ceci »), _decorate enrichi (author_followed, author_is_friend, why_text), nouvelles vues hide_post, mute_author, report_post, _suggestions_for (personnes à connaître : même ville puis membres récents, hors amis, blocages et demandes en cours), _stories_bar (statuts du fil via stories.views).
+- feed/urls.py : /p/<id>/masquer/, /p/<id>/sourdine/, /p/<id>/signaler/.
+- templates/feed/_post.html : menu « … » façon Facebook (Enregistrer, Copier le lien, Suivre/Ne plus suivre, Pourquoi je vois ceci, Masquer, Sourdine 30 jours, Signaler, Supprimer), fenêtre « Pourquoi je vois cette publication », actions instantanées en JavaScript (la publication disparaît sans recharger).
+- templates/feed/_suggestions.html (nouveau) : carte « Personnes que vous pourriez connaître » avec bouton Ajouter (demande d'ami réelle) et fermeture.
+- templates/stories/_feed_bar.html (nouveau) : barre de statuts horizontale en haut du fil (mon statut ou créer un statut, statuts récents avec anneau vu/non vu).
+- templates/feed/_feed_posts.html : insère les suggestions après la deuxième publication (jamais dans /fil/actualiser/ ni /fil/suite/).
+- templates/feed/home.html : barre de statuts insérée sous la zone de publication.
+- Suivre réutilise accounts.toggle_follow (notification comprise) ; signaler crée un Report sur l'auteur avec le numéro de publication, visible dans la modération.
+- Tests : à faire sur le téléphone après déploiement (menu, masquage, sourdine, suggestions, barre de statuts). Aucune migration écrite à la main.
 
 ### 24/12/2026 — Fil d'actualité vivant, façon Facebook
 - feed/views.py : requête de fil commune _feed_queryset, rendu partagé _feed_html, nouvelles vues feed_refresh (GET /fil/actualiser/?after=<id> → nombre + HTML des publications parues depuis) et feed_more (GET /fil/suite/?before=<id> → publications plus anciennes, 10 par page). _home_view expose top_id.
