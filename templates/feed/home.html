@@ -1,9 +1,15 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Fil · LineUp{% endblock %}
 {% block content %}
 <div class="section-head">
   <h1>Fil d'actualité</h1>
-  <a class="btn btn-small" href="{% url 'post_create' %}">Publier</a>
+  <div class="section-actions">
+    <button type="button" class="btn btn-small btn-ghost" data-feed-refresh aria-label="Actualiser le fil" title="Actualiser le fil">
+      <svg class="icon"><use href="#i-refresh"></use></svg>
+    </button>
+    <a class="btn btn-small" href="{% url 'post_create' %}">Publier</a>
+  </div>
 </div>
 
 <form class="card composer" method="post" action="{% url 'post_create' %}" enctype="multipart/form-data" data-upload="post">
@@ -86,19 +92,43 @@
 </script>
 {% endif %}
 
-{% for post in posts %}
-  {% include "feed/_post.html" %}
-{% empty %}
-  {% if not reels %}
-  <div class="card empty">
-    <h2>Votre fil est vide</h2>
-    <p>Suivez des personnes pour voir leurs publications, ou explorez les publications publiques.</p>
-    <a class="btn" href="{% url 'explore' %}">Explorer</a>
-  </div>
-  {% endif %}
-{% endfor %}
+<div class="lu-feed-pull" id="luFeedPull" hidden aria-hidden="true">
+  <svg class="icon"><use href="#i-refresh"></use></svg>
+  <span>Tirez pour actualiser</span>
+</div>
 
-{% include "feed/_pagination.html" %}
+<div class="lu-feed-status" id="luFeedRefresh" hidden role="status" aria-live="polite">
+  <span class="lu-spin" aria-hidden="true"></span>
+  <span>Actualisation du fil…</span>
+</div>
+
+<div id="luFeedStream"
+     data-refresh-url="{% url 'feed_refresh' %}"
+     data-more-url="{% url 'feed_more' %}"
+     data-top-id="{{ top_id|default:0 }}"
+     data-has-more="{% if page_obj.has_next %}1{% else %}0{% endif %}">
+  {% if posts %}{% include "feed/_feed_posts.html" %}{% endif %}
+</div>
+
+<div class="card empty" id="luFeedEmpty" {% if posts or reels %}hidden{% endif %}>
+  <h2>Votre fil est vide</h2>
+  <p>Suivez des personnes pour voir leurs publications, ou explorez les publications publiques.</p>
+  <a class="btn" href="{% url 'explore' %}">Explorer</a>
+</div>
+
+<div class="lu-feed-loading" id="luFeedLoading" hidden>
+  <span class="lu-spin" aria-hidden="true"></span>
+  <span>Chargement des publications…</span>
+</div>
+<p class="lu-feed-end" id="luFeedEnd" hidden>Vous avez tout vu.</p>
+<div id="luFeedSentinel" class="lu-feed-sentinel" aria-hidden="true"></div>
+
+<button type="button" class="lu-new-posts" id="luNewPosts" hidden aria-live="polite">
+  <svg class="icon"><use href="#i-arrow-up"></use></svg>
+  <span id="luNewPostsLabel">Nouvelles publications</span>
+</button>
+
+<div id="luFeedPager">{% include "feed/_pagination.html" %}</div>
 
 <script>
 (function () {
@@ -121,4 +151,33 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
 })();
 </script>
+<style>
+.section-head .section-actions { display: flex; align-items: center; gap: 8px; }
+.section-actions .btn .icon { width: 18px; height: 18px; }
+.lu-feed-status { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 8px; padding: 8px 14px; border-radius: 999px; background: var(--panel-2); color: var(--text); font-size: .82rem; }
+.lu-feed-pull { display: flex; align-items: center; justify-content: center; gap: 7px; height: 0; overflow: hidden; color: var(--muted); font-size: .78rem; transition: height .12s linear; }
+.lu-feed-pull .icon { width: 16px; height: 16px; transform: rotate(0deg); transition: transform .25s ease; }
+.lu-feed-pull.ready { color: var(--accent); }
+.lu-feed-pull.ready .icon { transform: rotate(180deg); }
+.lu-spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); display: inline-block; animation: luSpin .8s linear infinite; }
+@keyframes luSpin { to { transform: rotate(360deg); } }
+.lu-new-posts { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 26; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 999px; padding: 9px 16px; background: var(--accent); color: #04231c; font-weight: 700; font-size: .84rem; box-shadow: 0 8px 22px rgba(0,0,0,.4); cursor: pointer; }
+.lu-new-posts:active { transform: translateX(-50%) scale(.97); }
+.lu-new-posts .icon { width: 15px; height: 15px; }
+.lu-new-posts[hidden] { display: none; }
+.lu-feed-loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 0; color: var(--muted); font-size: .8rem; }
+.lu-feed-loading[hidden] { display: none; }
+.lu-feed-end { text-align: center; color: var(--muted); font-size: .78rem; margin: 14px 0 4px; }
+.lu-feed-end[hidden] { display: none; }
+.lu-feed-sentinel { height: 1px; }
+#luFeedPager[hidden] { display: none; }
+.lu-feed-pull[hidden],
+.lu-feed-status[hidden],
+.lu-feed-loading[hidden],
+.lu-feed-end[hidden],
+.lu-new-posts[hidden],
+#luFeedEmpty[hidden] { display: none; }
+@media (max-width: 480px) { .lu-new-posts { top: 56px; font-size: .8rem; padding: 8px 14px; } }
+</style>
+<script src="{% static 'js/feed_live.js' %}?v=1" defer></script>
 {% endblock %}
