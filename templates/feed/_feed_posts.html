@@ -1,3 +1,4 @@
 {% for post in posts %}
   {% include "feed/_post.html" %}
+  {% if suggestions and forloop.counter == 2 %}{% include "feed/_suggestions.html" %}{% endif %}
 {% endfor %}
