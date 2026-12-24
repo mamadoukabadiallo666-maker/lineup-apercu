@@ -51,6 +51,13 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Visionneuse : défiler d'une photo à l'autre
+- Signalé : dans une publication à plusieurs photos, la visionneuse plein écran n'affichait qu'une photo, sans moyen de passer à la suivante.
+- templates/base.html : la visionneuse retient toutes les photos de la publication (.fb-album), s'ouvre sur celle touchée, et permet de glisser le doigt à gauche ou à droite pour passer à la photo suivante ou précédente (seuil 45 px), avec un compteur « 2/3 » en haut et les flèches du clavier sur ordinateur. Les photos voisines sont préchargées.
+- Le téléchargement et le zoom (pincement, double appui) continuent de fonctionner sur la photo affichée.
+- Tests : ouvrir une publication de 3 puis 7 photos, glisser à gauche et à droite, vérifier le compteur et la fermeture par la croix.
+
+
 ### 24/12/2026 — Plusieurs photos : une seule publication, une seule grille
 - Signalé : en choisissant beaucoup de photos, elles apparaissaient en blocs séparés au lieu d'une grille unique comme sur Facebook.
 - static/js/uploads.js : les photos choisies sont maintenant réunies dans une seule grille d'aperçu (.up-grid) dans la zone de publication, avec une croix par photo ; une seule publication est envoyée avec toutes les photos.

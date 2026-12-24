@@ -305,6 +305,7 @@
 .lu-lb[hidden]{display:none}
 .lu-lb-top{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:linear-gradient(180deg,rgba(0,0,0,.5),transparent)}
 .lu-lb-title{display:none}
+.lu-lb-count{margin-right:auto;color:#fff;font:600 13px/1 system-ui,sans-serif;padding:0 6px;opacity:.9}
 .lu-lb-close{background:rgba(0,0,0,.35);color:#fff;border:0;border-radius:50%;width:30px;height:30px;font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer}
 .lu-lb-stage{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative;min-height:0}
 .lu-lb-stage img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;will-change:transform}
@@ -314,6 +315,7 @@
 <div class="lu-lb" id="luLightbox" hidden role="dialog" aria-modal="true" aria-label="Visionneuse de photo">
   <div class="lu-lb-top">
     <span class="lu-lb-title" id="luLbTitle">Photo</span>
+    <span class="lu-lb-count" id="luLbCount" hidden></span>
     <a class="lu-lb-icon" id="luLbDownload" href="#" download aria-label="Télécharger"><svg class="icon"><use href="#i-download"></use></svg></a>
     <button type="button" class="lu-lb-close" id="luLbClose" aria-label="Fermer">✕</button>
   </div>
@@ -330,6 +332,7 @@
   var titleEl = document.getElementById('luLbTitle');
   var dl = document.getElementById('luLbDownload');
   var scale = 1, tx = 0, ty = 0, pinchStart = 0, panStart = null;
+  var galerie = [], position = 0, swipe = null;
   function apply() { img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')'; }
   function reset() { scale = 1; tx = 0; ty = 0; apply(); }
   function toast(text) {
@@ -337,16 +340,35 @@
     if (t) { t.textContent = text; t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 2400); }
     else { alert(text); }
   }
-  function openLb(url, title) {
-    if (!url) return;
-    var clean = url.split('?')[0];
-    var parts = clean.split('/');
-    var filename = decodeURIComponent(parts[parts.length - 1] || 'lineup-photo.jpg');
+  function nomFichier(url) {
+    var parts = url.split('?')[0].split('/');
+    return decodeURIComponent(parts[parts.length - 1] || 'lineup-photo.jpg');
+  }
+  function montrer(i) {
+    if (!galerie.length) return;
+    position = ((i % galerie.length) + galerie.length) % galerie.length;
+    var url = galerie[position];
     img.src = url;
-    titleEl.textContent = title || 'Photo';
     dl.href = url;
-    dl.setAttribute('download', filename);
+    dl.setAttribute('download', nomFichier(url));
     reset();
+    var c = document.getElementById('luLbCount');
+    if (c) {
+      c.hidden = galerie.length < 2;
+      c.textContent = galerie.length > 1 ? (position + 1) + '/' + galerie.length : '';
+    }
+    [-1, 1].forEach(function (d) {
+      if (galerie.length < 2) return;
+      var pre = new Image();
+      pre.src = galerie[(position + d + galerie.length) % galerie.length];
+    });
+  }
+  function openLb(url, title, liste, index) {
+    if (!url) return;
+    galerie = (liste && liste.length) ? liste.slice() : [url];
+    titleEl.textContent = title || 'Photo';
+    var depart = typeof index === 'number' && index >= 0 ? index : galerie.indexOf(url);
+    montrer(depart < 0 ? 0 : depart);
     lb.hidden = false;
     document.body.classList.add('lu-locked');
   }
@@ -357,12 +379,23 @@
     if (!t) return;
     e.preventDefault();
     e.stopPropagation();
-    openLb(t.getAttribute('data-lightbox'), t.getAttribute('data-title') || 'Photo');
+    var album = t.closest ? t.closest('.fb-album') : null;
+    var liste = null, index = 0;
+    if (album) {
+      var toutes = Array.prototype.slice.call(album.querySelectorAll('[data-lightbox]'));
+      liste = toutes.map(function (el) { return el.getAttribute('data-lightbox'); });
+      index = Math.max(0, toutes.indexOf(t));
+    }
+    openLb(t.getAttribute('data-lightbox'), t.getAttribute('data-title') || 'Photo', liste, index);
   }, true);
   document.getElementById('luLbClose').addEventListener('click', closeLb);
   stage.addEventListener('click', function (e) { if (e.target === stage) closeLb(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !lb.hidden) closeLb();
+    if (!lb.hidden && galerie.length > 1) {
+      if (e.key === 'ArrowRight') montrer(position + 1);
+      if (e.key === 'ArrowLeft') montrer(position - 1);
+    }
     if (lb.hidden) return;
     if (e.key === '+' || e.key === '=') { scale = Math.min(5, scale + 0.4); apply(); }
     if (e.key === '-') { scale = Math.max(1, scale - 0.4); if (scale === 1) { tx = 0; ty = 0; } apply(); }
@@ -395,6 +428,26 @@
     }
   }, { passive: false });
   img.addEventListener('touchend', function (e) { if (e.touches.length < 2) pinchStart = 0; if (e.touches.length === 0) panStart = null; }, { passive: true });
+  img.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 1 && scale === 1 && galerie.length > 1) {
+      swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 };
+    }
+  }, { passive: true });
+  img.addEventListener('touchmove', function (e) {
+    if (!swipe || e.touches.length !== 1) return;
+    swipe.dx = e.touches[0].clientX - swipe.x;
+    if (Math.abs(swipe.dx) > 8) {
+      e.preventDefault();
+      img.style.transform = 'translate(' + swipe.dx + 'px,0) scale(1)';
+    }
+  }, { passive: false });
+  img.addEventListener('touchend', function () {
+    if (!swipe) return;
+    var dx = swipe.dx;
+    swipe = null;
+    if (Math.abs(dx) > 45) { montrer(position + (dx < 0 ? 1 : -1)); }
+    else { reset(); }
+  }, { passive: true });
   document.addEventListener('click', function (e) {
     var a = e.target.closest ? e.target.closest('a[download], .attach-download') : null;
     if (!a || !window.LineupAndroid || !window.LineupAndroid.download) return;
