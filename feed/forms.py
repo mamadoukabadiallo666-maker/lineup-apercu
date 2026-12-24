@@ -6,25 +6,6 @@ from .models import Comment, Post, Reel
 
 
 class PostForm(forms.ModelForm):
-    poll_question = forms.CharField(
-        required=False,
-        max_length=200,
-        label="Question du sondage",
-        widget=forms.TextInput(
-            attrs={"placeholder": "Posez votre question", "maxlength": 200}
-        ),
-    )
-    poll_options = forms.CharField(
-        required=False,
-        label="Réponses",
-        widget=forms.Textarea(
-            attrs={
-                "rows": 3,
-                "placeholder": "Une réponse par ligne (2 à 4 réponses)",
-            }
-        ),
-    )
-
     class Meta:
         model = Post
         fields = ("body", "image", "video", "audio", "audience")
@@ -52,24 +33,9 @@ class PostForm(forms.ModelForm):
     def clean_audio(self):
         return validate_upload(self.cleaned_data.get("audio"), "audio")
 
-    def poll_options_list(self):
-        raw = getattr(self, "cleaned_data", {}).get("poll_options") or ""
-        options = [line.strip() for line in raw.splitlines() if line.strip()]
-        return options[:4]
-
     def clean(self):
         cleaned = super().clean()
-        question = (cleaned.get("poll_question") or "").strip()
-        options = self.poll_options_list()
-        if question and len(options) < 2:
-            raise forms.ValidationError(
-                "Un sondage a besoin d'une question et de deux réponses au moins."
-            )
-        if options and not question:
-            raise forms.ValidationError("Écrivez la question du sondage.")
-        if not any(
-            cleaned.get(field) for field in ("body", "image", "video", "audio")
-        ) and not (question and len(options) >= 2):
+        if not any(cleaned.get(field) for field in ("body", "image", "video", "audio")):
             raise forms.ValidationError(
                 "Écrivez un message ou ajoutez une photo, une vidéo ou une note vocale."
             )

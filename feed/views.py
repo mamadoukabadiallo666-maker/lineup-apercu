@@ -28,9 +28,6 @@ from .models import (
     LiveStream,
     LiveViewer,
     MutedAuthor,
-    Poll,
-    PollOption,
-    PollVote,
     Post,
     PostImage,
     Reaction,
@@ -107,31 +104,6 @@ def _decorate(posts, user):
         post.author_is_friend = post.author_id in amis
         post.why_text = _why_text(post, user)
         post.gallery = list(post.extra_images.all()) if post.pk else []
-        post.poll_options = []
-        post.poll_total = 0
-        post.my_poll_option = None
-        sondage = getattr(post, "poll", None)
-        if sondage is not None:
-            total = 0
-            lignes = []
-            mon_vote = None
-            for option in sondage.options.all():
-                votes = list(option.votes.all())
-                total += len(votes)
-                for vote in votes:
-                    if user.is_authenticated and vote.user_id == user.id:
-                        mon_vote = option.pk
-                lignes.append((option, len(votes)))
-            post.poll_options = [
-                {
-                    "option": option,
-                    "count": nombre,
-                    "percent": (nombre * 100 // total) if total else 0,
-                }
-                for option, nombre in lignes
-            ]
-            post.poll_total = total
-            post.my_poll_option = mon_vote
     return posts
 
 
@@ -149,7 +121,6 @@ def _feed_queryset(user):
             "comments__author__profile",
             "comments__replies__author__profile",
             "extra_images",
-            "poll__options__votes",
         )
         .annotate(nb_comments=Count("comments", distinct=True))
     )
@@ -393,16 +364,6 @@ def _enregistrer_photos(post, fichiers):
         index += 1
 
 
-def _enregistrer_sondage(post, question, options):
-    question = (question or "").strip()
-    options = [texte for texte in (options or []) if texte][:4]
-    if not question or len(options) < 2:
-        return
-    sondage = Poll.objects.create(post=post, question=question[:200])
-    for index, texte in enumerate(options):
-        PollOption.objects.create(poll=sondage, text=texte[:80], order=index)
-
-
 @login_required
 def post_create(request):
     form = PostForm(request.POST or None, request.FILES or None)
@@ -422,42 +383,9 @@ def post_create(request):
         post.save()
         if len(photos) > 1:
             _enregistrer_photos(post, photos[1:])
-        _enregistrer_sondage(
-            post,
-            form.cleaned_data.get("poll_question"),
-            form.poll_options_list(),
-        )
         flash.success(request, "Publication envoyée.")
         return redirect("home")
     return render(request, "feed/post_form.html", {"form": form})
-
-
-@login_required
-@require_POST
-def poll_vote(request, pk, option_id):
-    """Vote (ou change de vote) à un sondage, façon Facebook."""
-    post = get_object_or_404(visible_posts_for(request.user), pk=pk)
-    sondage = Poll.objects.filter(post=post).first()
-    if sondage is None:
-        return JsonResponse({"ok": False, "error": "sondage introuvable"}, status=404)
-    option = get_object_or_404(PollOption, pk=option_id, poll=sondage)
-    PollVote.objects.update_or_create(
-        poll=sondage, user=request.user, defaults={"option": option}
-    )
-    total = sondage.votes.count()
-    details = []
-    for item in sondage.options.all():
-        nombre = item.votes.count()
-        details.append(
-            {
-                "id": item.pk,
-                "count": nombre,
-                "percent": (nombre * 100 // total) if total else 0,
-            }
-        )
-    return JsonResponse(
-        {"ok": True, "total": total, "options": details, "mine": option.pk}
-    )
 
 
 @login_required
@@ -469,7 +397,6 @@ def post_detail(request, pk):
             "comments__author__profile",
             "comments__replies__author__profile",
             "extra_images",
-            "poll__options__votes",
         ),
         pk=pk,
     )

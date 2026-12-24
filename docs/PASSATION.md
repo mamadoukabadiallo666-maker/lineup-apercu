@@ -51,6 +51,13 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 — Sondage retiré, choix de plusieurs photos réparé
+- Sondage supprimé entièrement sur demande : bouton du compositeur, bloc question/réponses, affichage dans la publication, modèles Poll/PollOption/PollVote, champs du formulaire, vue poll_vote et route de vote. static/js/feed_poll.js neutralisé (gardé vide pour les pages en cache) et styles .fb-poll retirés de feed_fb.css.
+- Photos multiples : le sélecteur du téléphone ne renvoie souvent qu'une photo à la fois. static/js/uploads.js garde maintenant chaque photo choisie et la réinjecte dans le champ image avec DataTransfer, donc on ajoute les photos une par une (7 au maximum), chaque vignette numérotée et retirable séparément. Le formulaire envoie alors toutes les photos et post_create crée l'album.
+- templates/base.html : uploads.js passé en version 5 et feed_fb.css en version 2 pour forcer le rechargement sur les téléphones.
+- Tests : /sante/ et pages publiques vérifiées ; contrôle visuel à faire sur le téléphone (choisir deux photos l'une après l'autre puis publier).
+
+
 ### 24/12/2026 (correctif urgent) — Erreur 500 du fil connecté
 - Cause : feed/views.py appelait friend_ids_for(user) alors que accounts.models expose friend_ids(user). NameError dès qu'un membre ouvrait le fil, donc erreur 500 (les pages publiques et /sante/ restaient normales).
 - Correctif : les deux appels (décorer les publications et suggestions « Personnes que vous pourriez connaître ») utilisent maintenant friend_ids(user).

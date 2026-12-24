@@ -12,7 +12,6 @@ urlpatterns = [
     path("p/enregistrees/", views.saved_posts, name="saved_posts"),
     path("p/<int:pk>/", views.post_detail, name="post_detail"),
     path("p/<int:pk>/reaction/", views.react, name="react"),
-    path("p/<int:pk>/sondage/<int:option_id>/", views.poll_vote, name="poll_vote"),
     path("p/<int:pk>/commenter/", views.add_comment, name="add_comment"),
     path("p/<int:pk>/partager/", views.share_post, name="share_post"),
     path("p/<int:pk>/destinations-partage/", views.share_targets, name="share_targets"),

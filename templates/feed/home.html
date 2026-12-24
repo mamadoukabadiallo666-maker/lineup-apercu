@@ -16,17 +16,11 @@
   {% csrf_token %}
   {{ form.body }}
   <div class="up-preview" hidden></div>
-  <div class="composer-poll" data-poll-box hidden>
-    {{ form.poll_question }}
-    {{ form.poll_options }}
-    <p class="composer-poll-hint">Deux réponses au moins, une par ligne.</p>
-  </div>
   <div class="composer-actions">
     <label class="audience-select">
       {{ form.audience }}
     </label>
     <label class="file-btn" title="Photos"><svg class="icon"><use href="#i-image"></use></svg><input type="file" name="image" multiple accept="image/*,.heic,.heif,.avif,.jfif,.bmp,.tif,.tiff,.svg,.dng,.cr2,.cr3,.nef,.arw,.raf"></label>
-    <button type="button" class="file-btn" title="Sondage" aria-label="Créer un sondage" data-poll-toggle><svg class="icon"><use href="#i-chart"></use></svg></button>
     <label class="file-btn" title="Vidéo"><svg class="icon"><use href="#i-video"></use></svg><input type="file" name="video" accept="video/*"></label>
     <button type="button" class="file-btn post-voice-btn" title="Enregistrer une note vocale" aria-label="Enregistrer une note vocale"><svg class="icon"><use href="#i-mic"></use></svg></button>
     <input type="file" name="audio" accept="audio/*" hidden>

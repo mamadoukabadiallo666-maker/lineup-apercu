@@ -17,27 +17,61 @@
     return b;
   }
 
-  /* ---------- Publication : aperçu de la photo, de la vidéo ou de la note vocale ---------- */
+  /* ---------- Publication : aperçu et cumul des photos, vidéos, notes vocales ---------- */
   document.querySelectorAll('form[data-upload="post"]').forEach(function (form) {
     var box = form.querySelector('.up-preview');
     if (!box) return;
     var inputs = form.querySelectorAll('input[type="file"][name="image"], input[type="file"][name="video"], input[type="file"][name="audio"]');
     var urls = [];
+    var memoire = {};
+    var MAX = { image: 7, video: 1, audio: 1 };
+
+    function cleDe(f) { return f.name + '|' + f.size + '|' + (f.lastModified || 0); }
+
+    function listeDe(inp) {
+      if (memoire[inp.name]) return memoire[inp.name];
+      return inp.files ? Array.prototype.slice.call(inp.files) : [];
+    }
+
+    function poser(inp, liste) {
+      var max = MAX[inp.name] || 1;
+      liste = liste.slice(0, max);
+      memoire[inp.name] = liste;
+      try {
+        var dt = new DataTransfer();
+        liste.forEach(function (f) { dt.items.add(f); });
+        inp.files = dt.files;
+      } catch (e) {
+        // Navigateur ancien : on garde la dernière photo choisie
+        if (liste.length) {
+          memoire[inp.name] = [liste[liste.length - 1]];
+        } else {
+          memoire[inp.name] = [];
+        }
+      }
+    }
+
     function clear() {
-      urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+      urls.forEach(function (adresse) { try { URL.revokeObjectURL(adresse); } catch (e) {} });
       urls = [];
       box.innerHTML = '';
       box.hidden = true;
       form.classList.remove('has-media');
     }
+
+    function retirer(inp, fichier) {
+      poser(inp, listeDe(inp).filter(function (autre) { return cleDe(autre) !== cleDe(fichier); }));
+      refresh();
+    }
+
     function refresh() {
       clear();
       var cards = [];
       inputs.forEach(function (inp) {
-        var liste = inp.files ? Array.prototype.slice.call(inp.files) : [];
+        var liste = listeDe(inp);
         if (!liste.length) return;
         var kind = inp.name;
-        liste.slice(0, 7).forEach(function (f, position) {
+        liste.forEach(function (f, position) {
           var url = URL.createObjectURL(f);
           urls.push(url);
           var card = document.createElement('div');
@@ -61,8 +95,8 @@
             card.querySelector('strong').textContent = f.name;
             card.querySelector('.up-file-meta span').textContent = 'Note vocale · ' + humanSize(f.size);
           }
-          var rm = closeButton(liste.length > 1 ? 'Retirer ces photos' : 'Retirer ce fichier');
-          rm.addEventListener('click', function () { inp.value = ''; refresh(); });
+          var rm = closeButton('Retirer ce fichier');
+          rm.addEventListener('click', function () { retirer(inp, f); });
           card.appendChild(rm);
           cards.push(card);
         });
@@ -72,8 +106,23 @@
       box.hidden = false;
       form.classList.add('has-media');
     }
-    inputs.forEach(function (inp) { inp.addEventListener('change', refresh); });
-    form.addEventListener('reset', function () { setTimeout(refresh, 0); });
+
+    inputs.forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var deja = listeDe(inp).slice();
+        var vus = {};
+        deja.forEach(function (f) { vus[cleDe(f)] = true; });
+        (inp.files ? Array.prototype.slice.call(inp.files) : []).forEach(function (f) {
+          if (!vus[cleDe(f)]) { deja.push(f); vus[cleDe(f)] = true; }
+        });
+        poser(inp, deja);
+        refresh();
+      });
+    });
+    form.addEventListener('reset', function () {
+      memoire = {};
+      setTimeout(refresh, 0);
+    });
   });
 
   /* ---------- Publication : enregistrement d'une vraie note vocale ---------- */
