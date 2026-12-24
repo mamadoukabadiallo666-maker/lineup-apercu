@@ -38,6 +38,7 @@ Ne jamais mettre de secret (.env, DATABASE_URL, clés Brevo/Neon/Render/Firebase
 - Fonctions réellement utiles, pas de maquette ; code protégé par try/except quand il touche à la surveillance pour ne jamais faire tomber le site.
 - Valider avant de pousser : équilibre des balises Django, équilibre des parenthèses Python. Après déploiement vérifier /sante/ et la nouvelle page.
 - Ne pas casser l'existant ; préférer les ajouts fail-safe et les tests en ligne.
+- Fil d'actualité : comportement calqué sur Facebook, à conserver. Ordre du plus récent au plus ancien ; toucher l'icône « Fil » (attribut data-feed-home) actualise et remonte en haut ; glisser vers le bas actualise ; nouvelles publications contrôlées toutes les 45 s et signalées par la pastille #luNewPosts quand on lit plus bas ; défilement infini via /fil/suite/ ; actualisation via /fil/actualiser/?after=<id>. Ne pas réintroduire la pagination en boutons : elle est masquée quand le script est actif. Après toute insertion de publications en JavaScript, appeler window.LineUpFeed.init() (static/js/feed.js) pour garder réactions, commentaires et partages fonctionnels.
 
 ## Carte du code
 
