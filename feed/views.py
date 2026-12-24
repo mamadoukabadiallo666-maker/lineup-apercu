@@ -353,7 +353,6 @@ def explore(request):
     return render(request, "feed/explore.html", context)
 
 
-@login_required
 MAX_ALBUM = 7
 MAX_PHOTO_BYTES = 15 * 1024 * 1024
 
