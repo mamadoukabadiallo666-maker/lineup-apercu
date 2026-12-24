@@ -15,11 +15,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from accounts.models import Follow, Friendship, Report, blocked_user_ids, friend_ids
 from chat.models import Conversation, Message
 from notifications.services import notify
 
 from .forms import CommentForm, PostForm, ReelForm
-from .models import Comment, LiveClip, LiveComment, LiveStream, LiveViewer, Post, Reaction, Reel, ReelComment, ReelLike, ReelSave, ReelShare, SavedPost, Share
+from .models import Comment, HiddenPost, LiveClip, LiveComment, LiveStream, LiveViewer, MutedAuthor, Post, Reaction, Reel, ReelComment, ReelLike, ReelSave, ReelShare, SavedPost, Share
 from config.uploads import validate_upload
 
 from .services import LIVE_MAX_SECONDS, finalize_stale_live_streams, live_limit_reached, live_streams_now, publish_live_replay, visible_posts_for
@@ -41,7 +42,33 @@ def _pages(queryset, request, size=10):
 REACTION_ORDER = ("like", "love", "haha", "wow", "sad", "angry")
 
 
+def _display_name(person):
+    profile = getattr(person, "profile", None)
+    return getattr(profile, "name", "") or person.get_username()
+
+
+def _why_text(post, user):
+    """Explication réelle affichée par « Pourquoi je vois ceci »."""
+    nom = _display_name(post.author)
+    if user.is_authenticated and post.author_id == user.pk:
+        return "C'est votre publication : elle apparaît en haut de votre propre fil."
+    if post.page_id:
+        return f"Cette publication vient de la page {post.page.name}, que vous suivez."
+    if getattr(post, "author_is_friend", False):
+        return f"{nom} est dans vos amis : ses publications apparaissent dans votre fil."
+    if post.audience == "public":
+        return f"{nom} a partagé cette publication en public : elle est visible par tout le monde."
+    return f"{nom} a partagé cette publication avec ses amis."
+
+
 def _decorate(posts, user):
+    followed_ids = set()
+    amis = set()
+    if user.is_authenticated:
+        followed_ids = set(
+            Follow.objects.filter(follower=user).values_list("following_id", flat=True)
+        )
+        amis = set(friend_ids_for(user))
     for post in posts:
         post.can_delete = user.is_authenticated and post.author == user
         post.saved = (
@@ -55,6 +82,9 @@ def _decorate(posts, user):
         ]
         post.my_reaction_kind = post.my_reaction(user)
         post.top_comments = [c for c in post.comments.all() if c.parent_id is None]
+        post.author_followed = post.author_id in followed_ids
+        post.author_is_friend = post.author_id in amis
+        post.why_text = _why_text(post, user)
     return posts
 
 
@@ -64,7 +94,7 @@ FEED_REFRESH_MAX = 30
 
 def _feed_queryset(user):
     """Fil commun : mêmes règles de visibilité, du plus récent au plus ancien."""
-    return (
+    queryset = (
         visible_posts_for(user)
         .prefetch_related(
             "reactions",
@@ -74,6 +104,13 @@ def _feed_queryset(user):
         )
         .annotate(nb_comments=Count("comments", distinct=True))
     )
+    if user.is_authenticated:
+        queryset = queryset.exclude(hidden_by__user=user).exclude(
+            author_id__in=MutedAuthor.objects.filter(
+                user=user, until__gt=timezone.now()
+            ).values("author_id")
+        )
+    return queryset
 
 
 def _feed_html(request, posts):
@@ -127,6 +164,126 @@ def feed_more(request):
     )
 
 
+def _safe_next_path(request, fallback="home"):
+    cible = request.POST.get("next") or ""
+    if cible and url_has_allowed_host_and_scheme(
+        cible, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(cible)
+    return redirect(fallback)
+
+
+@login_required
+@require_POST
+def hide_post(request, pk):
+    """« Masquer cette publication » : elle disparaît du fil sans être supprimée."""
+    post = get_object_or_404(visible_posts_for(request.user), pk=pk)
+    HiddenPost.objects.get_or_create(user=request.user, post=post)
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": True})
+    flash.success(request, "Publication masquée. Vous en verrez moins comme celle-ci.")
+    return _safe_next_path(request)
+
+
+@login_required
+@require_POST
+def mute_author(request, pk):
+    """Sourdine de 30 jours sur l'auteur d'une publication."""
+    post = get_object_or_404(visible_posts_for(request.user), pk=pk)
+    if post.author_id != request.user.pk:
+        MutedAuthor.objects.update_or_create(
+            user=request.user,
+            author=post.author,
+            defaults={"until": timezone.now() + timedelta(days=30)},
+        )
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": True})
+    flash.success(
+        request,
+        f"Vous ne verrez plus les publications de {_display_name(post.author)} pendant 30 jours.",
+    )
+    return _safe_next_path(request)
+
+
+@login_required
+@require_POST
+def report_post(request, pk):
+    """Signaler une publication à la modération."""
+    post = get_object_or_404(visible_posts_for(request.user), pk=pk)
+    if post.author_id != request.user.pk:
+        Report.objects.get_or_create(
+            reporter=request.user,
+            target=post.author,
+            reason="contenu",
+            defaults={"details": f"Publication #{post.pk} signalée depuis le fil."},
+        )
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": True})
+    flash.success(request, "Merci, le signalement a été transmis à la modération.")
+    return _safe_next_path(request)
+
+
+def _suggestions_for(user, limit=3):
+    """Personnes que vous pourriez connaître, comme dans le fil de Facebook."""
+    if not user.is_authenticated:
+        return []
+    amis = set(friend_ids_for(user))
+    caches = set(blocked_user_ids(user))
+    demandes = set(
+        Friendship.objects.filter(requester=user).values_list("addressee_id", flat=True)
+    ) | set(
+        Friendship.objects.filter(addressee=user).values_list("requester_id", flat=True)
+    )
+    exclus = {user.pk} | amis | caches | demandes
+    base = (
+        User.objects.filter(is_active=True)
+        .exclude(pk__in=exclus)
+        .select_related("profile")
+    )
+    ville = (getattr(getattr(user, "profile", None), "city", "") or "").strip()
+    choisis = []
+    vus = set()
+    if ville:
+        for personne in base.filter(profile__city__iexact=ville)[:limit]:
+            choisis.append(personne)
+            vus.add(personne.pk)
+    if len(choisis) < limit:
+        for personne in base.exclude(pk__in=vus).order_by("-date_joined")[
+            : limit - len(choisis)
+        ]:
+            choisis.append(personne)
+    return choisis
+
+
+def _stories_bar(user):
+    """Barre de statuts en haut du fil, comme celle de Facebook."""
+    try:
+        from stories.views import _author_groups, _seen_ids, _visible_stories
+
+        stories = list(_visible_stories(user).order_by("created_at"))
+        seen = _seen_ids(user)
+        groups = _author_groups(stories, seen, user.pk)
+    except Exception:
+        return {"my_card": None, "recent": []}
+    my_card = None
+    recent = []
+    for author_id, items in groups:
+        premiere = next((s for s in items if s.pk not in seen), items[0])
+        card = {
+            "author": items[0].author,
+            "stories": items,
+            "count": len(items),
+            "all_seen": all(s.pk in seen for s in items),
+            "start_pk": premiere.pk,
+        }
+        if author_id == user.pk:
+            card["start_pk"] = items[0].pk
+            my_card = card
+        else:
+            recent.append(card)
+    return {"my_card": my_card, "recent": recent[:12]}
+
+
 def _home_view(request):
     queryset = _feed_queryset(request.user)
     page = _pages(queryset, request)
@@ -140,6 +297,8 @@ def _home_view(request):
         "top_id": posts_du_fil[0].pk if posts_du_fil else 0,
         "reels": reels_strip,
         "live_now": live_streams_now(request.user),
+        "suggestions": _suggestions_for(request.user),
+        "stories_bar": _stories_bar(request.user),
         "form": PostForm(),
         "reaction_choices": Reaction._meta.get_field("kind").choices,
     }
