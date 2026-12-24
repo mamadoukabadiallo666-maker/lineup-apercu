@@ -1,0 +1,71 @@
+{% if suggestions %}
+<section class="card fb-suggest" id="luSuggestions" aria-label="Personnes que vous pourriez connaître">
+  <header class="fb-suggest-head">
+    <h3>Personnes que vous pourriez connaître</h3>
+    <button type="button" class="fb-suggest-close" data-suggest-close aria-label="Masquer les suggestions">&times;</button>
+  </header>
+  <ul class="fb-suggest-list">
+    {% for personne in suggestions %}
+    <li class="fb-suggest-item">
+      <a class="avatar fb-suggest-avatar" href="{% url 'profile' personne.username %}">
+        {% if personne.profile.avatar %}<img src="{{ personne.profile.avatar.url }}" alt="" loading="lazy">{% else %}{{ personne.profile.initials }}{% endif %}
+      </a>
+      <div class="fb-suggest-id">
+        <a class="fb-suggest-name" href="{% url 'profile' personne.username %}">{{ personne.profile.name }}</a>
+        <span class="fb-suggest-sub">{% if personne.profile.city %}{{ personne.profile.city }}{% else %}Sur LineUp{% endif %}</span>
+      </div>
+      <form method="post" action="{% url 'send_friend_request' personne.username %}" class="fb-suggest-add" data-suggest-add>
+        {% csrf_token %}
+        <button type="submit" class="btn btn-small">Ajouter</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+<style>
+.fb-suggest { padding: 12px 14px; }
+.fb-suggest-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.fb-suggest-head h3 { margin: 0; font-size: .95rem; }
+.fb-suggest-close { border: 0; background: none; color: var(--muted); font-size: 1.3rem; line-height: 1; padding: 2px 6px; cursor: pointer; }
+.fb-suggest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.fb-suggest-item { display: flex; align-items: center; gap: 10px; }
+.fb-suggest-avatar { width: 44px; height: 44px; flex: none; }
+.fb-suggest-id { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.fb-suggest-name { font-weight: 700; font-size: .9rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-suggest-sub { color: var(--muted); font-size: .76rem; }
+.fb-suggest-add { margin: 0; flex: none; }
+.fb-suggest-add button { white-space: nowrap; }
+.fb-suggest-add button[disabled] { opacity: .6; }
+</style>
+<script>
+(function () {
+  if (window.__luSuggestReady) return;
+  window.__luSuggestReady = true;
+  document.addEventListener('click', function (e) {
+    var closer = e.target.closest ? e.target.closest('[data-suggest-close]') : null;
+    if (closer) {
+      var bloc = document.getElementById('luSuggestions');
+      if (bloc) bloc.hidden = true;
+      e.preventDefault();
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var form = e.target.closest ? e.target.closest('[data-suggest-add]') : null;
+    if (!form || !window.fetch) return;
+    e.preventDefault();
+    var bouton = form.querySelector('button');
+    if (bouton) { bouton.disabled = true; bouton.textContent = 'Envoi…'; }
+    fetch(form.action, {
+      method: 'POST',
+      body: new FormData(form),
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+      .then(function () {
+        if (bouton) { bouton.textContent = 'Demande envoyée'; }
+      })
+      .catch(function () { form.submit(); });
+  });
+})();
+</script>
+{% endif %}
