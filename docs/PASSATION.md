@@ -51,6 +51,12 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 24/12/2026 (correctif urgent) — Erreur 500 du fil connecté
+- Cause : feed/views.py appelait friend_ids_for(user) alors que accounts.models expose friend_ids(user). NameError dès qu'un membre ouvrait le fil, donc erreur 500 (les pages publiques et /sante/ restaient normales).
+- Correctif : les deux appels (décorer les publications et suggestions « Personnes que vous pourriez connaître ») utilisent maintenant friend_ids(user).
+- Leçon : après un déploiement, tester aussi une page connectée (fil) et pas seulement /connexion/ et /sante/.
+
+
 ### 24/12/2026 — Sondages et albums photo dans le fil (niveau Facebook)
 - feed/models.py : nouveaux modèles PostImage (photos en plus, related_name extra_images), Poll, PollOption, PollVote (un seul vote par membre et par sondage).
 - feed/forms.py : champs poll_question et poll_options (une réponse par ligne, 2 à 4), analyse poll_options_list(), validation d'un sondage valide et d'une publication qui ne contient qu'un sondage.

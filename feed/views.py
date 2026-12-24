@@ -89,7 +89,7 @@ def _decorate(posts, user):
         followed_ids = set(
             Follow.objects.filter(follower=user).values_list("following_id", flat=True)
         )
-        amis = set(friend_ids_for(user))
+        amis = set(friend_ids(user))
     for post in posts:
         post.can_delete = user.is_authenticated and post.author == user
         post.saved = (
@@ -276,7 +276,7 @@ def _suggestions_for(user, limit=3):
     """Personnes que vous pourriez connaître, comme dans le fil de Facebook."""
     if not user.is_authenticated:
         return []
-    amis = set(friend_ids_for(user))
+    amis = set(friend_ids(user))
     caches = set(blocked_user_ids(user))
     demandes = set(
         Friendship.objects.filter(requester=user).values_list("addressee_id", flat=True)
