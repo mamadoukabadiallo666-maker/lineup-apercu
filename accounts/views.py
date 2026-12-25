@@ -2411,47 +2411,6 @@ def admin_database(request):
 
 
 @login_required
-def country_test(request):
-    """TEMPORAIRE : permet de choisir son pays à la main pour tester le globe."""
-    from django.contrib import messages as _flash
-    from django.http import HttpResponse
-
-    from config.geo import COUNTRY_NAMES
-
-    prof = request.user.profile
-    if request.method == "POST":
-        code = (request.POST.get("country") or "").strip().upper()
-        if code in COUNTRY_NAMES:
-            fields = {"country": code, "country_name": COUNTRY_NAMES[code]}
-            if code == "FR":
-                fields.update({"geo_lat": 48.8566, "geo_lon": 2.3522, "geo_city": "Paris", "geo_source": "manuel"})
-            Profile.objects.filter(user=request.user).update(**fields)
-            _flash.success(request, "Pays enregistré : " + COUNTRY_NAMES[code])
-        else:
-            _flash.error(request, "Choisissez un pays dans la liste.")
-        return redirect("country_test")
-    current = (prof.country or "").upper()
-    opts = "".join(
-        '<option value="%s"%s>%s</option>' % (c, " selected" if c == current else "", n)
-        for c, n in sorted(COUNTRY_NAMES.items(), key=lambda kv: kv[1])
-    )
-    html = (
-        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<title>Pays (test) · LineUp</title>'
-        '<div style="max-width:420px;margin:30px auto;padding:0 14px;font-family:system-ui,sans-serif;color:#e9edef;background:#0b141a;min-height:100vh">'
-        '<h1 style="font-size:1.25rem">Pays du compte (test temporaire)</h1>'
-        '<p>Pays actuel : <b>%s</b></p>'
-        '<form method="post">%s<label for="country">Pays</label><br>'
-        '<select id="country" name="country" style="width:100%%;padding:10px;margin:8px 0;font-size:1rem">%s</select><br>'
-        '<button type="submit" style="padding:10px 16px;font-size:1rem">Enregistrer</button></form>'
-        '<p style="margin-top:20px"><a href="/parametres/" style="color:#25d366">Retour aux paramètres</a></p></div>'
-    ) % (COUNTRY_NAMES.get(current, current or "non détecté"), "{%% csrf_token %%}", opts)
-    resp = HttpResponse(html)
-    resp["Cache-Control"] = "no-store"
-    return resp
-
-
-@login_required
 def admin_monitor(request):
     """Administration → Surveillance : centre d'alertes, modération, sessions, erreurs, infrastructure."""
     _staff_only(request)
