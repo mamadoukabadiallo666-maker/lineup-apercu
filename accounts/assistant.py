@@ -24,6 +24,8 @@ ACTIONS = {
     "traduire": "Traduire",
     "repondre": "Réponses proposées",
     "question": "Question sur LineUp",
+    "commenter": "Suggérer des commentaires",
+    "reaction": "Suggestion de réaction",
 }
 
 REFUS_HORS_SUJET = "Je n'ai pas d'information là-dessus. Ma mission est de répondre seulement concernant LineUp."
@@ -197,6 +199,30 @@ def assistant_action(action, text, langue="anglais", est_admin=False):
         raise AssistantError(
             "Le texte est trop long : l'assistant accepte jusqu'à " + str(LONGUEUR_MAX) + " caractères."
         )
+    if action == "commenter":
+        system = (
+            "Tu es l'assistant de LineUp, un réseau social francophone. "
+            "L'utilisateur te donne le texte d'une publication. Propose trois commentaires courts (moins de 160 caractères chacun), "
+            "naturels et cordiaux, en français, qu'il pourrait publier sous cette publication. Numérote-les 1. 2. 3. "
+            "Réponds uniquement par ces trois propositions.\n"
+            "RÈGLE ABSOLUE : n'invente aucun fait, aucun nom, aucun chiffre ni aucune date qui ne figure pas dans le texte. "
+            "Si le texte est vide ou incompréhensible, propose des commentaires simples et neutres comme « Bravo ! », « Merci pour le partage », « Très beau ! »."
+        )
+        return _generate(system, "Publication :\n" + text, max_tokens=260), ""
+    if action == "reaction":
+        system = (
+            "Tu es l'assistant de LineUp. On te donne le texte d'une publication. "
+            "Choisis la réaction la plus adaptée parmi : like, love, haha, wow, sad, angry. "
+            "Réponds uniquement par ce mot, sans rien d'autre, sans ponctuation."
+        )
+        try:
+            brut = _generate(system, "Publication :\n" + text, max_tokens=8).strip().lower()
+        except AssistantError:
+            brut = ""
+        for mot in ("love", "haha", "wow", "sad", "angry", "like"):
+            if mot in brut:
+                return mot, ""
+        return "like", ""
     if action == "question":
         if est_admin:
             system = REGLES_ADMIN + "\nINFORMATIONS SUR LINEUP :\n" + LINEUP_INFOS
