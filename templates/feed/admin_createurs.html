@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Programme Créateurs · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix .ix-mailform{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.ix .ix-field label{display:block;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:#8fb3a4;font-weight:700;margin-bottom:6px}
+.ix .ix-field input{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#eafaf4;font-size:1rem;outline:none}
+.ix .ix-field input:focus{border-color:#2fe3b0;box-shadow:0 0 0 3px rgba(47,227,176,.15)}
+.ix .ix-field small{display:block;margin-top:6px;color:#89a79b;font-size:.78rem;line-height:1.45}
+.ix .ix-btn{cursor:pointer;border:0;border-radius:999px;padding:12px 20px;font-weight:700;font-size:.9rem;background:#2fe3b0;color:#04211a}
+.ix .ix-ok{border-color:rgba(47,227,176,.4)!important;background:rgba(47,227,176,.08)!important;color:#a6f5dc}
+.ix .ix-check{display:flex;align-items:center;gap:10px;font-size:.95rem;font-weight:700;color:#eafaf4}
+.ix .ix-check input{width:20px;height:20px;accent-color:#2fe3b0}
+.ix .ix-prix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:560px){.ix .ix-prix{grid-template-columns:1fr}}
+.ix .ix-table{width:100%;border-collapse:collapse;font-size:.88rem}
+.ix .ix-table th{text-align:left;color:#8fb3a4;font-weight:700;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.12)}
+.ix .ix-table td{padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.07);color:#eafaf4}
+.ix .ix-table td.num,.ix .ix-table th.num{text-align:right;white-space:nowrap}
+.ix .ix-table .rang{font-weight:800;color:#2fe3b0}
+.ix .ix-scroll{overflow-x:auto}
+</style>
+<div class="ix">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-gear"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Programme Créateurs</h1>
+        <span class="ix-sub">Récompenser les membres les plus vus et commentés du mois</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      {% if actif %}<span class="ix-chip live"><i></i>Programme actif</span>{% else %}<span class="ix-chip">Programme éteint</span>{% endif %}
+    </div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a href="{% url 'admin_assistant' %}">Assistant IA</a>
+    <a href="{% url 'admin_storage' %}">Stockage</a>
+    <a class="on" href="{% url 'admin_createurs' %}">Créateurs</a>
+    <a href="{% url 'admin_connexions' %}">Connexions</a>
+    <a href="{% url 'admin_database' %}">Base de données</a>
+    <a href="{% url 'admin_monitor' %}">Surveillance{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</a>
+    <a href="{% url 'admin_security' %}">Sécurité</a>
+  </nav>
+
+  {% if messages %}{% for m in messages %}<section class="ix-card ix-ok"><p style="margin:0">{{ m }}</p></section>{% endfor %}{% endif %}
+
+  <div class="ix-h"><h2>Réglages du programme</h2><span>Réservé à l'administrateur</span></div>
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div>
+        <h3>Ce que LineUp récompense</h3>
+        <p>Les commerces partenaires paient pour être vus. Ces montants sont ceux affichés sur la page publique « Programme Créateurs ». Mettez 0 pour retirer une place.</p>
+      </div>
+    </div>
+    <form method="post" class="ix-mailform" autocomplete="off">{% csrf_token %}
+      <label class="ix-check"><input type="checkbox" name="actif" value="1" {% if actif %}checked{% endif %}> Programme actif (visible par tous)</label>
+      <div class="ix-prix">
+        <div class="ix-field"><label for="id_prix_1">1re place (GNF)</label><input id="id_prix_1" name="prix_1" type="number" min="0" step="1000" value="{{ prix.1 }}"></div>
+        <div class="ix-field"><label for="id_prix_2">2e place (GNF)</label><input id="id_prix_2" name="prix_2" type="number" min="0" step="1000" value="{{ prix.2 }}"></div>
+        <div class="ix-field"><label for="id_prix_3">3e place (GNF)</label><input id="id_prix_3" name="prix_3" type="number" min="0" step="1000" value="{{ prix.3 }}"></div>
+      </div>
+      <div><button class="ix-btn" type="submit">Enregistrer</button></div>
+    </form>
+  </section>
+
+  <div class="ix-h"><h2>Classement de {{ mois }}</h2><span>{{ total_membres }} membre(s)</span></div>
+  <section class="ix-card">
+    {% if classement %}
+    <div class="ix-scroll">
+      <table class="ix-table">
+        <tr><th>#</th><th>Membre</th><th class="num">Publications</th><th class="num">Vues</th><th class="num">Commentaires</th><th class="num">Réactions</th><th class="num">Points</th><th class="num">Récompense</th></tr>
+        {% for ligne in classement %}
+        <tr>
+          <td class="rang">{{ ligne.rang }}</td>
+          <td><a href="{% url 'profile' ligne.username %}" style="color:#5ff0c8;text-decoration:none">{{ ligne.nom }}</a><br><small style="color:#89a79b">@{{ ligne.username }}</small></td>
+          <td class="num">{{ ligne.publications }}</td>
+          <td class="num">{{ ligne.vues|intcomma }}</td>
+          <td class="num">{{ ligne.commentaires|intcomma }}</td>
+          <td class="num">{{ ligne.reactions|intcomma }}</td>
+          <td class="num"><strong>{{ ligne.score|intcomma }}</strong></td>
+          <td class="num">{% if ligne.recompense %}{{ ligne.recompense }}{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% else %}
+    <p style="margin:0;color:#89a79b;font-size:.88rem">Aucune publication publique ce mois-ci pour le moment. Le classement se remplit dès que les membres publient.</p>
+    {% endif %}
+  </section>
+
+  <div class="ix-h"><h2>Comment les points sont calculés</h2><span>Règle appliquée</span></div>
+  <section class="ix-card">
+    <p style="margin:0;color:#cfe9df;font-size:.9rem;line-height:1.7">1 point par vue · 3 points par commentaire reçu · 1 point par réaction reçue. Seules les publications <strong>publiques</strong> du mois comptent. Une vue = la publication qui apparaît dans le fil d'une personne (ou qu'elle ouvre), comptée une seule fois par personne et par jour. En cas d'égalité : d'abord les vues, puis les commentaires.</p>
+  </section>
+
+  <div class="ix-h"><h2>Page publique</h2><span>À partager</span></div>
+  <section class="ix-card">
+    <p style="margin:0 0 8px;color:#cfe9df;font-size:.9rem;line-height:1.6">La page « Programme Créateurs » explique le principe, les montants et montre le classement du mois :</p>
+    <p style="margin:0"><a href="{% url 'createurs' %}" target="_blank" rel="noopener" style="color:#5ff0c8;font-weight:700">Ouvrir la page Programme Créateurs</a></p>
+  </section>
+</div>
+{% endblock %}

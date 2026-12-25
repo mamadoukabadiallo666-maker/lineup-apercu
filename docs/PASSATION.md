@@ -1,6 +1,6 @@
 # LineUp — état du projet et journal de passation
 
-Dernière mise à jour : 25/12/2026 (appels de groupe audio/vidéo, stockage des médias sur Supabase, retrait de la page temporaire « Pays »).
+Dernière mise à jour : 25/12/2026 (appels de groupe audio/vidéo, stockage des médias sur Supabase, retrait de la page temporaire « Pays », Programme Créateurs).
 
 ## Vision
 
@@ -38,6 +38,7 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 - /administration/securite/
 - /administration/surveillance/ et /administration/surveillance/export/ (CSV)
 - /administration/stockage/ → Stockage des photos (Supabase)
+- /createurs/ → page publique du Programme Créateurs (principe, montants, classement du mois) ; /administration/createurs/ → réglages et classement (staff)
 - /discussions/<pk>/appel-groupe/ → salle d'appel de groupe ; /appels/groupe/<salle>/(etat|signal|quitter|refus|fin)/ ; /appels/groupe/sonnerie/
 
 ## Limites connues
@@ -52,6 +53,17 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 - Stockage : les fichiers déjà dans Neon ne sont pas copiés automatiquement sur Supabase (commande migrer_medias).
 
 ## Journal des évolutions
+
+### 25/12/2026 — Programme Créateurs : vues comptées et classement mensuel
+- feed/models.py : modèle PostView (post, viewer, day), contrainte unique_post_view_day : une seule vue par personne et par publication et par jour.
+- feed/createurs.py : bornes_du_mois, mois_en_francais, montant_lisible, classement (publications publiques du mois ; points = 1 × vue + 3 × commentaire reçu + 1 × réaction reçue ; égalité : vues puis commentaires), lire_reglages / enregistrer_reglages (réglages dans MonitorSetting : createurs_actif, createurs_prix_1, createurs_prix_2, createurs_prix_3 ; défaut : actif, 150 000 / 100 000 / 50 000 GNF).
+- feed/views.py : _enregistrer_vues appelé dans _home_view, _feed_html (actualisation et suite), explore et post_detail ; vue publique createurs ; vue admin_createurs (staff uniquement, contrôle _staff_only local).
+- feed/urls.py : /createurs/ (name createurs) et /administration/createurs/ (name admin_createurs).
+- templates/feed/createurs.html : page publique — principe (les commerces paient, LineUp récompense les 3 membres les plus vus et commentés), montants, façons de gagner des points, règles (gratuit, publications publiques, une récompense par personne et par mois, triche annulée, accord parental pour les mineurs), classement du mois.
+- templates/feed/admin_createurs.html : réglages (programme actif, trois montants) et tableau des 20 premiers (publications, vues, commentaires, réactions, points, récompense).
+- templates/base.html : liens « Programme Créateurs » (menu) et « Créateurs de LineUp » (section administrateur).
+- Limites : le comptage des vues commence au déploiement (pas d'historique avant) ; les vues sont comptées quand la publication s'affiche dans le fil, dans Explorer ou est ouverte ; les commentaires de l'auteur sur ses propres publications comptent comme les autres ; les récompenses sont versées à la main par l'administrateur (Orange Money / MTN Money).
+- Tests : /sante/ et /createurs/ à vérifier après déploiement ; aucune migration écrite à la main (build.sh génère la migration PostView).
 
 ### 25/12/2026 — Appels de groupe audio/vidéo (moteur LineUp) et barres fixes
 - Dernier commit du jour sur main : d3ad1be.

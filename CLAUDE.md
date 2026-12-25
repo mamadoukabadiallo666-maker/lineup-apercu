@@ -72,6 +72,13 @@ Ne jamais mettre de secret (.env, DATABASE_URL, clés Brevo/Neon/Render/Firebase
 - Stockage des médias : les nouveaux fichiers (photos, vidéos, notes vocales) partent sur Supabase Storage dès que l'administrateur a collé ses clés dans LineUp (/administration/stockage/) ; les anciens fichiers restent dans Neon (StoredFile) et restent lisibles ; commande migrer_medias pour les copier.
 - Ne plus créer de page temporaire de réglage du pays : /parametres/pays/ a été supprimée le 25/12/2026 ; le pays est détecté automatiquement.
 
+## Programme Créateurs (25/12/2026)
+
+- Page publique /createurs/ (vue createurs dans feed/views.py, gabarit templates/feed/createurs.html) : principe (les commerces partenaires paient, LineUp récompense les 3 membres les plus vus et commentés), montants, points, règles, classement du mois.
+- Page administrateur /administration/createurs/ (vue admin_createurs, gabarit templates/feed/admin_createurs.html) : réglages (actif + trois montants, rangés dans MonitorSetting via setting_get/setting_set : createurs_actif, createurs_prix_1..3) et classement des 20 premiers. Réservée au staff.
+- Modèle PostView (feed/models.py) : une vue par personne, par publication et par jour (unique_post_view_day). _enregistrer_vues (feed/views.py) est appelé dans _home_view, _feed_html, explore et post_detail. Ne jamais compter une vue sans passer par lui.
+- Classement et calcul dans feed/createurs.py : points = 1 × vue + 3 × commentaire reçu + 1 × réaction reçue, publications publiques du mois seulement. Le classement est vide au départ ; le comptage commence au déploiement.
+
 ## Limites connues et chantiers à venir
 
 - Domaine personnalisé et Cloudflare : pas achetés à ce jour.

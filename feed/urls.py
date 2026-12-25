@@ -40,4 +40,6 @@ urlpatterns = [
     path("direct/<int:pk>/etat/", views.live_state, name="live_state"),
     path("direct/<int:pk>/commentaires/", views.live_comments, name="live_comments"),
     path("direct/<int:pk>/commenter/", views.live_comment, name="live_comment"),
+    path("createurs/", views.createurs, name="createurs"),
+    path("administration/createurs/", views.admin_createurs, name="admin_createurs"),
 ]

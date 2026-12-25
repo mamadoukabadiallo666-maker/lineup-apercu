@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -30,6 +30,7 @@ from .models import (
     MutedAuthor,
     Post,
     PostImage,
+    PostView,
     Reaction,
     Reel,
     ReelComment,
@@ -152,10 +153,34 @@ def _feed_queryset(user):
     return queryset
 
 
+def _enregistrer_vues(posts, user):
+    """Compte une vue par publication : une seule par personne et par jour."""
+    try:
+        if not getattr(user, "is_authenticated", False) or not posts:
+            return
+        from .createurs import ensure_postview_table
+
+        ensure_postview_table()
+        jour = timezone.localdate()
+        ids = [p.pk for p in posts if getattr(p, "pk", None)]
+        if not ids:
+            return
+        deja = set(
+            PostView.objects.filter(viewer=user, day=jour, post_id__in=ids).values_list("post_id", flat=True)
+        )
+        nouveaux = [PostView(post_id=pk, viewer=user, day=jour) for pk in ids if pk not in deja]
+        if nouveaux:
+            PostView.objects.bulk_create(nouveaux, ignore_conflicts=True)
+    except Exception:
+        pass
+
+
 def _feed_html(request, posts):
+    liste = list(posts)
+    _enregistrer_vues(liste, request.user)
     return render_to_string(
         "feed/_feed_posts.html",
-        {"posts": _decorate(list(posts), request.user)},
+        {"posts": _decorate(liste, request.user)},
         request=request,
     )
 
@@ -359,6 +384,7 @@ def _home_view(request):
     reels_strip = _decorate_reels(
         list(_visible_reels(request.user).order_by("-created_at")[:8]), request.user
     )
+    _enregistrer_vues(list(page.object_list), request.user)
     posts_du_fil = _decorate(page.object_list, request.user)
     context = {
         "page_obj": page,
@@ -393,6 +419,7 @@ def explore(request):
             Q(body__icontains=query) | Q(author__username__icontains=query)
         )
     page = _pages(queryset, request)
+    _enregistrer_vues(list(page.object_list), request.user)
     context = {
         "page_obj": page,
         "posts": _decorate(page.object_list, request.user),
@@ -469,6 +496,7 @@ def post_detail(request, pk):
         "author", "author__profile"
     ).prefetch_related("replies__author__profile")
     _decorate([post], request.user)
+    _enregistrer_vues([post], request.user)
     context = {
         "post": post,
         "comments": comments,
@@ -1102,3 +1130,84 @@ def memories(request):
     _decorate(today_posts, request.user)
     _decorate(old_posts, request.user)
     return render(request, "feed/memories.html", {"today_posts": today_posts, "old_posts": old_posts, "now": now})
+
+
+
+# ---------------------------------------------------------------------------
+# Programme Créateurs : page publique et suivi dans l'administration
+# ---------------------------------------------------------------------------
+
+
+def _staff_only(request):
+    """Réserve une page au seul compte administrateur."""
+    if not (request.user.is_staff or request.user.is_superuser):
+        raise Http404
+
+
+def createurs(request):
+    """Page publique du Programme Créateurs (consultable sans compte)."""
+    from .createurs import classement, lire_reglages, mois_en_francais, montant_lisible
+
+    reglages = lire_reglages()
+    lignes = classement(limite=10) if reglages["actif"] else []
+    prix = reglages["prix"]
+    return render(
+        request,
+        "feed/createurs.html",
+        {
+            "actif": reglages["actif"],
+            "prix": prix,
+            "prix_lisible": {place: montant_lisible(valeur) for place, valeur in prix.items()},
+            "classement": lignes,
+            "mois": mois_en_francais(),
+        },
+    )
+
+
+@login_required
+def admin_createurs(request):
+    """Administration → Programme Créateurs : classement du mois et réglages."""
+    _staff_only(request)
+
+    from .createurs import (
+        CLE_PRIX,
+        PRIX_DEFAUT,
+        classement,
+        lire_reglages,
+        mois_en_francais,
+        montant_lisible,
+    )
+
+    if request.method == "POST":
+        from accounts.monitoring import setting_set
+
+        setting_set("createurs_actif", "1" if request.POST.get("actif") else "0")
+        for place, cle in CLE_PRIX.items():
+            brut = str(request.POST.get("prix_%d" % place) or "")
+            texte = brut.replace(" ", "").replace("\u202f", "").replace("\u00a0", "").strip()
+            try:
+                valeur = max(0, int(texte))
+            except ValueError:
+                valeur = PRIX_DEFAUT[place]
+            setting_set(cle, str(valeur))
+        flash.success(request, "Réglages du Programme Créateurs enregistrés.")
+        return redirect("admin_createurs")
+
+    reglages = lire_reglages()
+    tous = classement(limite=0)
+    lignes = tous[:20]
+    for ligne in lignes:
+        ligne["recompense"] = (
+            montant_lisible(reglages["prix"].get(ligne["rang"], 0)) if ligne["rang"] <= 3 else ""
+        )
+    return render(
+        request,
+        "feed/admin_createurs.html",
+        {
+            "actif": reglages["actif"],
+            "prix": reglages["prix"],
+            "classement": lignes,
+            "total_membres": len(tous),
+            "mois": mois_en_francais(),
+        },
+    )

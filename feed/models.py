@@ -418,3 +418,31 @@ class PollVote(models.Model):
 
     def __str__(self):
         return f"{self.user} → {self.option}"
+
+
+class PostView(models.Model):
+    """Vue d'une publication : une seule par personne et par jour.
+
+    Sert au classement du Programme Créateurs (vues, commentaires, réactions).
+    """
+
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="views")
+    viewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="post_views",
+        verbose_name="lecteur",
+    )
+    day = models.DateField("jour", default=timezone.localdate)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "vue de publication"
+        verbose_name_plural = "vues de publication"
+        constraints = [
+            models.UniqueConstraint(fields=["post", "viewer", "day"], name="unique_post_view_day")
+        ]
+        indexes = [models.Index(fields=["day", "post"])]
+
+    def __str__(self):
+        return f"{self.viewer} a vu la publication {self.post_id} le {self.day}"

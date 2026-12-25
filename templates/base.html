@@ -197,6 +197,7 @@
       <a class="lu-item" href="{% url 'reels' %}?v=2"><svg class="icon"><use href="#i-play"></use></svg><span>{% tr "Vidéos et Reels" %}</span></a>
       <a class="lu-item" href="{% url 'live_list' %}"><svg class="icon"><use href="#i-live"></use></svg><span>{% tr "Direct" %}</span></a>
       <a class="lu-item" href="{% url 'memories' %}"><svg class="icon"><use href="#i-clock"></use></svg><span>{% tr "Souvenirs" %}</span></a>
+      <a class="lu-item" href="{% url 'createurs' %}"><svg class="icon"><use href="#i-heart"></use></svg><span>{% tr "Programme Créateurs" %}</span></a>
     </nav>
 
     <nav class="lu-group">
@@ -223,6 +224,7 @@
       <a class="lu-item" href="{% url 'admin_monitor' %}"><svg class="icon"><use href="#i-chart"></use></svg><span>Surveillance de LineUp{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</span></a>
       <a class="lu-item" href="{% url 'admin_security' %}"><svg class="icon"><use href="#i-shield"></use></svg><span>Sécurité de LineUp</span></a>
 <a class="lu-item" href="{% url 'admin_assistant' %}"><svg class="icon"><use href="#i-chat"></use></svg><span>Assistant IA</span></a>
+      <a class="lu-item" href="{% url 'admin_createurs' %}"><svg class="icon"><use href="#i-heart"></use></svg><span>Créateurs de LineUp</span></a>
       <a class="lu-item" href="/admin/"><svg class="icon"><use href="#i-shield"></use></svg><span>{% tr "Administration" %}</span></a>{% endif %}
       <form method="post" action="{% url 'logout' %}" class="lu-logout-form">
         {% csrf_token %}
