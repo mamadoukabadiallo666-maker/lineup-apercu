@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Stockage des photos · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix .ix-mailform{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.ix .ix-field label{display:block;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:#8fb3a4;font-weight:700;margin-bottom:6px}
+.ix .ix-field input{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#eafaf4;font-size:1rem;outline:none}
+.ix .ix-field input:focus{border-color:#2fe3b0;box-shadow:0 0 0 3px rgba(47,227,176,.15)}
+.ix .ix-field small{display:block;margin-top:6px;color:#89a79b;font-size:.78rem;line-height:1.45}
+.ix .ix-btn{cursor:pointer;border:0;border-radius:999px;padding:12px 20px;font-weight:700;font-size:.9rem;background:#2fe3b0;color:#04211a}
+.ix .ix-btn.ghost{background:rgba(255,255,255,.06);color:#cfe9df;border:1px solid rgba(255,255,255,.14)}
+.ix .ix-err{border-color:rgba(255,107,107,.45)!important;background:rgba(255,107,107,.08)!important;color:#ffb3b3}
+.ix .ix-ok{border-color:rgba(47,227,176,.4)!important;background:rgba(47,227,176,.08)!important;color:#a6f5dc}
+.ix .ix-help{margin:0;padding-left:20px;line-height:1.75;color:#cfe9df;font-size:.9rem}
+.ix .ix-help strong{color:#eafaf4}
+.ix .ix-link{color:#5ff0c8;font-weight:700}
+</style>
+<div class="ix">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-gear"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Stockage des photos</h1>
+        <span class="ix-sub">Photos, vidéos et notes vocales sur Supabase</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      {% if configured %}<span class="ix-chip live"><i></i>Stockage actif</span>{% else %}<span class="ix-chip">Pas encore activé</span>{% endif %}
+    </div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a href="{% url 'admin_assistant' %}">Assistant IA</a>
+    <a class="on" href="{% url 'admin_storage' %}">Stockage</a>
+    <a href="{% url 'admin_database' %}">Base de données</a>
+    <a href="{% url 'admin_monitor' %}">Surveillance{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</a>
+    <a href="{% url 'admin_security' %}">Sécurité</a>
+  </nav>
+
+  {% if error %}<section class="ix-card ix-err"><p style="margin:0">{{ error }}</p></section>{% endif %}
+  {% if messages %}{% for m in messages %}<section class="ix-card ix-ok"><p style="margin:0">{{ m }}</p></section>{% endfor %}{% endif %}
+
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div>
+        <h3>Brancher votre espace Supabase</h3>
+        <p>Collez ici les deux clés copiées depuis Supabase. LineUp les chiffre, les enregistre et les vérifie tout de suite. Vous n'avez rien à faire dans Render.</p>
+      </div>
+    </div>
+    <form method="post" class="ix-mailform" autocomplete="off">{% csrf_token %}
+      <div class="ix-field">
+        <label for="id_access_key_id">Access Key ID</label>
+        <input id="id_access_key_id" name="access_key_id" type="text" inputmode="latin" placeholder="Collez ici l'Access Key ID" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="ix-field">
+        <label for="id_secret_key">Secret Key</label>
+        <input id="id_secret_key" name="secret_key" type="password" placeholder="Collez ici la Secret Key" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <small>Ces deux valeurs sont dans Supabase → <strong>Storage</strong> → <strong>Settings</strong> → <strong>S3 Access Keys</strong>. Elles sont chiffrées et ne sont jamais réaffichées.</small>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <button class="ix-btn" type="submit" name="action" value="save">Enregistrer et vérifier</button>
+        {% if configured %}<button class="ix-btn ghost" type="submit" name="action" value="delete" onclick="return confirm('Retirer les clés du stockage ?')">Retirer</button>{% endif %}
+      </div>
+    </form>
+  </section>
+
+  <div class="ix-h"><h2>Anciennes photos dans Neon</h2><span>{{ media_count|intcomma }} fichier(s) · {{ media_size|filesizeformat }}</span></div>
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div>
+        <h3>Copier les anciennes photos vers Supabase</h3>
+        <p>Les nouvelles photos partent déjà sur Supabase. Ce bouton copie aussi les anciennes, puis les retire de la base de données pour libérer de la place. LineUp en copie 20 à la fois : appuyez à nouveau s'il en reste.</p>
+      </div>
+    </div>
+    {% if configured and media_count %}
+    <form method="post" style="margin-top:12px">{% csrf_token %}
+      <button class="ix-btn" type="submit" name="action" value="migrate">Copier mes anciennes photos vers Supabase</button>
+    </form>
+    {% elif not configured %}
+    <p style="margin:12px 0 0;color:#89a79b;font-size:.84rem">Enregistrez d'abord vos deux clés ci-dessus.</p>
+    {% else %}
+    <p style="margin:12px 0 0;color:#78f2d0;font-size:.84rem;font-weight:700">Tout est déjà sur Supabase. Neon est propre.</p>
+    {% endif %}
+  </section>
+
+  <div class="ix-h"><h2>Vérifier le stockage dans Supabase</h2><span>1 touche</span></div>
+  <section class="ix-card">
+    <p style="margin:0 0 8px;color:#cfe9df;font-size:.9rem;line-height:1.6">Le stockage doit s'appeler <strong>{{ bucket }}</strong> et être public. Vous pouvez le vérifier ici :</p>
+    <p style="margin:0"><a class="ix-link" href="https://supabase.com/dashboard/project/ssnojgigqnegttxwifykm/storage/buckets" target="_blank" rel="noopener">Ouvrir mon stockage Supabase</a></p>
+  </section>
+</div>
+{% endblock %}
