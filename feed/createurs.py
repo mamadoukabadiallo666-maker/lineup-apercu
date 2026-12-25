@@ -151,3 +151,67 @@ def enregistrer_reglages(actif, montants):
     for place, cle in CLE_PRIX.items():
         setting_set(cle, str(_entier(montants.get(place, PRIX_DEFAUT[place]), PRIX_DEFAUT[place])))
     return True
+
+
+def ma_situation(user, jour=None):
+    """Position d'un membre dans le classement du mois (pour « Mes statistiques »)."""
+    reglages = lire_reglages()
+    prix = reglages["prix"]
+    situation = {
+        "actif": reglages["actif"],
+        "mois": mois_en_francais(jour),
+        "total": 0,
+        "participe": False,
+        "rang": 0,
+        "score": 0,
+        "vues": 0,
+        "commentaires": 0,
+        "reactions": 0,
+        "publications": 0,
+        "recompense": "",
+        "recompense_valeur": 0,
+        "prix_1": montant_lisible(prix.get(1, 0)),
+        "prix_2": montant_lisible(prix.get(2, 0)),
+        "prix_3": montant_lisible(prix.get(3, 0)),
+        "points_podium": 0,
+        "progression": 0,
+        "devant_nom": "",
+        "devant_points": 0,
+    }
+    try:
+        tous = classement(jour=jour, limite=0)
+    except Exception:
+        tous = []
+    situation["total"] = len(tous)
+    pseudo = getattr(user, "username", "")
+    index = None
+    for i, ligne in enumerate(tous):
+        if ligne["username"] == pseudo:
+            index = i
+            break
+    if index is not None:
+        mien = tous[index]
+        situation.update({
+            "participe": True,
+            "rang": mien["rang"],
+            "score": mien["score"],
+            "vues": mien["vues"],
+            "commentaires": mien["commentaires"],
+            "reactions": mien["reactions"],
+            "publications": mien["publications"],
+        })
+        if mien["rang"] <= 3 and reglages["actif"] and prix.get(mien["rang"], 0) > 0:
+            situation["recompense_valeur"] = prix[mien["rang"]]
+            situation["recompense"] = montant_lisible(prix[mien["rang"]])
+        if mien["rang"] > 3 and len(tous) >= 3:
+            troisieme = tous[2]
+            situation["points_podium"] = max(1, troisieme["score"] - mien["score"] + 1)
+            cible = max(1, troisieme["score"] + 1)
+            situation["progression"] = min(99, int(mien["score"] * 100 / cible)) if mien["score"] else 0
+        elif mien["rang"] <= 3:
+            situation["progression"] = 100
+        if mien["rang"] > 1:
+            dev = tous[index - 1]
+            situation["devant_nom"] = dev["nom"]
+            situation["devant_points"] = max(1, dev["score"] - mien["score"] + 1)
+    return situation

@@ -1,324 +1,275 @@
 {% extends "base.html" %}
 {% load humanize %}
-{% block title %}Tableau de bord · LineUp{% endblock %}
+{% block title %}Mes statistiques · LineUp Insights{% endblock %}
 {% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
 <style>
-.dash-page { max-width: 720px; margin: 0 auto; padding-bottom: 22px; color: var(--text); }
-.dash-hero { position: relative; display: flex; align-items: center; gap: 14px; padding: 18px 16px; border-radius: 18px; background: linear-gradient(135deg, rgba(0,168,132,.24), rgba(0,168,132,.04) 58%), var(--panel); border: 1px solid var(--line); margin-bottom: 10px; overflow: hidden; }
-.dash-hero::after { content: ""; position: absolute; right: -34px; top: -44px; width: 150px; height: 150px; border-radius: 50%; background: rgba(0,168,132,.12); pointer-events: none; }
-.dash-avatar { position: relative; z-index: 1; width: 68px; height: 68px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--panel-2); color: var(--text); font-size: 1.45rem; font-weight: 800; border: 2px solid var(--accent); }
-.dash-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.dash-id { position: relative; z-index: 1; flex: 1; min-width: 0; }
-.dash-kicker { display: block; text-transform: uppercase; letter-spacing: .08em; font-size: .66rem; color: var(--accent); font-weight: 800; margin-bottom: 2px; }
-.dash-id h1 { font-size: 1.25rem; line-height: 1.2; margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dash-id p { margin: 0; color: var(--muted); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dash-hero .btn { position: relative; z-index: 1; flex: none; }
-.dash-intro { font-size: .88rem; color: var(--muted); margin: 0 3px 13px; }
-.dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
-.dash-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 6px 9px; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
-.dash-kpi-ico { width: 32px; height: 32px; border-radius: 50%; background: rgba(0,168,132,.15); color: var(--accent); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
-.dash-kpi-ico .icon { width: 17px; height: 17px; }
-.dash-kpi-label { font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.dash-kpi strong { font-size: 1.18rem; line-height: 1.2; color: var(--text); font-weight: 800; }
-.dash-kpi small { font-size: .61rem; color: var(--muted); line-height: 1.15; margin-top: 2px; }
-.dash-section { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 4px 8px; }
-.dash-section h2 { font-size: .95rem; margin: 0; color: var(--text); font-weight: 700; }
-.dash-section > span { font-size: .71rem; color: var(--muted); }
-.dash-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
-.dash-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.dash-stat { background: var(--panel-2); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.dash-stat strong { font-size: 1.08rem; color: var(--text); font-weight: 800; line-height: 1.2; }
-.dash-stat span { font-size: .73rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dash-chart { display: flex; align-items: flex-end; justify-content: space-between; gap: 3px; height: 132px; padding: 6px 1px 0; }
-.dash-day { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; }
-.dash-bars { width: 100%; height: 100px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
-.dash-bar { display: block; width: 12px; max-width: 32%; border-radius: 5px 5px 2px 2px; transition: height .3s ease; }
-.dash-bar-posts { background: var(--accent); }
-.dash-bar-inter { background: #4f9cf9; }
-.dash-day-label { font-size: .63rem; color: var(--muted); text-align: center; line-height: 1.15; white-space: nowrap; }
-.dash-day-label b { display: block; color: var(--text); font-weight: 700; font-size: .68rem; }
-.dash-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .71rem; color: var(--muted); }
-.dash-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
-.dash-dot-posts { background: var(--accent); }
-.dash-dot-inter { background: #4f9cf9; }
-.dash-post { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
-.dash-post:first-child { padding-top: 0; }
-.dash-post:last-child { border-bottom: 0; padding-bottom: 0; }
-.dash-post-thumb { width: 46px; height: 46px; border-radius: 11px; overflow: hidden; flex: none; background: var(--panel-2); display: flex; align-items: center; justify-content: center; color: var(--accent); }
-.dash-post-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.dash-post-thumb .icon { width: 20px; height: 20px; }
-.dash-post-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.dash-post-text { font-size: .84rem; line-height: 1.3; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.dash-post-meta { font-size: .68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dash-post-meta b { color: var(--text); font-weight: 700; }
-.dash-post-score { flex: none; text-align: right; display: flex; flex-direction: column; line-height: 1.1; padding-left: 4px; }
-.dash-post-score strong { font-size: 1rem; color: var(--accent); font-weight: 800; }
-.dash-post-score small { font-size: .59rem; color: var(--muted); }
-.dash-follower { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
-.dash-follower:first-child { padding-top: 0; }
-.dash-follower:last-child { border-bottom: 0; padding-bottom: 0; }
-.dash-follower .avatar { width: 38px; height: 38px; font-size: .82rem; flex: none; }
-.dash-follower-main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.dash-follower-main strong { font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dash-follower-main small { font-size: .69rem; color: var(--muted); }
-.dash-follower-date { font-size: .66rem; color: var(--muted); flex: none; }
-.dash-progress { height: 8px; border-radius: 99px; background: var(--panel-2); overflow: hidden; margin: 7px 0 12px; }
-.dash-progress i { display: block; height: 100%; width: {{ profile_completion }}%; background: linear-gradient(90deg, var(--accent), #25d366); border-radius: 99px; }
-.dash-check { display: flex; align-items: center; gap: 8px; font-size: .81rem; padding: 3px 0; color: var(--muted); }
-.dash-check.done { color: var(--text); }
-.dash-check-ico { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--panel-2); color: var(--muted); flex: none; }
-.dash-check.done .dash-check-ico { background: var(--accent); color: #04231c; }
-.dash-check-ico svg { width: 11px; height: 11px; display: block; }
-.dash-empty { font-size: .84rem; color: var(--muted); margin: 0; text-align: center; padding: 8px 4px; }
-.dash-empty-card { text-align: center; }
-.dash-empty-card .btn { margin-top: 4px; }
-.dash-footnote { font-size: .69rem; color: var(--muted); text-align: center; margin: 14px 8px 0; }
-html[data-theme="light"] .dash-kpi-ico { background: rgba(0,128,105,.12); }
-html[data-theme="light"] .dash-hero::after { background: rgba(0,128,105,.10); }
-@media (max-width: 380px) {
-  .dash-hero { padding: 15px 12px; gap: 11px; }
-  .dash-avatar { width: 58px; height: 58px; font-size: 1.2rem; }
-  .dash-hero .btn { padding: 6px 10px; font-size: .73rem; }
-  .dash-kpis { gap: 6px; }
-  .dash-kpi { padding: 9px 4px 8px; }
-  .dash-kpi strong { font-size: 1.05rem; }
-  .dash-bar { width: 9px; }
-}
-.dash-kpi, .dash-stat, .dash-check { color: inherit; text-decoration: none; }
-a.dash-kpi:active, a.dash-stat:active, .dash-quick-item:active { transform: scale(.98); }
-a.dash-kpi:hover, a.dash-stat:hover { border-color: var(--accent); }
-.dash-section-link { font-size: .71rem; color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }
-.dash-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
-.dash-quick-item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; color: var(--text); text-decoration: none; font-size: .72rem; font-weight: 600; text-align: center; }
-.dash-quick-item span { width: 34px; height: 34px; border-radius: 50%; background: rgba(0,168,132,.15); display: flex; align-items: center; justify-content: center; color: var(--accent); }
-.dash-quick-item .icon { width: 18px; height: 18px; }
-.dash-day { text-decoration: none; color: inherit; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
-.dash-day:active { background: var(--panel-2); }
-.dash-legend-link { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; }
-.dash-legend-link:hover { color: var(--text); }
-.dash-check { border-radius: 8px; }
-.dash-check:hover { background: var(--panel-2); }
-.dash-post:hover, .dash-follower:hover { opacity: .9; }
-@media (max-width: 380px) { .dash-quick-item { font-size: .67rem; padding: 9px 3px; } .dash-quick-item span { width: 30px; height: 30px; } }
-
-/* — Rendu professionnel (LineUp Analytics) — */
-.dash-page { -webkit-font-smoothing: antialiased; }
-.dash-hero { border-radius: 22px; padding: 20px 18px; box-shadow: 0 20px 38px -26px rgba(0,0,0,.75); }
-.dash-kicker { font-size: .62rem; letter-spacing: .13em; }
-.dash-id h1 { font-size: 1.34rem; letter-spacing: -.015em; }
-.dash-intro { font-size: .84rem; margin: -2px 3px 13px; }
-.dash-quick-item { border-radius: 16px; padding: 11px 4px 10px; }
-.dash-kpi { align-items: flex-start; text-align: left; padding: 12px 11px 11px; border-radius: 16px; gap: 0; box-shadow: 0 14px 28px -24px rgba(0,0,0,.8); transition: border-color .12s ease, transform .1s ease; }
-.dash-kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
-.dash-kpi-ico { width: 30px; height: 30px; border-radius: 9px; margin-bottom: 9px; }
-.dash-kpi-ico .icon { width: 16px; height: 16px; }
-.dash-kpi-label { font-size: .6rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
-.dash-kpi strong { font-size: 1.62rem; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
-.dash-kpi small { font-size: .62rem; line-height: 1.25; margin-top: 3px; }
-.dash-section { align-items: center; margin: 20px 3px 8px; }
-.dash-section h2 { display: flex; align-items: center; gap: 8px; font-size: .92rem; font-weight: 800; letter-spacing: -.005em; }
-.dash-section h2::before { content: ""; width: 3px; height: 15px; border-radius: 2px; background: var(--accent); flex: none; }
-.dash-section-link { font-size: .69rem; font-weight: 700; }
-.dash-card { border-radius: 18px; box-shadow: 0 14px 30px -26px rgba(0,0,0,.8); }
-.dash-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; transition: border-color .12s ease; }
-.dash-stat:hover { border-color: var(--accent); }
-.dash-stat strong { font-size: 1.22rem; letter-spacing: -.012em; font-variant-numeric: tabular-nums; }
-.dash-stat span { font-size: .69rem; font-weight: 600; }
-.dash-chart { border-radius: 10px; background-image: repeating-linear-gradient(to top, transparent 0, transparent 24px, rgba(127,127,127,.11) 24px, rgba(127,127,127,.11) 25px); }
-.dash-bar { border-radius: 4px 4px 2px 2px; }
-.dash-legend { font-size: .69rem; }
-.dash-post-text { font-size: .83rem; }
-.dash-progress { height: 7px; }
-.dash-footnote { line-height: 1.5; }
-html[data-theme="light"] .dash-kpi, html[data-theme="light"] .dash-card { box-shadow: 0 12px 24px -22px rgba(11,61,44,.45); }
-@media (max-width: 400px) {
-  .dash-hero { padding: 16px 14px; }
-  .dash-id h1 { font-size: 1.2rem; }
-  .dash-kpi { padding: 10px 9px 10px; }
-  .dash-kpi strong { font-size: 1.44rem; }
-}
-
-/* — Style console d'analyse — */
-.dash-page { font-variant-numeric: tabular-nums; }
-.dash-hero { border-radius: 8px; padding: 15px 16px; background: #0b2f24; border: 0; box-shadow: none; }
-.dash-hero::after { display: none; }
-.dash-kicker { color: #7fe3c3; letter-spacing: .15em; font-size: .58rem; }
-.dash-id h1 { color: #fff; font-size: 1.2rem; letter-spacing: -.01em; }
-.dash-id p { color: #9fc7b8; }
-.dash-avatar { background: rgba(255,255,255,.08); color: #fff; border: 2px solid #3dffb2; }
-.dash-hero .btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); color: #eafff6; }
-.dash-intro { font-size: .76rem; margin: 9px 1px 12px; }
-.dash-quick-item { border-radius: 8px; }
-.dash-quick-item span { border-radius: 8px; }
-.dash-kpi { position: relative; border-radius: 8px; box-shadow: none; padding: 11px 10px 10px 13px; }
-.dash-kpi::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--accent); }
-.dash-kpi:hover { transform: none; }
-.dash-kpi-ico { width: 28px; height: 28px; border-radius: 8px; margin-bottom: 8px; }
-.dash-kpi-label { font-size: .56rem; letter-spacing: .09em; color: var(--muted); }
-.dash-kpi strong { font-size: 1.5rem; margin-top: 1px; }
-.dash-kpi small { font-size: .59rem; }
-.dash-section { margin: 18px 0 6px; }
-.dash-section h2 { font-size: .64rem; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; color: var(--muted); }
-.dash-section h2::before { width: 2px; height: 12px; }
-.dash-section-link { font-size: .63rem; }
-.dash-card { border-radius: 8px; box-shadow: none; padding: 12px; }
-.dash-stat { border-radius: 8px; padding: 10px 11px; }
-.dash-stat strong { font-size: 1.18rem; }
-.dash-stat span { font-size: .67rem; }
-.dash-chart { border-radius: 4px; background-image: repeating-linear-gradient(to top, transparent 0, transparent 24px, rgba(127,127,127,.13) 24px, rgba(127,127,127,.13) 25px); }
-html[data-theme="light"] .dash-kpi, html[data-theme="light"] .dash-card { box-shadow: none; }
+.ix .ix-crea-msg{margin:10px 0 0;font-size:.8rem;line-height:1.5;color:#cfe9df}
+.ix .ix-crea-msg strong{color:#fff}
+.ix .ix-crea-sub{margin:8px 0 0;font-size:.72rem;line-height:1.55;color:#8fb3a4}
+.ix .ix-crea-sub a{color:#5ff0c8;font-weight:700}
+.ix .ix-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.ix .ix-quick a{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:16px;font-size:.66rem;font-weight:700;color:#cfe9df;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);text-align:center}
+.ix .ix-quick a svg.ic{width:18px;height:18px;color:#4be9bd}
+.ix .ix-stat a{color:inherit}
+.ix .ix-chart7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;padding:4px 2px 0}
+.ix .ix-day{display:flex;flex-direction:column;align-items:center;gap:4px}
+.ix .ix-bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:120px;width:100%;border-bottom:1px solid rgba(255,255,255,.10)}
+.ix .ix-bars i{display:block;width:11px;border-radius:4px 4px 0 0;min-height:2px}
+.ix .ix-bars .b-post{background:linear-gradient(180deg,#5df0c4,#14b98e)}
+.ix .ix-bars .b-int{background:linear-gradient(180deg,#82b9ff,#3d7df0)}
+.ix .ix-day b{font-size:.66rem;font-weight:700;color:#eafaf4}
+.ix .ix-day em{font-style:normal;font-size:.55rem;color:#7b9488}
+.ix .ix-legend a{color:#bcd1c6;display:inline-flex;align-items:center;gap:6px}
+.ix .ix-row{padding:11px 2px}
+.ix .ix-av{overflow:hidden}
+.ix .ix-av img{width:100%;height:100%;object-fit:cover;display:block}
+.ix .ix-postthumb{width:44px;height:44px;border-radius:12px;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(47,227,176,.10);border:1px solid rgba(47,227,176,.16);color:#46f1c3}
+.ix .ix-postthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ix .ix-postthumb svg.ic{width:20px;height:20px}
+.ix .ix-postscore{flex:none;text-align:right;margin-left:6px}
+.ix .ix-postscore strong{display:block;font-size:1.05rem;font-weight:800;color:#fff;line-height:1.05}
+.ix .ix-postscore small{display:block;font-size:.58rem;color:#8aa296}
+.ix .ix-prog{height:8px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.08);margin-bottom:6px}
+.ix .ix-prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#16c295,#55f3c8)}
+.ix .ix-chk{display:flex;align-items:center;gap:9px;padding:8px 2px;border-top:1px solid rgba(255,255,255,.06);font-size:.78rem;font-weight:600;color:#cfe0d8}
+.ix .ix-chk-dot{width:18px;height:18px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.16);color:#04231a}
+.ix .ix-chk.done .ix-chk-dot{background:#2fe3b0;border-color:transparent}
+.ix .ix-chk-dot svg{width:11px;height:11px}
+.ix .ix-statsm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:560px){.ix .ix-statsm{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ix .ix-statsm a{display:block;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.ix .ix-statsm span{display:block;font-size:.62rem;font-weight:600;color:#8aa296;line-height:1.3}
+.ix .ix-statsm b{display:block;margin-top:3px;font-size:1.2rem;font-weight:800;letter-spacing:-.02em;color:#fff}
 </style>
+<div class="ix">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-activity"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Mes statistiques</h1>
+        <span class="ix-sub">{{ dashboard_profile.name }} · @{{ user.username }}{% if dashboard_profile.city %} · {{ dashboard_profile.city }}{% endif %}</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      <a class="ix-chip" href="{% url 'profile' user.username %}">Mon profil</a>
+    </div>
+  </header>
 
-<div class="dash-page">
-  <section class="dash-hero">
-    <div class="dash-avatar">
-      {% if dashboard_profile.avatar %}<img src="{{ dashboard_profile.avatar.url }}" alt="">{% else %}{{ dashboard_profile.initials }}{% endif %}
+  <nav class="ix-nav" aria-label="Sections">
+    <a class="on" href="{% url 'profile_dashboard' %}">Vue d'ensemble</a>
+    <a href="{% url 'profile_dashboard_section' 'publications' %}">Publications</a>
+    <a href="{% url 'profile_dashboard_section' 'interactions' %}">Interactions</a>
+    <a href="{% url 'profile_dashboard_section' 'abonnes' %}">Abonnés</a>
+    <a href="{% url 'profile_dashboard_section' 'amis' %}">Amis</a>
+    <a href="{% url 'profile_dashboard_section' 'statuts' %}">Statuts</a>
+    <a href="{% url 'profile_dashboard_section' 'activite' %}">Activité</a>
+  </nav>
+
+  {% if createurs %}
+  <div class="ix-h"><h2>Programme Créateurs · {{ createurs.mois }}</h2><a href="{% url 'createurs' %}">Classement public</a></div>
+  <section class="ix-hero">
+    <div class="ix-hero-top">
+      <span class="ix-hero-lab"><svg class="ic"><use href="#ix-chart"/></svg> Ma position ce mois-ci</span>
+      {% if createurs.actif %}<span class="ix-chip live"><i></i>Programme actif</span>{% else %}<span class="ix-chip">Programme en préparation</span>{% endif %}
     </div>
-    <div class="dash-id">
-      <span class="dash-kicker">Tableau de bord</span>
-      <h1>{{ dashboard_profile.name }}</h1>
-      <p>@{{ user.username }}{% if dashboard_profile.city %} · {{ dashboard_profile.city }}{% endif %}</p>
-    </div>
-    <a class="btn btn-small" href="{% url 'profile' user.username %}">Mon profil</a>
+    {% if createurs.participe %}
+      <div class="ix-hero-val">{{ createurs.rang }}<small>{% if createurs.rang == 1 %}re{% else %}e{% endif %} place sur {{ createurs.total }} membre{{ createurs.total|pluralize }}</small>
+        {% if createurs.rang <= 3 %}<span class="ix-delta"><svg class="ic"><use href="#ix-up"/></svg>Podium</span>{% elif createurs.points_podium %}<span class="ix-delta down">à {{ createurs.points_podium }} pt{{ createurs.points_podium|pluralize }} du podium</span>{% endif %}
+      </div>
+      {% if createurs.rang <= 3 and createurs.recompense %}
+        <p class="ix-crea-msg">Sur le podium : récompense prévue <strong>{{ createurs.recompense }}</strong> si le mois s'arrête ainsi.</p>
+      {% elif createurs.rang <= 3 %}
+        <p class="ix-crea-msg">Tu es dans les trois premiers du mois.</p>
+      {% elif createurs.devant_nom %}
+        <p class="ix-crea-msg">{{ createurs.devant_nom }} te devance de {{ createurs.devant_points }} point{{ createurs.devant_points|pluralize }}.</p>
+      {% endif %}
+      <div class="ix-hero-foot">
+        <div class="ix-mini"><span>Points</span><b>{{ createurs.score|intcomma }}</b></div>
+        <div class="ix-mini"><span>Vues</span><b>{{ createurs.vues|intcomma }}</b></div>
+        <div class="ix-mini"><span>Commentaires</span><b>{{ createurs.commentaires|intcomma }}</b></div>
+      </div>
+    {% else %}
+      <div class="ix-hero-val">—<small>pas encore classé ce mois-ci</small></div>
+      <p class="ix-crea-msg">Publie en <strong>public</strong> pour apparaître au classement : chaque vue, commentaire reçu et réaction reçue rapporte des points.</p>
+      <div class="ix-hero-foot">
+        <div class="ix-mini"><span>1re place</span><b>{{ createurs.prix_1 }}</b></div>
+        <div class="ix-mini"><span>2e place</span><b>{{ createurs.prix_2 }}</b></div>
+        <div class="ix-mini"><span>3e place</span><b>{{ createurs.prix_3 }}</b></div>
+      </div>
+    {% endif %}
   </section>
-  <p class="dash-intro">Vue d'ensemble de votre profil LineUp : touchez une statistique pour voir son détail réel.</p>
+  {% if createurs.participe and createurs.rang > 3 %}
+  <section class="ix-card" style="margin-top:10px">
+    <div class="ix-card-h">
+      <div><h3>Objectif podium</h3><p>Points à rattraper pour entrer dans les 3 premiers</p></div>
+      <span class="ix-badge">{{ createurs.progression }} %</span>
+    </div>
+    <div class="ix-prog" style="margin-bottom:0"><i style="width: {{ createurs.progression }}%"></i></div>
+    <p class="ix-crea-sub">Il te manque {{ createurs.points_podium }} point{{ createurs.points_podium|pluralize }} pour dépasser la 3e place.</p>
+  </section>
+  {% endif %}
+  <section class="ix-card" style="margin-top:10px">
+    <p class="ix-crea-sub">1 point par vue · 3 points par commentaire reçu · 1 point par réaction reçue. Seules tes publications <strong>publiques</strong> du mois comptent. <a href="{% url 'createurs' %}">Voir le classement public</a></p>
+  </section>
+  {% endif %}
 
-  <div class="dash-quick">
-    <a class="dash-quick-item" href="{% url 'post_create' %}"><span><svg class="icon"><use href="#i-pencil"></use></svg></span><b>Publier</b></a>
-    <a class="dash-quick-item" href="{% url 'story_create' %}"><span><svg class="icon"><use href="#i-image"></use></svg></span><b>Statut</b></a>
-    <a class="dash-quick-item" href="{% url 'reel_create' %}"><span><svg class="icon"><use href="#i-video"></use></svg></span><b>Reel</b></a>
-    <a class="dash-quick-item" href="{% url 'edit_profile' %}"><span><svg class="icon"><use href="#i-user"></use></svg></span><b>Modifier</b></a>
+  <div class="ix-quick">
+    <a href="{% url 'post_create' %}"><svg class="ic"><use href="#ix-layout"/></svg>Publier</a>
+    <a href="{% url 'story_create' %}"><svg class="ic"><use href="#ix-eye"/></svg>Statut</a>
+    <a href="{% url 'reel_create' %}"><svg class="ic"><use href="#ix-activity"/></svg>Reel</a>
+    <a href="{% url 'edit_profile' %}"><svg class="ic"><use href="#ix-gear"/></svg>Modifier</a>
   </div>
 
-  <div class="dash-kpis">
-    <a class="dash-kpi" href="{% url 'profile_dashboard_section' 'publications' %}">
-      <span class="dash-kpi-ico"><svg class="icon"><use href="#i-image"></use></svg></span>
-      <span class="dash-kpi-label">Publications</span>
+  <div class="ix-h"><h2>Vue d'ensemble</h2><span>Mise à jour en direct</span></div>
+  <div class="ix-kpis">
+    <a class="ix-kpi" href="{% url 'profile_dashboard_section' 'publications' %}">
+      <span class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-layout"/></svg></span></span>
+      <span class="ix-lab">Publications</span>
       <strong>{{ posts_count|intcomma }}</strong>
       <small>{% if recent_posts_count %}+{{ recent_posts_count }} sur 30 jours{% else %}Aucune sur 30 jours{% endif %}</small>
+      <span class="ix-kgo"><svg class="ic"><use href="#ix-chev"/></svg></span>
     </a>
-    <a class="dash-kpi" href="{% url 'profile_dashboard_section' 'amis' %}">
-      <span class="dash-kpi-ico"><svg class="icon"><use href="#i-users"></use></svg></span>
-      <span class="dash-kpi-label">Amis</span>
+    <a class="ix-kpi c-blue" href="{% url 'profile_dashboard_section' 'amis' %}">
+      <span class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-users"/></svg></span></span>
+      <span class="ix-lab">Amis</span>
       <strong>{{ friends_count|intcomma }}</strong>
       <small>{% if pending_received %}{{ pending_received }} demande{{ pending_received|pluralize }} en attente{% else %}Aucune demande en attente{% endif %}</small>
+      <span class="ix-kgo"><svg class="ic"><use href="#ix-chev"/></svg></span>
     </a>
-    <a class="dash-kpi" href="{% url 'profile_dashboard_section' 'abonnes' %}">
-      <span class="dash-kpi-ico"><svg class="icon"><use href="#i-user"></use></svg></span>
-      <span class="dash-kpi-label">Abonnés</span>
+    <a class="ix-kpi c-amber" href="{% url 'profile_dashboard_section' 'abonnes' %}">
+      <span class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-userplus"/></svg></span></span>
+      <span class="ix-lab">Abonnés</span>
       <strong>{{ followers_count|intcomma }}</strong>
       <small>{% if new_followers_count %}+{{ new_followers_count }} sur 30 jours{% else %}Aucun nouveau sur 30 jours{% endif %}</small>
+      <span class="ix-kgo"><svg class="ic"><use href="#ix-chev"/></svg></span>
     </a>
-    <a class="dash-kpi" href="{% url 'profile_dashboard_section' 'reactions' %}">
-      <span class="dash-kpi-ico"><svg class="icon"><use href="#i-heart"></use></svg></span>
-      <span class="dash-kpi-label">Réactions</span>
+    <a class="ix-kpi c-coral" href="{% url 'profile_dashboard_section' 'reactions' %}">
+      <span class="ix-kpi-top"><span class="ix-ico"><svg class="ic"><use href="#ix-activity"/></svg></span></span>
+      <span class="ix-lab">Réactions</span>
       <strong>{{ reactions_count|intcomma }}</strong>
       <small>{% if recent_reactions_count %}+{{ recent_reactions_count }} sur 30 jours{% else %}Aucune sur 30 jours{% endif %}</small>
+      <span class="ix-kgo"><svg class="ic"><use href="#ix-chev"/></svg></span>
     </a>
   </div>
 
-  <div class="dash-section"><h2>Audience</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'abonnements' %}">Voir les abonnements</a></div>
-  <div class="dash-stats">
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'abonnements' %}"><strong>{{ following_count|intcomma }}</strong><span>Abonnements</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'nouveaux-abonnes' %}"><strong>{{ new_followers_count|intcomma }}</strong><span>Nouveaux abonnés (30 jours)</span></a>
-    <a class="dash-stat" href="{% url 'friend_requests' %}"><strong>{{ pending_received|intcomma }}</strong><span>Demandes d'ami reçues</span></a>
-    <a class="dash-stat" href="{% url 'friend_requests' %}"><strong>{{ pending_sent|intcomma }}</strong><span>Demandes d'ami envoyées</span></a>
-  </div>
+  <div class="ix-h"><h2>Audience</h2><a href="{% url 'profile_dashboard_section' 'abonnements' %}">Voir les abonnements</a></div>
+  <section class="ix-card">
+    <div class="ix-statline">
+      <a class="ix-stat" href="{% url 'profile_dashboard_section' 'abonnements' %}"><span>Abonnements</span><b>{{ following_count|intcomma }}</b></a>
+      <a class="ix-stat" href="{% url 'profile_dashboard_section' 'nouveaux-abonnes' %}"><span>Nouveaux abonnés (30 jours)</span><b>{{ new_followers_count|intcomma }}</b></a>
+      <a class="ix-stat" href="{% url 'friend_requests' %}"><span>Demandes d'ami reçues</span><b>{{ pending_received|intcomma }}</b></a>
+      <a class="ix-stat" href="{% url 'friend_requests' %}"><span>Demandes d'ami envoyées</span><b>{{ pending_sent|intcomma }}</b></a>
+    </div>
+  </section>
 
-  <div class="dash-section"><h2>Engagement</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'interactions' %}">{{ interactions_count|intcomma }} interaction{{ interactions_count|pluralize }} · Tout voir</a></div>
-  <div class="dash-stats">
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'reactions' %}"><strong>{{ reactions_count|intcomma }}</strong><span>Réactions reçues</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'commentaires' %}"><strong>{{ comments_count|intcomma }}</strong><span>Commentaires reçus</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'partages' %}"><strong>{{ shares_count|intcomma }}</strong><span>Partages</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'enregistrements' %}"><strong>{{ saves_count|intcomma }}</strong><span>Enregistrements</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'vues-statuts' %}"><strong>{{ story_views_count|intcomma }}</strong><span>Vues de vos statuts</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'reactions-statuts' %}"><strong>{{ story_reactions_count|intcomma }}</strong><span>Réactions à vos statuts</span></a>
-  </div>
+  <div class="ix-h"><h2>Engagement</h2><a href="{% url 'profile_dashboard_section' 'interactions' %}">{{ interactions_count|intcomma }} interaction{{ interactions_count|pluralize }} · Tout voir</a></div>
+  <section class="ix-card">
+    <div class="ix-statline" style="margin-bottom:0">
+      <a class="ix-stat" href="{% url 'profile_dashboard_section' 'reactions' %}"><span>Réactions reçues</span><b>{{ reactions_count|intcomma }}</b></a>
+      <a class="ix-stat" href="{% url 'profile_dashboard_section' 'commentaires' %}"><span>Commentaires reçus</span><b>{{ comments_count|intcomma }}</b></a>
+      <a class="ix-stat" href="{% url 'profile_dashboard_section' 'partages' %}"><span>Partages</span><b>{{ shares_count|intcomma }}</b></a>
+      <a class="ix-stat" href="{% url 'profile_dashboard_section' 'enregistrements' %}"><span>Enregistrements</span><b>{{ saves_count|intcomma }}</b></a>
+      <a class="ix-stat" href="{% url 'profile_dashboard_section' 'vues-statuts' %}"><span>Vues de vos statuts</span><b>{{ story_views_count|intcomma }}</b></a>
+      <a class="ix-stat" href="{% url 'profile_dashboard_section' 'reactions-statuts' %}"><span>Réactions à vos statuts</span><b>{{ story_reactions_count|intcomma }}</b></a>
+    </div>
+  </section>
 
-  <div class="dash-section"><h2>Activité des 7 derniers jours</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'activite' %}">{{ week_total }} au total · Détail</a></div>
-  <div class="dash-card">
+  <div class="ix-h"><h2>Activité des 7 derniers jours</h2><a href="{% url 'profile_dashboard_section' 'activite' %}">{{ week_total }} au total · Détail</a></div>
+  <section class="ix-card">
     {% if week_total %}
-    <div class="dash-chart">
+    <div class="ix-chart7">
       {% for a in activity %}
-      <a class="dash-day" href="{% url 'profile_dashboard_section' 'activite' %}?date={{ a.date|date:'Y-m-d' }}" aria-label="Voir l'activité du {{ a.day_number }} {{ a.label }}">
-        <span class="dash-bars">
-          <span class="dash-bar dash-bar-posts" style="height: {{ a.post_pct }}%" title="{{ a.posts }} publication{{ a.posts|pluralize }}"></span>
-          <span class="dash-bar dash-bar-inter" style="height: {{ a.inter_pct }}%" title="{{ a.interactions }} interaction{{ a.interactions|pluralize }}"></span>
+      <a class="ix-day" href="{% url 'profile_dashboard_section' 'activite' %}?date={{ a.date|date:'Y-m-d' }}" aria-label="Voir l'activité du {{ a.day_number }} {{ a.label }}">
+        <span class="ix-bars">
+          <i class="b-post" style="height: {{ a.post_pct }}%" title="{{ a.posts }} publication{{ a.posts|pluralize }}"></i>
+          <i class="b-int" style="height: {{ a.inter_pct }}%" title="{{ a.interactions }} interaction{{ a.interactions|pluralize }}"></i>
         </span>
-        <span class="dash-day-label"><b>{{ a.day_number }}</b>{{ a.label }}</span>
+        <b>{{ a.day_number }}</b><em>{{ a.label }}</em>
       </a>
       {% endfor %}
     </div>
-    <div class="dash-legend">
-      <a class="dash-legend-link" href="{% url 'profile_dashboard_section' 'activite' %}?type=posts"><i class="dash-dot dash-dot-posts"></i>Publications</a>
-      <a class="dash-legend-link" href="{% url 'profile_dashboard_section' 'activite' %}?type=interactions"><i class="dash-dot dash-dot-inter"></i>Réactions, commentaires et partages reçus</a>
+    <div class="ix-legend">
+      <a href="{% url 'profile_dashboard_section' 'activite' %}?type=posts"><i style="background:#2fe3b0"></i>Publications</a>
+      <a href="{% url 'profile_dashboard_section' 'activite' %}?type=interactions"><i style="background:#5aa2ff"></i>Réactions, commentaires et partages reçus</a>
     </div>
     {% else %}
-    <p class="dash-empty">Aucune activité enregistrée ces 7 derniers jours.</p>
+    <div class="ix-empty">Aucune activité enregistrée ces 7 derniers jours.</div>
     {% endif %}
-  </div>
+  </section>
 
-  <div class="dash-section"><h2>Vos contenus</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'statuts' %}">{{ stories_count }} statut{{ stories_count|pluralize }} · Voir</a></div>
-  <div class="dash-stats">
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'photos' %}"><strong>{{ photos_count|intcomma }}</strong><span>Publications avec photo</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'videos' %}"><strong>{{ videos_count|intcomma }}</strong><span>Publications avec vidéo</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'audio' %}"><strong>{{ audio_count|intcomma }}</strong><span>Notes vocales publiées</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'reels' %}"><strong>{{ reels_count|intcomma }}</strong><span>Réels publiés</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'statuts-actifs' %}"><strong>{{ active_stories_count|intcomma }}</strong><span>Statuts actifs</span></a>
-    <a class="dash-stat" href="{% url 'profile_dashboard_section' 'statuts' %}"><strong>{{ stories_count|intcomma }}</strong><span>Statuts publiés</span></a>
-  </div>
+  <div class="ix-h"><h2>Vos contenus</h2><a href="{% url 'profile_dashboard_section' 'statuts' %}">{{ stories_count }} statut{{ stories_count|pluralize }} · Voir</a></div>
+  <section class="ix-card">
+    <div class="ix-statsm">
+      <a href="{% url 'profile_dashboard_section' 'photos' %}"><span>Publications avec photo</span><b>{{ photos_count|intcomma }}</b></a>
+      <a href="{% url 'profile_dashboard_section' 'videos' %}"><span>Publications avec vidéo</span><b>{{ videos_count|intcomma }}</b></a>
+      <a href="{% url 'profile_dashboard_section' 'audio' %}"><span>Notes vocales publiées</span><b>{{ audio_count|intcomma }}</b></a>
+      <a href="{% url 'profile_dashboard_section' 'reels' %}"><span>Reels publiés</span><b>{{ reels_count|intcomma }}</b></a>
+      <a href="{% url 'profile_dashboard_section' 'statuts-actifs' %}"><span>Statuts actifs</span><b>{{ active_stories_count|intcomma }}</b></a>
+      <a href="{% url 'profile_dashboard_section' 'statuts' %}"><span>Statuts publiés</span><b>{{ stories_count|intcomma }}</b></a>
+    </div>
+  </section>
 
-  <div class="dash-section"><h2>Publications les plus engageantes</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'publications' %}">{% if top_posts %}{{ top_posts|length }} publication{{ top_posts|length|pluralize }} · Tout voir{% else %}Voir mes publications{% endif %}</a></div>
+  <div class="ix-h"><h2>Publications les plus engageantes</h2><a href="{% url 'profile_dashboard_section' 'publications' %}">{% if top_posts %}{{ top_posts|length }} publication{{ top_posts|length|pluralize }} · Tout voir{% else %}Voir mes publications{% endif %}</a></div>
   {% if top_posts %}
-  <div class="dash-card">
-    {% for post in top_posts %}
-    <a class="dash-post" href="{{ post.get_absolute_url }}">
-      <span class="dash-post-thumb">
-        {% if post.image %}<img src="{{ post.image.url }}" alt="">
-        {% elif post.video %}<svg class="icon"><use href="#i-video"></use></svg>
-        {% elif post.audio %}<svg class="icon"><use href="#i-mic"></use></svg>
-        {% else %}<svg class="icon"><use href="#i-pencil"></use></svg>{% endif %}
-      </span>
-      <span class="dash-post-main">
-        <span class="dash-post-text">{% if post.body %}{{ post.body|truncatechars:96 }}{% elif post.video %}Vidéo publiée le {{ post.created_at|date:"d/m/Y" }}{% elif post.image %}Photo publiée le {{ post.created_at|date:"d/m/Y" }}{% elif post.audio %}Note vocale publiée le {{ post.created_at|date:"d/m/Y" }}{% else %}Publication du {{ post.created_at|date:"d/m/Y" }}{% endif %}</span>
-        <span class="dash-post-meta">{{ post.created_at|date:"d/m/Y" }} · <b>{{ post.nb_reactions }}</b> réaction{{ post.nb_reactions|pluralize }} · <b>{{ post.nb_comments }}</b> commentaire{{ post.nb_comments|pluralize }} · <b>{{ post.nb_shares }}</b> partage{{ post.nb_shares|pluralize }}</span>
-      </span>
-      <span class="dash-post-score"><strong>{{ post.engagement }}</strong><small>interaction{{ post.engagement|pluralize }}</small></span>
-    </a>
-    {% endfor %}
-  </div>
+  <section class="ix-card">
+    <ul class="ix-list">
+      {% for post in top_posts %}
+      <li>
+        <a class="ix-row" href="{{ post.get_absolute_url }}">
+          <span class="ix-postthumb">
+            {% if post.image %}<img src="{{ post.image.url }}" alt="" loading="lazy">
+            {% elif post.video %}<svg class="ic"><use href="#ix-eye"/></svg>
+            {% elif post.audio %}<svg class="ic"><use href="#ix-activity"/></svg>
+            {% else %}<svg class="ic"><use href="#ix-layout"/></svg>{% endif %}
+          </span>
+          <span class="ix-row-main">
+            <b>{% if post.body %}{{ post.body|truncatechars:90 }}{% elif post.video %}Vidéo publiée le {{ post.created_at|date:"d/m/Y" }}{% elif post.image %}Photo publiée le {{ post.created_at|date:"d/m/Y" }}{% elif post.audio %}Note vocale publiée le {{ post.created_at|date:"d/m/Y" }}{% else %}Publication du {{ post.created_at|date:"d/m/Y" }}{% endif %}</b>
+            <span>{{ post.created_at|date:"d/m/Y" }} · {{ post.nb_reactions }} réaction{{ post.nb_reactions|pluralize }} · {{ post.nb_comments }} commentaire{{ post.nb_comments|pluralize }} · {{ post.nb_shares }} partage{{ post.nb_shares|pluralize }}</span>
+          </span>
+          <span class="ix-postscore"><strong>{{ post.engagement }}</strong><small>interaction{{ post.engagement|pluralize }}</small></span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% else %}
-  <div class="dash-card dash-empty-card">
-    <p class="dash-empty">Vous n'avez encore rien publié.</p>
-    <a class="btn btn-small" href="{% url 'post_create' %}">Créer une publication</a>
-  </div>
+  <section class="ix-card">
+    <div class="ix-empty">Vous n'avez encore rien publié.<br><a class="ix-linkbtn" style="margin-top:10px" href="{% url 'post_create' %}">Créer une publication</a></div>
+  </section>
   {% endif %}
 
   {% if recent_followers %}
-  <div class="dash-section"><h2>Derniers abonnés</h2><a class="dash-section-link" href="{% url 'profile_dashboard_section' 'abonnes' %}">{{ followers_count }} au total · Tout voir</a></div>
-  <div class="dash-card">
-    {% for f in recent_followers %}
-    <a class="dash-follower" href="{% url 'profile' f.follower.username %}">
-      <span class="avatar">{% if f.follower.profile.avatar %}<img src="{{ f.follower.profile.avatar.url }}" alt="">{% else %}{{ f.follower.profile.initials }}{% endif %}</span>
-      <span class="dash-follower-main"><strong>{{ f.follower.profile.name }}</strong><small>@{{ f.follower.username }}</small></span>
-      <span class="dash-follower-date">{{ f.created_at|date:"d/m/Y" }}</span>
-    </a>
-    {% endfor %}
-  </div>
+  <div class="ix-h"><h2>Derniers abonnés</h2><a href="{% url 'profile_dashboard_section' 'abonnes' %}">{{ followers_count }} au total · Tout voir</a></div>
+  <section class="ix-card">
+    <ul class="ix-list">
+      {% for f in recent_followers %}
+      <li>
+        <a class="ix-row" href="{% url 'profile' f.follower.username %}">
+          <span class="ix-av">{% if f.follower.profile.avatar %}<img src="{{ f.follower.profile.avatar.url }}" alt="">{% else %}{{ f.follower.profile.initials }}{% endif %}</span>
+          <span class="ix-row-main"><b>{{ f.follower.profile.name }}</b><span>@{{ f.follower.username }}</span></span>
+          <span class="ix-row-r"><time>{{ f.created_at|date:"d/m/Y" }}</time></span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% endif %}
 
-  <div class="dash-section"><h2>Votre profil</h2><a class="dash-section-link" href="{% url 'edit_profile' %}">{{ profile_completion }} % complété · Modifier</a></div>
-  <div class="dash-card">
-    <div class="dash-progress" role="progressbar" aria-valuenow="{{ profile_completion }}" aria-valuemin="0" aria-valuemax="100" aria-label="Profil complété"><i></i></div>
+  <div class="ix-h"><h2>Votre profil</h2><a href="{% url 'edit_profile' %}">{{ profile_completion }} % complété · Modifier</a></div>
+  <section class="ix-card">
+    <div class="ix-prog" role="progressbar" aria-valuenow="{{ profile_completion }}" aria-valuemin="0" aria-valuemax="100" aria-label="Profil complété"><i style="width: {{ profile_completion }}%"></i></div>
     {% for label, done in profile_fields %}
-    <a class="dash-check {% if done %}done{% endif %}" href="{% url 'edit_profile' %}">
-      <span class="dash-check-ico">{% if done %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"></path></svg>{% endif %}</span>
+    <a class="ix-chk {% if done %}done{% endif %}" href="{% url 'edit_profile' %}">
+      <span class="ix-chk-dot">{% if done %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"></path></svg>{% endif %}</span>
       <span>{{ label }}</span>
     </a>
     {% endfor %}
-    <div style="margin-top:12px"><a class="btn btn-small btn-ghost" href="{% url 'edit_profile' %}">Modifier mon profil</a></div>
-  </div>
+    <div style="margin-top:12px"><a class="ix-linkbtn" href="{% url 'edit_profile' %}">Modifier mon profil</a></div>
+  </section>
 
-  <p class="dash-footnote">LineUp ne compte pas encore les vues de profil. Toutes les autres statistiques sont calculées en direct depuis votre activité et ouvrent leur détail.</p>
+  <p class="ix-note">Toutes les statistiques sont calculées en direct depuis votre activité ; touchez une tuile pour en voir le détail réel. LineUp ne compte pas encore les vues de profil.</p>
 </div>
 {% endblock %}

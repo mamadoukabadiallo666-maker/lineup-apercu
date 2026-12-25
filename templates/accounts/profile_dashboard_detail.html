@@ -1,117 +1,76 @@
 {% extends "base.html" %}
 {% load humanize %}
-{% block title %}{{ title }} · Tableau de bord · LineUp{% endblock %}
+{% block title %}{{ title }} · LineUp Insights{% endblock %}
 {% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
 <style>
-.db-page { max-width: 720px; margin: 0 auto; padding-bottom: 24px; color: var(--text); }
-.db-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.db-head { margin: 4px 2px 14px; }
-.db-head h1 { font-size: 1.3rem; line-height: 1.2; margin: 0 0 4px; font-weight: 800; }
-.db-head p { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
-.db-count { font-size: .7rem; color: var(--muted); white-space: nowrap; }
-.db-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
-.db-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: .72rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.db-chip.active { background: rgba(0,168,132,.16); border-color: rgba(0,168,132,.45); color: var(--accent); }
-.db-chip:active { transform: scale(.97); }
-.db-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px; }
-.db-row { display: flex; align-items: center; gap: 9px; padding: 11px 0; border-bottom: 1px solid var(--line); }
-.db-row:last-child { border-bottom: 0; }
-.db-row-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
-.db-row-link:active { opacity: .8; }
-.db-thumb { width: 42px; height: 42px; border-radius: 50%; flex: none; overflow: hidden; background: var(--panel-2); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 800; border: 1px solid var(--line); }
-.db-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.db-thumb .icon { width: 19px; height: 19px; }
-.db-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.db-row-title { font-size: .84rem; font-weight: 600; line-height: 1.28; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.db-row-sub { font-size: .75rem; line-height: 1.32; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.db-row-meta { font-size: .67rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.db-row-side { flex: none; max-width: 92px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.db-badge { font-size: .61rem; line-height: 1.2; padding: 2px 6px; border-radius: 99px; background: rgba(0,168,132,.16); color: var(--accent); font-weight: 700; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.db-when { font-size: .62rem; color: var(--muted); white-space: nowrap; }
-.db-action { padding: 4px 8px; font-size: .67rem; line-height: 1.2; }
-.db-empty { text-align: center; padding: 28px 14px; }
-.db-empty p { margin: 0 0 10px; color: var(--muted); font-size: .85rem; }
-html[data-theme="light"] .db-badge, html[data-theme="light"] .db-chip.active { background: rgba(0,128,105,.12); }
-@media (max-width: 380px) {
-  .db-row-side { max-width: 76px; }
-  .db-thumb { width: 38px; height: 38px; }
-  .db-row-title { font-size: .81rem; }
-}
-
-/* — Rendu professionnel — */
-.db-page { -webkit-font-smoothing: antialiased; }
-.db-head { margin: 2px 2px 14px; }
-.db-head h1 { font-size: 1.44rem; letter-spacing: -.018em; font-weight: 800; }
-.db-card { border-radius: 18px; box-shadow: 0 14px 30px -26px rgba(0,0,0,.8); }
-.db-row { padding: 12px 0; }
-.db-row-title { letter-spacing: -.003em; }
-.db-chip { font-weight: 700; padding: 6px 12px; }
-.db-empty { padding: 32px 14px; }
-html[data-theme="light"] .db-card { box-shadow: 0 12px 24px -22px rgba(11,61,44,.45); }
-
-/* — Style console d'analyse — */
-.db-page { font-variant-numeric: tabular-nums; }
-.db-head { background: #0b2f24; border-radius: 8px; padding: 14px 15px; margin: 0 0 12px; }
-.db-head h1 { color: #fff; font-size: 1.18rem; letter-spacing: -.01em; margin: 0 0 3px; }
-.db-head p { color: #9fc7b8; font-size: .74rem; }
-.db-top { margin-bottom: 8px; }
-.db-top .btn { border-radius: 4px; font-size: .68rem; padding: 5px 9px; }
-.db-count { font-size: .63rem; }
-.db-chip { border-radius: 4px; font-size: .68rem; padding: 5px 10px; }
-.db-card { border-radius: 8px; box-shadow: none; padding: 2px 12px; }
-.db-thumb { border-radius: 8px; }
-.db-badge { border-radius: 4px; }
-html[data-theme="light"] .db-card { box-shadow: none; }
+.ix .ix-row{padding:11px 2px}
+.ix .ix-av{overflow:hidden}
+.ix .ix-av img{width:100%;height:100%;object-fit:cover;display:block}
+.ix .ix-thumb{width:42px;height:42px;border-radius:12px;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(47,227,176,.10);border:1px solid rgba(47,227,176,.16);color:#46f1c3}
+.ix .ix-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ix .ix-thumb svg.ic{width:19px;height:19px}
+.ix .ix-rowlink{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.ix .ix-when{display:block;text-align:right;font-size:.62rem;font-weight:600;color:#8aa296;white-space:nowrap;margin-top:2px}
+.ix .ix-act{display:inline-block;margin-top:5px;padding:5px 10px;border-radius:999px;font-size:.62rem;font-weight:700;color:#04231a;background:linear-gradient(135deg,#4bf3c5,#14b98e);white-space:nowrap}
+.ix .ix-align{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 </style>
-
-<div class="db-page">
-  <div class="db-top">
-    <a class="btn btn-ghost btn-small" href="{{ back_url }}"><svg class="icon"><use href="#i-back"></use></svg> Tableau de bord</a>
-    <span class="db-count">{{ rows|length }} élément{{ rows|length|pluralize }}</span>
-  </div>
-  <div class="db-head">
-    <h1>{{ title }}</h1>
-    <p>{{ subtitle }}</p>
-  </div>
+<div class="ix">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-chart"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights · Mes statistiques</span>
+        <h1>{{ title }}</h1>
+        <span class="ix-sub">{{ subtitle }}</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      <a class="ix-chip" href="{{ back_url }}"><svg class="ic" style="width:12px;height:12px"><use href="#ix-back"/></svg>Retour</a>
+      <span class="ix-chip">{{ rows|length }} élément{{ rows|length|pluralize }}</span>
+    </div>
+  </header>
 
   {% if is_activity %}
-  <div class="db-chips">
-    <a class="db-chip {% if not activity_type and not activity_day %}active{% endif %}" href="{% url 'profile_dashboard_section' 'activite' %}">7 derniers jours</a>
-    <a class="db-chip {% if activity_type == 'posts' %}active{% endif %}" href="{% url 'profile_dashboard_section' 'activite' %}?type=posts">Publications</a>
-    <a class="db-chip {% if activity_type == 'interactions' %}active{% endif %}" href="{% url 'profile_dashboard_section' 'activite' %}?type=interactions">Interactions reçues</a>
-    {% if activity_day %}<span class="db-chip active">Jour : {{ activity_day }}</span><a class="db-chip" href="{% url 'profile_dashboard_section' 'activite' %}">Retirer le jour</a>{% endif %}
-  </div>
+  <nav class="ix-nav" aria-label="Filtres">
+    <a class="{% if not activity_type and not activity_day %}on{% endif %}" href="{% url 'profile_dashboard_section' 'activite' %}">7 derniers jours</a>
+    <a class="{% if activity_type == 'posts' %}on{% endif %}" href="{% url 'profile_dashboard_section' 'activite' %}?type=posts">Publications</a>
+    <a class="{% if activity_type == 'interactions' %}on{% endif %}" href="{% url 'profile_dashboard_section' 'activite' %}?type=interactions">Interactions reçues</a>
+    {% if activity_day %}<span class="ix-chip live"><i></i>Jour : {{ activity_day }}</span><a href="{% url 'profile_dashboard_section' 'activite' %}">Retirer le jour</a>{% endif %}
+  </nav>
   {% endif %}
 
   {% if rows %}
-  <div class="db-card">
-    {% for row in rows %}
-    <div class="db-row">
-      <a class="db-row-link" href="{{ row.url }}">
-        <span class="db-thumb">
-          {% if row.avatar_url %}<img src="{{ row.avatar_url }}" alt="" loading="lazy">
-          {% elif row.icon %}<svg class="icon"><use href="#{{ row.icon }}"></use></svg>
-          {% else %}{{ row.initials }}{% endif %}
+  <section class="ix-card">
+    <ul class="ix-list">
+      {% for row in rows %}
+      <li class="ix-row">
+        <a class="ix-rowlink" href="{{ row.url }}">
+          <span class="ix-thumb">
+            {% if row.avatar_url %}<img src="{{ row.avatar_url }}" alt="" loading="lazy">
+            {% elif row.icon %}<svg class="ic"><use href="#{{ row.icon }}"/></svg>
+            {% else %}{{ row.initials }}{% endif %}
+          </span>
+          <span class="ix-row-main">
+            <b>{{ row.title }}</b>
+            {% if row.subtitle %}<span>{{ row.subtitle }}</span>{% endif %}
+            {% if row.meta %}<span>{{ row.meta }}</span>{% endif %}
+          </span>
+        </a>
+        <span class="ix-row-r">
+          {% if row.badge %}<span class="ix-badge">{{ row.badge }}</span>{% endif %}
+          {% if row.when %}<time class="ix-when">{{ row.when|naturaltime }}</time>{% endif %}
+          {% if row.action_url %}<a class="ix-act" href="{{ row.action_url }}">{{ row.action_label }}</a>{% endif %}
         </span>
-        <span class="db-row-main">
-          <span class="db-row-title">{{ row.title }}</span>
-          {% if row.subtitle %}<span class="db-row-sub">{{ row.subtitle }}</span>{% endif %}
-          {% if row.meta %}<span class="db-row-meta">{{ row.meta }}</span>{% endif %}
-        </span>
-      </a>
-      <div class="db-row-side">
-        {% if row.badge %}<span class="db-badge">{{ row.badge }}</span>{% endif %}
-        {% if row.when %}<span class="db-when">{{ row.when|naturaltime }}</span>{% endif %}
-        {% if row.action_url %}<a class="btn btn-small db-action" href="{{ row.action_url }}">{{ row.action_label }}</a>{% endif %}
-      </div>
-    </div>
-    {% endfor %}
-  </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% else %}
-  <div class="db-card db-empty">
-    <p>Aucun élément pour le moment.</p>
-    <a class="btn btn-small btn-ghost" href="{{ back_url }}">Retour au tableau de bord</a>
-  </div>
+  <section class="ix-card">
+    <div class="ix-empty">Aucun élément pour le moment.<br><a class="ix-linkbtn" style="margin-top:10px" href="{{ back_url }}">Retour à mes statistiques</a></div>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

@@ -54,6 +54,13 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — « Mes statistiques » habillé comme l'administration + situation de chaque membre au Programme Créateurs
+- feed/createurs.py : ma_situation(user) donne la position du membre dans le classement du mois : rang, points, vues, commentaires, réactions, récompense éventuelle, points manquants pour le podium (3e place), progression vers le podium, membre juste devant.
+- accounts/views.py : profile_dashboard ajoute « createurs » au contexte (ma_situation(request.user), sans bloquer la page en cas d'erreur).
+- templates/accounts/profile_dashboard.html : refonte complète au style « LineUp Insights » de l'administration (en-tête, onglets, tuiles KPI, tuiles de chiffres, graphique des 7 jours, listes) et nouveau bloc « Programme Créateurs » : ma position, podium ou retard à combler, récompense prévue, rappel des règles, lien vers le classement public.
+- templates/accounts/profile_dashboard_detail.html : pages de détail (publications, réactions, abonnés, activité…) habillées du même style Insights.
+- Limites : le rang ne concerne que le mois en cours ; « pas encore classé » veut dire aucune publication publique ce mois-ci. Aucune migration.
+
 ### 25/12/2026 — Programme Créateurs : vues comptées et classement mensuel
 - feed/models.py : modèle PostView (post, viewer, day), contrainte unique_post_view_day : une seule vue par personne et par publication et par jour.
 - feed/createurs.py : bornes_du_mois, mois_en_francais, montant_lisible, classement (publications publiques du mois ; points = 1 × vue + 3 × commentaire reçu + 1 × réaction reçue ; égalité : vues puis commentaires), lire_reglages / enregistrer_reglages (réglages dans MonitorSetting : createurs_actif, createurs_prix_1, createurs_prix_2, createurs_prix_3 ; défaut : actif, 150 000 / 100 000 / 50 000 GNF).

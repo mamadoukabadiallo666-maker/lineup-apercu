@@ -550,6 +550,12 @@ def profile_dashboard(request):
         "profile_fields": profile_fields,
         "profile_completion": profile_completion,
     }
+    try:
+        from feed.createurs import ma_situation
+
+        context["createurs"] = ma_situation(user)
+    except Exception:
+        context["createurs"] = None
     return render(request, "accounts/profile_dashboard.html", context)
 
 
