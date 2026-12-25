@@ -1,0 +1,83 @@
+<style>
+.lu-ia-out{margin:8px 0 2px;padding:12px 14px;border:1px solid rgba(47,227,176,.4);border-radius:12px;background:rgba(47,227,176,.06);display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box}
+.lu-ia-out[hidden]{display:none!important}
+.lu-ia-out-head{font-weight:800;font-size:.9rem;color:#eafaf4}
+.lu-ia-out-body{display:flex;flex-direction:column;gap:6px;font-size:.95rem;line-height:1.45;white-space:pre-wrap;color:#eafaf4}
+.lu-ia-choice{text-align:left;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:9px 11px;color:#eafaf4;font:inherit;font-size:.93rem;cursor:pointer}
+.lu-ia-choice:hover{border-color:#2fe3b0}
+.lu-ia-foot{display:flex;gap:8px;flex-wrap:wrap}
+.fb-comment-ia{flex:none;border:1px solid rgba(47,227,176,.45);background:rgba(47,227,176,.12);color:#2fe3b0;border-radius:999px;padding:0 9px;height:34px;font-weight:800;font-size:.78rem;cursor:pointer}
+.lu-ia-launch.is-busy,.fb-post-tool.is-busy,.fb-comment-ia.is-busy{opacity:.55}
+</style>
+<script>
+(function () {
+  if (window.__luIaReady) return;
+  window.__luIaReady = true;
+  var API = '{% url "assistant_api" %}';
+  function csrf() { var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; }
+  function toast(t) { var el = document.getElementById('luToast'); if (el) { el.textContent = t; el.classList.add('show'); clearTimeout(el._iaTimer); el._iaTimer = setTimeout(function () { el.classList.remove('show'); }, 3200); } else { window.alert(t); } }
+  var LABELS = { like: "J'aime", love: "J'adore", haha: "Haha", wow: "Wouah", sad: "Triste", angry: "Grr" };
+  function closeAllOthers(except) { document.querySelectorAll('[data-ia-out]').forEach(function (b) { if (b !== except) b.hidden = true; }); }
+  function placeBox(zone) {
+    var box = zone.querySelector('[data-ia-out]');
+    if (box) return box;
+    box = document.createElement('div'); box.className = 'lu-ia-out'; box.setAttribute('data-ia-out', '');
+    if (zone.tagName === 'FORM' && zone.parentNode) { zone.parentNode.insertBefore(box, zone.nextSibling); }
+    else { zone.appendChild(box); }
+    return box;
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-ia-run]') : null;
+    if (!btn) return;
+    e.preventDefault();
+    var action = btn.getAttribute('data-ia-run');
+    var zone = btn.closest('[data-ia-zone]') || btn.closest('.fb-post') || btn.closest('form') || document.body;
+    var field = zone.querySelector('textarea[name="body"], input[name="body"], textarea');
+    var context = btn.getAttribute('data-ia-context') || '';
+    var text = '';
+    if (action === 'reaction' || action === 'commenter') { text = (context || (field ? field.value : '')).trim(); }
+    else { text = field ? field.value.trim() : ''; }
+    if (!text) { toast(action === 'reaction' ? 'Cette publication n\'a pas de texte à analyser.' : 'Écris d\'abord un texte.'); if (field) field.focus(); return; }
+    var question = action === 'reaction' ? 'Demander à l\'assistant IA une réaction conseillée pour cette publication ? Le texte sera envoyé à Google (Gemini).' : (action === 'commenter' ? 'Demander à l\'assistant IA trois commentaires possibles ? Le texte de la publication sera envoyé à Google (Gemini).' : 'Envoyer ce texte à l\'assistant IA (Google Gemini) pour l\'améliorer ?');
+    if (!window.confirm(question)) return;
+    btn.disabled = true; btn.classList.add('is-busy');
+    fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ action: action, text: text, accord: true }) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'L\'assistant n\'a pas pu répondre.' }; }); })
+      .then(function (d) {
+        btn.disabled = false; btn.classList.remove('is-busy');
+        if (!d.ok) { toast(d.error || 'L\'assistant n\'a pas pu répondre.'); return; }
+        if (action === 'reaction') {
+          var kind = String(d.result || 'like').trim().toLowerCase();
+          var label = LABELS[kind] || LABELS.like;
+          var art = btn.closest('.fb-post') || zone;
+          var menu = btn.closest('[data-pm-menu]'); if (menu) menu.hidden = true;
+          if (window.confirm('Réaction conseillée par l\'assistant : ' + label + '. Appliquer cette réaction ?')) {
+            var choice = art.querySelector('[data-rxn-kind="' + kind + '"]');
+            if (choice) { choice.click(); } else { toast('Ouvre la liste des réactions pour choisir « ' + label + ' ».'); }
+          }
+          return;
+        }
+        var box = placeBox(zone); closeAllOthers(box); box.hidden = false; box.innerHTML = '';
+        var head = document.createElement('div'); head.className = 'lu-ia-out-head'; head.textContent = action === 'commenter' ? 'Commentaires proposés par l\'assistant' : 'Texte proposé par l\'assistant'; box.appendChild(head);
+        var body = document.createElement('div'); body.className = 'lu-ia-out-body'; box.appendChild(body);
+        var foot = document.createElement('div'); foot.className = 'lu-ia-foot';
+        var no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn-small btn-ghost'; no.textContent = 'Fermer'; no.addEventListener('click', function () { box.hidden = true; });
+        if (action === 'ameliorer') {
+          body.textContent = d.result;
+          var use = document.createElement('button'); use.type = 'button'; use.className = 'btn btn-small'; use.textContent = 'Utiliser ce texte';
+          use.addEventListener('click', function () { if (field) { field.value = d.result; field.dispatchEvent(new Event('input', { bubbles: true })); field.focus(); } box.hidden = true; });
+          foot.appendChild(use); foot.appendChild(no); box.appendChild(foot);
+        } else {
+          var lines = String(d.result || '').split(/\n+/).map(function (l) { return l.replace(/^\s*\d+\s*[.)-]\s*/, '').trim(); }).filter(function (l) { return l.length > 0; });
+          lines.slice(0, 3).forEach(function (l) {
+            var c = document.createElement('button'); c.type = 'button'; c.className = 'lu-ia-choice'; c.textContent = l;
+            c.addEventListener('click', function () { if (field) { field.value = l; field.focus(); } box.hidden = true; });
+            body.appendChild(c);
+          });
+          foot.appendChild(no); box.appendChild(foot);
+        }
+      })
+      .catch(function () { btn.disabled = false; btn.classList.remove('is-busy'); toast('Impossible de joindre l\'assistant pour le moment.'); });
+  });
+})();
+</script>
