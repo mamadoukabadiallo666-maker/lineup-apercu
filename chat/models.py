@@ -230,7 +230,7 @@ class Call(models.Model):
 
 
 class GroupCall(models.Model):
-    """Salle d'appel audio ou vidéo pour tout un groupe (Jitsi Meet)."""
+    """Appel audio ou vidéo de groupe, en direct entre les membres (WebRTC)."""
 
     KIND_CHOICES = [("audio", "Audio"), ("video", "Vidéo")]
     STATUS_CHOICES = [("active", "En cours"), ("ended", "Terminé")]
@@ -256,3 +256,78 @@ class GroupCall(models.Model):
 
     def __str__(self):
         return f"Appel {self.kind} · {self.conversation} · {self.room}"
+
+
+class GroupCallInvite(models.Model):
+    """Invitation d'un membre du groupe à un appel de groupe."""
+
+    STATE_CHOICES = [
+        ("invited", "Invité"),
+        ("accepted", "A rejoint"),
+        ("declined", "Refusé"),
+    ]
+    call = models.ForeignKey(
+        GroupCall, on_delete=models.CASCADE, related_name="invitations"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="group_call_invitations",
+    )
+    state = models.CharField("état", max_length=10, choices=STATE_CHOICES, default="invited")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "invitation d'appel de groupe"
+        verbose_name_plural = "invitations d'appel de groupe"
+        unique_together = ("call", "user")
+
+
+class GroupCallMember(models.Model):
+    """Session active d'un participant dans un appel de groupe (une par page ouverte)."""
+
+    call = models.ForeignKey(
+        GroupCall, on_delete=models.CASCADE, related_name="members"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="group_call_sessions",
+    )
+    joined_at = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField(default=timezone.now)
+    left_at = models.DateTimeField(null=True, blank=True)
+    mic_on = models.BooleanField(default=True)
+    cam_on = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "participant à un appel de groupe"
+        verbose_name_plural = "participants à un appel de groupe"
+        ordering = ["id"]
+
+
+class GroupCallSignal(models.Model):
+    """Message de signalisation WebRTC (offre, réponse, candidat ICE) entre deux membres."""
+
+    KIND_CHOICES = [("offer", "Offre"), ("answer", "Réponse"), ("ice", "Candidat")]
+    call = models.ForeignKey(
+        GroupCall, on_delete=models.CASCADE, related_name="signals"
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="group_call_signals_sent",
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="group_call_signals_received",
+    )
+    kind = models.CharField("type", max_length=10, choices=KIND_CHOICES)
+    payload = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "signal d'appel de groupe"
+        verbose_name_plural = "signaux d'appel de groupe"
+        indexes = [models.Index(fields=["call", "recipient", "id"])]
