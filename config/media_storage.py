@@ -38,7 +38,7 @@ def db_config_from_model(conf):
     secret = decrypt_password(conf.secret_enc)
     if not (conf.bucket and conf.endpoint and conf.access_key_id and secret):
         return None
-    endpoint = conf.endpoint.strip().replace(".storage.supabase.co", ".supabase.co")
+    endpoint = conf.endpoint.strip()
     return {
         "bucket_name": conf.bucket.strip(),
         "endpoint_url": endpoint,
