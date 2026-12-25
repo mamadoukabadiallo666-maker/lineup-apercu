@@ -2805,7 +2805,7 @@ def admin_monitor_export(request):
 
 @login_required
 def assistant_home(request):
-    """Assistant LineUp : aide à écrire, traduire, proposer des réponses (IA Google Gemini)."""
+    """Assistant LineUp : aider à écrire, traduire, proposer des réponses, répondre aux questions sur LineUp (IA Google Gemini)."""
     from . import assistant as ia
 
     result = ""
@@ -2831,7 +2831,7 @@ def assistant_home(request):
                 count = int(cache.get(limit_key, 0) or 0)
                 if count >= 40:
                     raise ia.AssistantError("Tu as atteint la limite de l'assistant pour cette heure. Réessaie un peu plus tard.")
-                result, used = ia.assistant_action(action, text_value, langue_value)
+                result, used = ia.assistant_action(action, text_value, langue_value, est_admin=bool(request.user.is_staff))
                 if used:
                     langue_value = used
                 cache.set(limit_key, count + 1, 3600)
@@ -2850,6 +2850,7 @@ def assistant_home(request):
             "langue_value": langue_value,
             "langues": ia.LANGUES,
             "configured": ia.assistant_configured(),
+            "est_admin": bool(request.user.is_staff),
         },
     )
 
