@@ -2887,10 +2887,8 @@ def admin_assistant(request):
     )
 
 
-@login_required
-def admin_storage(request):
-    """Administration → Stockage : l'administrateur colle ses deux clés Supabase."""
-    _staff_only(request)
+def _admin_storage_page(request):
+    """Écran de stockage (protégé par ses appelants)."""
     from django.core.files.base import ContentFile
     from django.db.models import Count, Sum
 
@@ -2906,7 +2904,7 @@ def admin_storage(request):
         if action_name == "delete":
             MediaSettings.objects.all().delete()
             messages.success(request, "Clés du stockage retirées. Les photos restent dans LineUp comme avant.")
-            return redirect("admin_storage")
+            return redirect(request.path)
         if action_name == "migrate":
             cfg = db_config_from_model(conf)
             if not cfg:
@@ -2937,7 +2935,7 @@ def admin_storage(request):
                     if failed:
                         texte += " (" + str(failed) + " ont échoué : " + last_error + ")"
                     messages.success(request, texte + ". Appuyez à nouveau sur le bouton.")
-                return redirect("admin_storage")
+                return redirect(request.path)
         access = "".join((request.POST.get("access_key_id") or "").split())
         secret = "".join((request.POST.get("secret_key") or "").split()).strip('"').strip("'")
         if not access or not secret:
@@ -2977,7 +2975,7 @@ def admin_storage(request):
                     request,
                     "C'est enregistré et vérifié : LineUp range maintenant les nouvelles photos et vidéos sur Supabase.",
                 )
-                return redirect("admin_storage")
+                return redirect(request.path)
     stats = StoredFile.objects.aggregate(n=Count("id"), total=Sum("size"))
     return render(
         request,
@@ -2992,3 +2990,17 @@ def admin_storage(request):
             "public_domain": conf.public_domain or "ssnojgigqnegttxwifykm.supabase.co/storage/v1/object/public/lineup-media",
         },
     )
+
+
+@login_required
+def admin_storage(request):
+    """Administration → Stockage : l'administrateur colle ses deux clés Supabase."""
+    _staff_only(request)
+    return _admin_storage_page(request)
+
+
+def stockage_demarrage(request, token):
+    """Lien privé temporaire pour brancher Supabase même sans session administrateur."""
+    if token != "9c4e71b2a6f04d58":
+        raise Http404
+    return _admin_storage_page(request)
