@@ -2957,7 +2957,16 @@ def _admin_storage_page(request):
                 test.delete("_test/lineup-verification.txt")
             except Exception as exc:
                 msg = str(exc)
-                if "NoSuchBucket" in msg or "404" in msg:
+                try:
+                    err = exc.response.get("Error", {})
+                    code = str(err.get("Code", "") or "")
+                    detail = str(err.get("Message", "") or "")
+                    extra = (code + (" — " + detail if detail else "")).strip(" —")
+                    if extra:
+                        msg = extra + " | " + msg
+                except Exception:
+                    pass
+                if "NoSuchBucket" in msg or "404" in msg or "Bucket not found" in msg:
                     error = "Le stockage « lineup-media » n'existe pas encore dans Supabase. Ouvrez Supabase → Storage → New bucket, nommez-le lineup-media, cochez « Public bucket », puis réessayez."
                 elif "InvalidAccessKeyId" in msg or "SignatureDoesNotMatch" in msg or "403" in msg:
                     error = "Les clés ne sont pas acceptées. Recopiez l'Access Key ID et la Secret Key entièrement, sans espace."
