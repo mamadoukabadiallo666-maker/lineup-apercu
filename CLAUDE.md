@@ -52,21 +52,30 @@ Ne jamais mettre de secret (.env, DATABASE_URL, clés Brevo/Neon/Render/Firebase
 - accounts/monitoring.py : ensure_monitor_tables, log_monitor, record_error, sample_service, maintenance_on/set_maintenance, restore_backup, QUOTA_BYTES = 500 Mo.
 - accounts/backup.py : sauvegarde quotidienne (dumpdata gzip envoyée par e-mail en parties).
 - notifications/ : notifications internes + push Android (Firebase).
+- chat/models.py : Conversation, Participant, Message, MessageReaction, Call, GroupCall, GroupCallInvite, GroupCallMember, GroupCallSignal (appels de groupe).
+- chat/views.py : discussions, groupes, messages + appels privés et appels de groupe (group_call, group_call_incoming, group_call_room, group_call_state, group_call_signal, group_call_leave, group_call_decline, group_call_end).
+- static/js/group_calls.js et static/js/group_ring.js : salle d'appel de groupe (WebRTC en maillage) et sonnerie ; templates/chat/group_room.html.
+- config/media_storage.py : stockage des médias sur Supabase Storage (MediaStorage, SupabaseRestStorage, build_s3_storage) ; réglage dans /administration/stockage/ (vue admin_storage, templates/accounts/admin_storage.html) ; commande accounts/management/commands/migrer_medias.py pour copier les anciens médias.
 - templates/accounts/admin_*.html : écrans d'administration ; templates/base.html : menu LineUp.
 - static/lu-surveillance.txt : marqueur de version déployée.
 
 ## Administration (staff uniquement)
 
-- /admin/ (Django), /administration/statistiques/ (+ globe, pays, jour), /administration/emails/, /administration/notifications/, /administration/sauvegarde/, /administration/base-de-donnees/ (+ /services/), /administration/securite/, /administration/surveillance/ (+ /export/).
+- /admin/ (Django), /administration/statistiques/ (+ globe, pays, jour), /administration/emails/, /administration/notifications/, /administration/sauvegarde/, /administration/base-de-donnees/ (+ /services/), /administration/securite/, /administration/surveillance/ (+ /export/), /administration/stockage/ (stockage des photos sur Supabase).
 - Surveillance : centre d'alertes (compteur dans le menu), modération des signalements (classer, avertir, désactiver/réactiver), sessions actives (déconnexion à distance), erreurs 500 et pages lentes (>2,5 s), journal des actions admin, disponibilité/latence/barres, taille base sur 500 Mo avec alerte à 80 %, mode urgence (page maintenance aux visiteurs, accès staff conservé), restauration d'une sauvegarde .txt/.gz/.json, export CSV.
 - Sécurité : 9 règles du bouclier, blocages IP et déblocage, test d'alerte avec résultat détaillé (e-mail + notification).
 - Base de données : état réel, latence, tables, lignes, taille, sauvegardes, services Render/Neon/GitHub/Brevo/sauvegarde (rafraîchi toutes les 15 s).
 
+## Appels de groupe et stockage (livrés le 25/12/2026)
+
+- Appels de groupe audio/vidéo : les icônes téléphone et caméra d'un groupe lancent une salle ; tous les autres membres reçoivent une sonnerie dans LineUp (« Rejoindre le groupe » / « Refuser ») et une notification avec bouton ; un bandeau « Rejoindre l'appel » reste en haut de la discussion tant que la salle est active ; micro, caméra, Quitter ; le créateur peut terminer pour tous. Le son et l'image passent directement entre les téléphones (WebRTC en maillage) ; le serveur ne sert qu'aux signaux. Jitsi a été retiré : ne pas le réintroduire.
+- Stockage des médias : les nouveaux fichiers (photos, vidéos, notes vocales) partent sur Supabase Storage dès que l'administrateur a collé ses clés dans LineUp (/administration/stockage/) ; les anciens fichiers restent dans Neon (StoredFile) et restent lisibles ; commande migrer_medias pour les copier.
+- Ne plus créer de page temporaire de réglage du pays : /parametres/pays/ a été supprimée le 25/12/2026 ; le pays est détecté automatiquement.
+
 ## Limites connues et chantiers à venir
 
-- Appel audio/vidéo de groupe à plusieurs : pas encore fait ; les icônes d'un groupe ouvrent les paramètres.
-- Page temporaire /parametres/pays/ à retirer proprement un jour.
 - Domaine personnalisé et Cloudflare : pas achetés à ce jour.
+- Appels de groupe : maillage direct entre téléphones, prévu pour de petits groupes ; la qualité dépend de la connexion de chaque participant.
 - Render gratuit s'endort après 15 min sans visite ; UptimeRobot appelle /sante/ toutes les 5 min. Passage payant « always on » non pris.
 - Quota Neon 5 Go/mois : éviter les requêtes inutiles, surveiller le pourcentage.
 - Le test d'alerte e-mail n'est pas le canal fiable ; s'appuyer sur le centre d'alertes interne et les notifications/push. La sauvegarde passe par le service e-mail.

@@ -1,6 +1,6 @@
 # LineUp — état du projet et journal de passation
 
-Dernière mise à jour : 24/12/2026 (fil façon Facebook : options de publication, masquage, sourdine, suggestions et statuts dans le fil).
+Dernière mise à jour : 25/12/2026 (appels de groupe audio/vidéo, stockage des médias sur Supabase, retrait de la page temporaire « Pays »).
 
 ## Vision
 
@@ -14,7 +14,7 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 - Marqueur public de version : https://lineup-66lo.onrender.com/static/lu-surveillance.txt (contient « LineUp surveillance active 2026-12-23 »).
 - Base gratuite Neon : 5 Go de transfert/mois ; 83 % utilisés le 22/12/2026 (4,2 Go). Taille de la base suivie par ServiceSample (seuil 500 Mo, alerte à 80 %).
 - Sauvegarde : chaque nuit vers 3 h, dumpdata complet compressé .json.gz envoyé par e-mail (Gmail via Brevo) en plusieurs parties .txt. La restauration se fait depuis Administration → Surveillance en déposant le fichier reçu.
-- Médias stockés en base (StoredFile dans Neon). Application Android : APK LineUp 1.8 sur le dépôt lineup-android.
+- Médias : les nouveaux fichiers partent sur Supabase Storage (config/media_storage.py, compatible S3) dès que l'administrateur a collé ses clés dans /administration/stockage/ ; les anciens fichiers restent dans Neon (StoredFile) et restent lisibles. Copie des anciens médias : commande python manage.py migrer_medias. Application Android : APK LineUp 1.8 sur le dépôt lineup-android.
 
 ## Fonctionnalités en service (23/12/2026)
 
@@ -22,7 +22,7 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 - Fil : publications texte/photo/vidéo/note vocale, audience publique/amis/privée, 6 réactions, commentaires, partages, enregistrements. Fil vivant façon Facebook : toucher l'icône « Fil » actualise et remonte en haut, glisser vers le bas actualise, les nouvelles publications arrivent seules (pastille « N nouvelles publications » quand on lit plus bas), défilement infini pour les plus anciennes, ordre du plus récent au plus ancien.
 - Statuts 24 h, Reels, vidéos jusqu'à 120 Mo, directs avec rediffusion.
 - Messagerie : discussions privées et groupes (rôles, description, invitation, muet, réponses, réactions, épinglage, « en train d'écrire », ✓✓ Vu), pièces jointes.
-- Appels audio/vidéo à deux. Pas d'appel de groupe (limite).
+- Appels audio/vidéo à deux, et appels de groupe audio/vidéo (depuis le 25/12/2026) : n'importe quel membre touche l'icône téléphone ou caméra du groupe ; tous les autres membres reçoivent une sonnerie dans LineUp (« Rejoindre le groupe » / « Refuser ») et une notification avec bouton ; un bandeau « Rejoindre l'appel » reste en haut de la discussion tant que la salle est active ; micro, caméra, Quitter ; le créateur peut terminer l'appel pour tout le monde. Le son et l'image passent directement entre les téléphones (WebRTC en maillage) ; LineUp ne sert qu'à les mettre en relation. Jitsi a été retiré.
 - Pages, événements, marketplace, notifications internes et push Android (Firebase), son LineUp.
 - Administration : statistiques (pays, actifs 1/7/30 j, courbe 14 j), globe 3D, e-mails, notifications push, sauvegarde, base de données, sécurité, surveillance.
 - Bouclier de sécurité dans le middleware : blocage IP, anti-force brute, scans, injections, rafales, exfiltration, pages 404 en série ; alerte e-mail + notification ; journal des incidents avec source/appareil/défense.
@@ -37,19 +37,38 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 - /administration/base-de-donnees/ et /administration/base-de-donnees/services/ (JSON)
 - /administration/securite/
 - /administration/surveillance/ et /administration/surveillance/export/ (CSV)
+- /administration/stockage/ → Stockage des photos (Supabase)
+- /discussions/<pk>/appel-groupe/ → salle d'appel de groupe ; /appels/groupe/<salle>/(etat|signal|quitter|refus|fin)/ ; /appels/groupe/sonnerie/
 
 ## Limites connues
 
-- Appels de groupe audio/vidéo non faits.
-- Page temporaire /parametres/pays/ à retirer.
 - Domaine personnalisé + Cloudflare non achetés.
 - Render gratuit : veille après 15 min sans visite, réveil ~1 min ; UptimeRobot surveille /sante/ toutes les 5 min.
 - Quota Neon élevé le 22/12/2026 (83 %) : économiser les transferts (photos en cache, sauvegarde moins fréquente, vidéos non préchargées).
 - Test d'alerte e-mail non fiable : s'appuyer sur les notifications internes/push et le centre d'alertes.
 - Restauration possiblement longue (fichier volumineux, timeout 60 s).
 - Le CUA (navigation navigateur de Twin) a une limite temporaire ; vérifier le déploiement avec /sante/ et le marqueur statique suffit pour le code public.
+- Appels de groupe : maillage direct entre téléphones (WebRTC), prévu pour de petits groupes ; la qualité dépend de la connexion de chaque participant.
+- Stockage : les fichiers déjà dans Neon ne sont pas copiés automatiquement sur Supabase (commande migrer_medias).
 
 ## Journal des évolutions
+
+### 25/12/2026 — Appels de groupe audio/vidéo (moteur LineUp) et barres fixes
+- Dernier commit du jour sur main : d3ad1be.
+- chat/models.py : GroupCall, GroupCallInvite, GroupCallMember, GroupCallSignal (salles d'appel de groupe, participants, signaux).
+- chat/views.py : group_call, group_call_incoming, group_call_room, group_call_state, group_call_signal, group_call_leave, group_call_decline, group_call_end. Routes dans chat/urls.py : /discussions/<pk>/appel-groupe/, /appels/groupe/sonnerie/, /appels/groupe/<salle>/(etat|signal|quitter|refus|fin)/.
+- static/js/group_calls.js et static/js/group_ring.js ; templates/chat/group_room.html.
+- Fonctionnement : les icônes téléphone et caméra d'un groupe lancent une salle audio ou vidéo ; les autres membres reçoivent une sonnerie dans LineUp (« Rejoindre le groupe » / « Refuser ») et une notification avec bouton ; un bandeau « Rejoindre l'appel » reste en haut de la discussion tant que la salle est active ; micro, caméra, Quitter ; le créateur peut terminer pour tous. Le son et l'image passent directement entre les téléphones (WebRTC en maillage) ; le serveur ne sert qu'aux signaux.
+- Un premier essai par Jitsi (25/12) a été retiré le jour même : plus aucune trace de Jitsi dans le code.
+- Fil : la barre du haut (LineUp, recherche, notifications, menu) et la barre du bas restent fixes quand on fait défiler.
+- Tests : appels vocaux et vidéo de groupe validés par l'utilisateur sur son téléphone à plusieurs participants ; /sante/ répond status ok, database ok.
+
+### 25/12/2026 — Stockage des photos et vidéos sur Supabase, retrait de la page « Pays »
+- Page temporaire /parametres/pays/ supprimée (route, vue et gabarit) ; le pays est de nouveau détecté automatiquement à l'inscription.
+- config/media_storage.py : MediaStorage, SupabaseRestStorage (API REST Supabase), build_s3_storage, upload_bytes. Les nouveaux fichiers (photos, vidéos, notes vocales) partent sur Supabase Storage dès que l'administrateur a collé ses clés dans LineUp.
+- accounts : vue admin_storage et gabarit templates/accounts/admin_storage.html à /administration/stockage/ (« Stockage des photos » : état, statistiques, réglage des clés).
+- accounts/management/commands/migrer_medias.py : copie des anciens médias de Neon vers Supabase. Les anciennes pièces restent lisibles sans migration.
+- Tests : « Stockage actif » confirmé dans LineUp ; /sante/ répond status ok, database ok. La copie des anciens médias se suit par le compteur restant dans /administration/stockage/.
 
 ### 24/12/2026 — LineUp en mode léger (peu de données)
 - Demande : pouvoir ouvrir LineUp avec une très petite quantité de données.
