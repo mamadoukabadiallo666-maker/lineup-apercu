@@ -262,10 +262,12 @@ def report_post(request, pk):
     return _safe_next_path(request)
 
 
-def _suggestions_for(user, limit=3):
-    """Personnes que vous pourriez connaître, comme dans le fil de Facebook."""
+def _suggestions_for(user, limit=5):
+    """Personnes que vous pourriez connaître : d'abord les amis de vos amis."""
     if not user.is_authenticated:
         return []
+    from collections import Counter
+
     amis = set(friend_ids(user))
     caches = set(blocked_user_ids(user))
     demandes = set(
@@ -274,23 +276,51 @@ def _suggestions_for(user, limit=3):
         Friendship.objects.filter(addressee=user).values_list("requester_id", flat=True)
     )
     exclus = {user.pk} | amis | caches | demandes
-    base = (
-        User.objects.filter(is_active=True)
-        .exclude(pk__in=exclus)
-        .select_related("profile")
-    )
-    ville = (getattr(getattr(user, "profile", None), "city", "") or "").strip()
     choisis = []
     vus = set()
-    if ville:
-        for personne in base.filter(profile__city__iexact=ville)[:limit]:
-            choisis.append(personne)
-            vus.add(personne.pk)
+    # 1) Les amis de mes amis, classés par nombre d'amis en commun.
+    if amis:
+        compte = Counter()
+        liens = (
+            Friendship.objects.filter(status=Friendship.ACCEPTED)
+            .filter(Q(requester_id__in=amis) | Q(addressee_id__in=amis))
+            .values_list("requester_id", "addressee_id")
+        )
+        for a_id, b_id in liens:
+            if a_id in amis and b_id not in exclus:
+                compte[b_id] += 1
+            if b_id in amis and a_id not in exclus:
+                compte[a_id] += 1
+        ordre = [
+            pk for pk, _n in sorted(compte.items(), key=lambda item: (-item[1], item[0]))
+        ][:limit]
+        par_pk = {
+            p.pk: p
+            for p in User.objects.filter(pk__in=ordre, is_active=True).select_related("profile")
+        }
+        for pk in ordre:
+            personne = par_pk.get(pk)
+            if personne is not None:
+                personne.amis_communs = compte[pk]
+                choisis.append(personne)
+                vus.add(pk)
+    # 2) À défaut : même ville, puis derniers inscrits.
     if len(choisis) < limit:
-        for personne in base.exclude(pk__in=vus).order_by("-date_joined")[
-            : limit - len(choisis)
-        ]:
-            choisis.append(personne)
+        base = (
+            User.objects.filter(is_active=True)
+            .exclude(pk__in=exclus | vus)
+            .select_related("profile")
+        )
+        ville = (getattr(getattr(user, "profile", None), "city", "") or "").strip()
+        if ville:
+            for personne in base.filter(profile__city__iexact=ville)[: limit - len(choisis)]:
+                personne.amis_communs = 0
+                choisis.append(personne)
+                vus.add(personne.pk)
+        if len(choisis) < limit:
+            for personne in base.exclude(pk__in=vus).order_by("-date_joined")[: limit - len(choisis)]:
+                personne.amis_communs = 0
+                choisis.append(personne)
     return choisis
 
 
