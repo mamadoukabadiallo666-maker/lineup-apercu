@@ -2893,7 +2893,7 @@ def _admin_storage_page(request):
     from django.db.models import Count, Sum
 
     from config.mail_backend import encrypt_password
-    from config.media_storage import build_s3_storage, db_config_from_model, upload_bytes
+    from config.media_storage import build_storage, db_config_from_model, upload_bytes
 
     from .models import MediaSettings, StoredFile
 
@@ -2910,7 +2910,7 @@ def _admin_storage_page(request):
             if not cfg:
                 error = "Enregistrez d'abord vos deux clés, puis réessayez."
             else:
-                storage = build_s3_storage(cfg)
+                storage = build_storage(cfg)
                 copied = 0
                 failed = 0
                 last_error = ""
@@ -2918,7 +2918,8 @@ def _admin_storage_page(request):
                     name = rec.name
                     try:
                         upload_bytes(storage, name, bytes(rec.content), rec.content_type or None)
-                        storage.connection.meta.client.head_object(Bucket=storage.bucket_name, Key=name)
+                        if not storage.exists(name):
+                            raise RuntimeError("Le fichier copié n'a pas été retrouvé sur Supabase.")
                         StoredFile.objects.filter(pk=rec.pk).delete()
                         copied += 1
                     except Exception as exc:
@@ -2936,25 +2937,27 @@ def _admin_storage_page(request):
                         texte += " (" + str(failed) + " ont échoué : " + last_error + ")"
                     messages.success(request, texte + ". Appuyez à nouveau sur le bouton.")
                 return redirect(request.path)
-        access = "".join((request.POST.get("access_key_id") or "").split())
-        secret = "".join((request.POST.get("secret_key") or "").split()).strip('"').strip("'")
-        if not access or not secret:
-            error = "Collez l'Access Key ID et la Secret Key, tous les deux."
+        service_key = "".join((request.POST.get("service_key") or "").split()).strip('"').strip("'")
+        if not service_key:
+            error = "Collez la clé service_role copiée dans Supabase."
+        elif not (service_key.startswith("eyJ") or service_key.startswith("sb_secret_")):
+            error = "Cette clé ne ressemble pas à la clé service_role. Copiez la valeur affichée à côté de service_role dans Supabase (elle commence par eyJ ou sb_secret_)."
         else:
             candidate = MediaSettings(
                 bucket=conf.bucket or MediaSettings._meta.get_field("bucket").default,
                 endpoint=conf.endpoint or MediaSettings._meta.get_field("endpoint").default,
                 region=conf.region or "eu-central-1",
                 public_domain=conf.public_domain or MediaSettings._meta.get_field("public_domain").default,
-                access_key_id=access,
-                secret_enc=encrypt_password(secret),
+                access_key_id="service-role",
+                secret_enc=encrypt_password(service_key),
             )
             cfg = db_config_from_model(candidate)
             try:
-                test = build_s3_storage(cfg)
-                upload_bytes(test, "_test/lineup-verification.txt", b"LineUp", "text/plain")
-                test.connection.meta.client.head_object(Bucket=test.bucket_name, Key="_test/lineup-verification.txt")
-                test.connection.meta.client.delete_object(Bucket=test.bucket_name, Key="_test/lineup-verification.txt")
+                test = build_storage(cfg)
+                upload_bytes(test, "lineup-verification.txt", b"LineUp", "text/plain")
+                if not test.exists("lineup-verification.txt"):
+                    raise RuntimeError("Le fichier de test n'a pas été retrouvé après l'envoi.")
+                test.delete("lineup-verification.txt")
             except Exception as exc:
                 msg = str(exc)
                 try:
@@ -2968,8 +2971,8 @@ def _admin_storage_page(request):
                     pass
                 if "NoSuchBucket" in msg or "404" in msg or "Bucket not found" in msg:
                     error = "Le stockage « lineup-media » n'existe pas encore dans Supabase. Ouvrez Supabase → Storage → New bucket, nommez-le lineup-media, cochez « Public bucket », puis réessayez."
-                elif "InvalidAccessKeyId" in msg or "SignatureDoesNotMatch" in msg or "403" in msg:
-                    error = "Les clés ne sont pas acceptées. Recopiez l'Access Key ID et la Secret Key entièrement, sans espace."
+                elif "InvalidAccessKeyId" in msg or "SignatureDoesNotMatch" in msg or "403" in msg or "401" in msg or "InvalidJwt" in msg or "Unauthorized" in msg:
+                    error = "La clé service_role n'est pas acceptée. Recopiez-la entièrement avec le bouton Copier de Supabase, sans espace."
                 else:
                     error = "Connexion à Supabase impossible : " + msg[:160]
             if not error:
@@ -2977,7 +2980,7 @@ def _admin_storage_page(request):
                 conf.endpoint = candidate.endpoint
                 conf.region = candidate.region
                 conf.public_domain = candidate.public_domain
-                conf.access_key_id = access
+                conf.access_key_id = "service-role"
                 conf.secret_enc = candidate.secret_enc
                 conf.save()
                 messages.success(

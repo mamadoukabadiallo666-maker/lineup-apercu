@@ -52,18 +52,14 @@
     <div class="ix-card-h">
       <div>
         <h3>Brancher votre espace Supabase</h3>
-        <p>Collez ici les deux clés copiées depuis Supabase. LineUp les chiffre, les enregistre et les vérifie tout de suite. Vous n'avez rien à faire dans Render.</p>
+        <p>Collez ici la clé <strong>service_role</strong> copiée depuis Supabase. LineUp la chiffre, l'enregistre et vérifie tout de suite. Vous n'avez rien à faire dans Render.</p>
       </div>
     </div>
     <form method="post" class="ix-mailform" autocomplete="off">{% csrf_token %}
       <div class="ix-field">
-        <label for="id_access_key_id">Access Key ID</label>
-        <input id="id_access_key_id" name="access_key_id" type="text" inputmode="latin" placeholder="Collez ici l'Access Key ID" autocomplete="off" autocapitalize="none" spellcheck="false">
-      </div>
-      <div class="ix-field">
-        <label for="id_secret_key">Secret Key</label>
-        <input id="id_secret_key" name="secret_key" type="password" placeholder="Collez ici la Secret Key" autocomplete="off" autocapitalize="none" spellcheck="false">
-        <small>Ces deux valeurs sont dans Supabase → <strong>Storage</strong> → <strong>Settings</strong> → <strong>S3 Access Keys</strong>. Elles sont chiffrées et ne sont jamais réaffichées.</small>
+        <label for="id_service_key">Clé service_role (secrète)</label>
+        <input id="id_service_key" name="service_key" type="password" placeholder="Collez ici la clé service_role" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <small>Dans Supabase : <a class="ix-link" href="https://supabase.com/dashboard/project/ssnojgigqnegttxwifykm/settings/api-keys" target="_blank" rel="noopener">ouvrir mes clés API</a> → onglet « Legacy anon, service_role API keys » → afficher <strong>service_role</strong> → bouton <strong>Copier</strong>. LineUp la chiffre et ne la réaffiche jamais.</small>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px">
         <button class="ix-btn" type="submit" name="action" value="save">Enregistrer et vérifier</button>
@@ -77,7 +73,7 @@
     <div class="ix-card-h">
       <div>
         <h3>Copier les anciennes photos vers Supabase</h3>
-        <p>Les nouvelles photos partent déjà sur Supabase. Ce bouton copie aussi les anciennes, puis les retire de la base de données pour libérer de la place. LineUp en copie 20 à la fois : appuyez à nouveau s'il en reste.</p>
+        <p>Ce bouton copie vos anciennes photos vers Supabase, puis les retire de la base de données pour libérer de la place. LineUp en copie 20 à la fois : appuyez à nouveau s'il en reste.</p>
       </div>
     </div>
     {% if configured and media_count %}
@@ -85,7 +81,7 @@
       <button class="ix-btn" type="submit" name="action" value="migrate">Copier mes anciennes photos vers Supabase</button>
     </form>
     {% elif not configured %}
-    <p style="margin:12px 0 0;color:#89a79b;font-size:.84rem">Enregistrez d'abord vos deux clés ci-dessus.</p>
+    <p style="margin:12px 0 0;color:#89a79b;font-size:.84rem">Enregistrez d'abord la clé service_role ci-dessus.</p>
     {% else %}
     <p style="margin:12px 0 0;color:#78f2d0;font-size:.84rem;font-weight:700">Tout est déjà sur Supabase. Neon est propre.</p>
     {% endif %}

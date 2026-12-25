@@ -30,22 +30,42 @@ def _from_env():
     }
 
 
+def _project_url(endpoint):
+    """https://ref.storage.supabase.co/storage/v1/s3 -> https://ref.supabase.co"""
+    hote = endpoint.split("//")[-1].split("/")[0]
+    ref = hote.split(".")[0]
+    return "https://" + ref + ".supabase.co"
+
+
 def db_config_from_model(conf):
     from config.mail_backend import decrypt_password
 
     if not conf:
         return None
     secret = decrypt_password(conf.secret_enc)
-    if not (conf.bucket and conf.endpoint and conf.access_key_id and secret):
+    if not (conf.bucket and conf.endpoint and secret):
         return None
+    cle = (conf.access_key_id or "").strip()
     endpoint = conf.endpoint.strip()
+    domaine = (conf.public_domain or "").strip() or None
+    if cle == "service-role":
+        return {
+            "mode": "rest",
+            "bucket_name": conf.bucket.strip(),
+            "project_url": _project_url(endpoint),
+            "service_key": secret,
+            "custom_domain": domaine,
+        }
+    if not cle:
+        return None
     return {
+        "mode": "s3",
         "bucket_name": conf.bucket.strip(),
         "endpoint_url": endpoint,
         "region_name": (conf.region or "eu-central-1").strip(),
-        "access_key": conf.access_key_id.strip(),
+        "access_key": cle,
         "secret_key": secret,
-        "custom_domain": (conf.public_domain or "").strip() or None,
+        "custom_domain": domaine,
     }
 
 
@@ -64,6 +84,108 @@ def current_config():
     if conf:
         return conf
     return _from_env()
+
+
+class SupabaseRestStorage(Storage):
+    """Envoi via l'API Storage officielle de Supabase (clé service_role)."""
+
+    def __init__(self, conf):
+        self.bucket_name = conf["bucket_name"]
+        self.project_url = conf["project_url"].rstrip("/")
+        self.service_key = conf["service_key"]
+        self.custom_domain = conf.get("custom_domain")
+
+    def _headers(self, extra=None):
+        h = {
+            "Authorization": "Bearer " + self.service_key,
+            "apikey": self.service_key,
+        }
+        if extra:
+            h.update(extra)
+        return h
+
+    def put_bytes(self, name, data, content_type=None):
+        import json as _json
+        import mimetypes
+        from urllib.parse import quote
+        from urllib.request import Request, urlopen
+
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        ctype = content_type or mimetypes.guess_type(name)[0] or "application/octet-stream"
+        url = self.project_url + "/storage/v1/object/" + self.bucket_name + "/" + quote(name, safe="/")
+        req = Request(
+            url,
+            data=data,
+            method="POST",
+            headers=self._headers({"Content-Type": ctype, "x-upsert": "true", "Cache-Control": "3600"}),
+        )
+        try:
+            with urlopen(req, timeout=40) as rep:
+                rep.read()
+        except Exception as exc:
+            detail = ""
+            try:
+                detail = exc.read().decode("utf-8", "replace")[:240]
+            except Exception:
+                detail = str(exc)[:240]
+            raise RuntimeError("Supabase a refusé le fichier : " + detail)
+
+    def _save(self, name, content):
+        try:
+            content.seek(0)
+        except Exception:
+            pass
+        data = content.read()
+        ctype = getattr(content, "content_type", "") or None
+        self.put_bytes(name, data, ctype)
+        return name
+
+    def url(self, name):
+        from urllib.parse import quote
+        domaine = (self.custom_domain or "").strip().strip("/")
+        if domaine:
+            return "https://" + domaine + "/" + quote(name, safe="/")
+        return self.project_url + "/storage/v1/object/public/" + self.bucket_name + "/" + quote(name, safe="/")
+
+    def exists(self, name):
+        from urllib.error import HTTPError, URLError
+        from urllib.request import Request, urlopen
+        try:
+            req = Request(self.url(name), method="HEAD")
+            with urlopen(req, timeout=20) as rep:
+                return 200 <= rep.status < 300
+        except HTTPError as exc:
+            if exc.code in (401, 403, 404):
+                return False
+            raise
+        except URLError:
+            return False
+
+    def size(self, name):
+        from urllib.request import Request, urlopen
+        req = Request(self.url(name), method="HEAD")
+        with urlopen(req, timeout=20) as rep:
+            return int(rep.headers.get("Content-Length") or 0)
+
+    def _open(self, name, mode="rb"):
+        from urllib.request import urlopen
+        return urlopen(self.url(name), timeout=30)
+
+    def delete(self, name):
+        import json as _json
+        from urllib.request import Request, urlopen
+        url = self.project_url + "/storage/v1/object/" + self.bucket_name
+        body = _json.dumps({"prefixes": [name]}).encode("utf-8")
+        req = Request(url, data=body, method="DELETE", headers=self._headers({"Content-Type": "application/json"}))
+        with urlopen(req, timeout=30) as rep:
+            rep.read()
+
+
+def build_storage(conf):
+    if conf.get("mode") == "rest":
+        return SupabaseRestStorage(conf)
+    return build_s3_storage(conf)
 
 
 def build_s3_storage(conf):
@@ -100,6 +222,9 @@ def upload_bytes(storage, name, data, content_type=None):
     if isinstance(data, str):
         data = data.encode("utf-8")
     ctype = content_type or mimetypes.guess_type(name)[0] or "application/octet-stream"
+    if hasattr(storage, "put_bytes"):
+        storage.put_bytes(name, data, ctype)
+        return
     client = storage.connection.meta.client
     client.put_object(
         Bucket=storage.bucket_name,
@@ -127,7 +252,7 @@ class MediaStorage(Storage):
         sig = repr(sorted(conf.items()))
         if sig != self._sig:
             try:
-                self._s3 = build_s3_storage(conf)
+                self._s3 = build_storage(conf)
             except Exception:
                 self._s3 = None
             self._sig = sig
