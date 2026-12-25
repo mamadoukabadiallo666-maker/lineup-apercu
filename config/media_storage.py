@@ -46,8 +46,8 @@ def db_config_from_model(conf):
     if not (conf.bucket and conf.endpoint and secret):
         return None
     cle = (conf.access_key_id or "").strip()
-    endpoint = conf.endpoint.strip()
-    domaine = (conf.public_domain or "").strip() or None
+    endpoint = conf.endpoint.strip().replace("ssnojgigqnegttxwifykm", "ssnojgignegttxwifykm")
+    domaine = (conf.public_domain or "").strip().replace("ssnojgigqnegttxwifykm", "ssnojgignegttxwifykm") or None
     if cle == "service-role":
         return {
             "mode": "rest",

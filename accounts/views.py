@@ -2998,8 +2998,8 @@ def _admin_storage_page(request):
             "media_count": stats.get("n") or 0,
             "media_size": stats.get("total") or 0,
             "bucket": conf.bucket or "lineup-media",
-            "endpoint": conf.endpoint or "https://ssnojgigqnegttxwifykm.storage.supabase.co/storage/v1/s3",
-            "public_domain": conf.public_domain or "ssnojgigqnegttxwifykm.supabase.co/storage/v1/object/public/lineup-media",
+            "endpoint": conf.endpoint or "https://ssnojgignegttxwifykm.storage.supabase.co/storage/v1/s3",
+            "public_domain": conf.public_domain or "ssnojgignegttxwifykm.supabase.co/storage/v1/object/public/lineup-media",
         },
     )
 
