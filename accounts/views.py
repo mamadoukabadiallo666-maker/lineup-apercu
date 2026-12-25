@@ -2885,3 +2885,110 @@ def admin_assistant(request):
         "accounts/admin_assistant.html",
         {"configured": ia.assistant_configured(), "error": error},
     )
+
+
+@login_required
+def admin_storage(request):
+    """Administration → Stockage : l'administrateur colle ses deux clés Supabase."""
+    _staff_only(request)
+    from django.core.files.base import ContentFile
+    from django.db.models import Count, Sum
+
+    from config.mail_backend import encrypt_password
+    from config.media_storage import build_s3_storage, db_config_from_model
+
+    from .models import MediaSettings, StoredFile
+
+    conf = MediaSettings.objects.order_by("-pk").first() or MediaSettings()
+    error = ""
+    if request.method == "POST":
+        action_name = (request.POST.get("action") or "save").strip()
+        if action_name == "delete":
+            MediaSettings.objects.all().delete()
+            messages.success(request, "Clés du stockage retirées. Les photos restent dans LineUp comme avant.")
+            return redirect("admin_storage")
+        if action_name == "migrate":
+            cfg = db_config_from_model(conf)
+            if not cfg:
+                error = "Enregistrez d'abord vos deux clés, puis réessayez."
+            else:
+                storage = build_s3_storage(cfg)
+                copied = 0
+                failed = 0
+                last_error = ""
+                for rec in StoredFile.objects.all().order_by("id")[:20]:
+                    name = rec.name
+                    try:
+                        storage._save(name, ContentFile(bytes(rec.content), name=name))
+                        storage.connection.head_object(Bucket=storage.bucket_name, Key=name)
+                        StoredFile.objects.filter(pk=rec.pk).delete()
+                        copied += 1
+                    except Exception as exc:
+                        failed += 1
+                        last_error = str(exc)[:120]
+                left = StoredFile.objects.count()
+                if left == 0:
+                    messages.success(
+                        request,
+                        "C'est terminé : " + str(copied) + " ancien(s) fichier(s) copié(s) sur Supabase. Toutes vos photos sont maintenant hors de Neon.",
+                    )
+                else:
+                    texte = str(copied) + " fichier(s) copié(s). Il en reste " + str(left) + " dans Neon"
+                    if failed:
+                        texte += " (" + str(failed) + " ont échoué : " + last_error + ")"
+                    messages.success(request, texte + ". Appuyez à nouveau sur le bouton.")
+                return redirect("admin_storage")
+        access = "".join((request.POST.get("access_key_id") or "").split())
+        secret = "".join((request.POST.get("secret_key") or "").split()).strip('"').strip("'")
+        if not access or not secret:
+            error = "Collez l'Access Key ID et la Secret Key, tous les deux."
+        else:
+            candidate = MediaSettings(
+                bucket=conf.bucket or MediaSettings._meta.get_field("bucket").default,
+                endpoint=conf.endpoint or MediaSettings._meta.get_field("endpoint").default,
+                region=conf.region or "eu-central-1",
+                public_domain=conf.public_domain or MediaSettings._meta.get_field("public_domain").default,
+                access_key_id=access,
+                secret_enc=encrypt_password(secret),
+            )
+            cfg = db_config_from_model(candidate)
+            try:
+                test = build_s3_storage(cfg)
+                test._save("_test/lineup-verification.txt", ContentFile(b"LineUp"))
+                test.connection.head_object(Bucket=test.bucket_name, Key="_test/lineup-verification.txt")
+                test.delete("_test/lineup-verification.txt")
+            except Exception as exc:
+                msg = str(exc)
+                if "NoSuchBucket" in msg or "404" in msg:
+                    error = "Le stockage « lineup-media » n'existe pas encore dans Supabase. Ouvrez Supabase → Storage → New bucket, nommez-le lineup-media, cochez « Public bucket », puis réessayez."
+                elif "InvalidAccessKeyId" in msg or "SignatureDoesNotMatch" in msg or "403" in msg:
+                    error = "Les clés ne sont pas acceptées. Recopiez l'Access Key ID et la Secret Key entièrement, sans espace."
+                else:
+                    error = "Connexion à Supabase impossible : " + msg[:160]
+            if not error:
+                conf.bucket = candidate.bucket
+                conf.endpoint = candidate.endpoint
+                conf.region = candidate.region
+                conf.public_domain = candidate.public_domain
+                conf.access_key_id = access
+                conf.secret_enc = candidate.secret_enc
+                conf.save()
+                messages.success(
+                    request,
+                    "C'est enregistré et vérifié : LineUp range maintenant les nouvelles photos et vidéos sur Supabase.",
+                )
+                return redirect("admin_storage")
+    stats = StoredFile.objects.aggregate(n=Count("id"), total=Sum("size"))
+    return render(
+        request,
+        "accounts/admin_storage.html",
+        {
+            "configured": bool(conf.pk and conf.access_key_id and conf.secret_enc),
+            "error": error,
+            "media_count": stats.get("n") or 0,
+            "media_size": stats.get("total") or 0,
+            "bucket": conf.bucket or "lineup-media",
+            "endpoint": conf.endpoint or "https://ssnojgigqnegttxwifykm.storage.supabase.co/storage/v1/s3",
+            "public_domain": conf.public_domain or "ssnojgigqnegttxwifykm.supabase.co/storage/v1/object/public/lineup-media",
+        },
+    )
