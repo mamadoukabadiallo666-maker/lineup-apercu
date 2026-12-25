@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Assistant · LineUp{% endblock %}
+{% block content %}
+<div class="narrow">
+  <style>
+    .ia-note{margin:0 0 14px;line-height:1.55;color:#cfe9df;font-size:.93rem}
+    .ia-err{border:1px solid rgba(255,107,107,.5);background:rgba(255,107,107,.08);color:#ffb3b3;border-radius:12px;padding:12px 14px;margin:0 0 14px;line-height:1.5}
+    .ia-result{border:1px solid rgba(47,227,176,.4);border-radius:12px;padding:14px;margin:0 0 14px}
+    .ia-result h2{margin:0 0 8px;font-size:1rem}
+    .ia-result p{margin:0 0 10px;white-space:pre-wrap;line-height:1.55;font-size:1rem;color:#eafaf4}
+    .ia-form{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:12px}
+    .ia-form label{font-size:.86rem;color:#a9c8bb;font-weight:600}
+    .ia-form textarea{width:100%;box-sizing:border-box;min-height:130px;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#eafaf4;font:inherit;font-size:1rem;line-height:1.5;resize:vertical}
+    .ia-form select{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#eafaf4;font-size:1rem}
+    .ia-accord{display:flex;gap:8px;align-items:flex-start;font-weight:400!important;font-size:.84rem!important;color:#9db5ab!important;line-height:1.45}
+    .ia-btns{display:flex;flex-wrap:wrap;gap:8px}
+    .ia-tools{margin:16px 0 0;padding:0 2px;color:#9db5ab;font-size:.84rem;line-height:1.6}
+  </style>
+
+  <h1>Assistant LineUp</h1>
+  <p class="ia-note">L'assistant t'aide à écrire mieux, à traduire et à trouver des réponses. Ton texte est envoyé à l'IA Google (Gemini) seulement pour cette demande. N'écris jamais de mot de passe ni d'information très sensible.</p>
+
+  {% if error %}<div class="ia-err">{{ error }}</div>{% endif %}
+
+  {% if result %}
+  <section class="ia-result">
+    <h2>Résultat</h2>
+    <p id="iaResult">{{ result }}</p>
+    <button type="button" class="btn btn-small" id="iaCopy">Copier</button>
+  </section>
+  <script>
+  (function () {
+    var b = document.getElementById('iaCopy');
+    if (!b) return;
+    b.addEventListener('click', function () {
+      var t = document.getElementById('iaResult').innerText;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(t).then(function () {
+          b.textContent = 'Copié';
+          setTimeout(function () { b.textContent = 'Copier'; }, 1800);
+        });
+      }
+    });
+  })();
+  </script>
+  {% endif %}
+
+  <form class="card ia-form" method="post" action="{% url 'assistant_home' %}">
+    {% csrf_token %}
+    <label for="iaText">Ton texte</label>
+    <textarea id="iaText" name="text" maxlength="1500" required placeholder="Écris ici ton texte, ou colle le message que tu veux traduire ou auquel tu veux répondre…">{{ text_value }}</textarea>
+
+    <label for="iaLangue">Traduire vers</label>
+    <select id="iaLangue" name="langue">
+      {% for l in langues %}<option value="{{ l }}"{% if l == langue_value %} selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+
+    <label class="ia-accord"><input type="checkbox" name="accord" value="1" required> J'accepte que ce texte soit envoyé à l'IA Google (Gemini) pour cette demande.</label>
+
+    <div class="ia-btns">
+      <button class="btn" type="submit" name="action" value="ameliorer">Écrire mieux</button>
+      <button class="btn btn-ghost" type="submit" name="action" value="traduire">Traduire</button>
+      <button class="btn btn-ghost" type="submit" name="action" value="repondre">Réponses proposées</button>
+    </div>
+  </form>
+
+  <p class="ia-tools"><strong>Écrire mieux</strong> : corrige et clarifie ton texte sans changer le sens. <strong>Traduire</strong> : traduis-le vers la langue choisie. <strong>Réponses proposées</strong> : donne trois réponses possibles au message collé.</p>
+</div>
+{% endblock %}
