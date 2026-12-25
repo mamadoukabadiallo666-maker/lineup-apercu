@@ -54,6 +54,11 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — Code de récupération du chiffrement (changer d'appareil)
+- templates/accounts/settings.html : nouvelle section « Chiffrement des messages » dans les Paramètres (bouton « Afficher mon code de récupération », zone « Nouvel appareil » pour coller un code) + static/js/e2ee_secours.js.
+- Principe : le téléphone exporte sa clé privée (PKCS#8) dans un code préfixé LUSC1. à conserver hors du téléphone ; sur un nouvel appareil, coller le code remplace la clé locale, la page se recharge et e2ee.js republie la clé publique. Sans ce code, un nouvel appareil ne lit pas les anciens messages chiffrés.
+- Limites : le code n'est pas protégé par un mot de passe (à garder secret) ; il ne restaure que la clé de l'appareil qui l'a créé ; les messages restent lisibles si la clé publique du correspondant n'a pas changé depuis.
+
 ### 25/12/2026 — Chiffrement de bout en bout des discussions privées (v1)
 - Principe : chaque téléphone crée sa paire de clés (ECDH P-256 puis AES-GCM) dans le navigateur avec WebCrypto ; la clé privée reste dans le stockage local de l'appareil, seule la clé publique est envoyée. LineUp ne voit que des textes chiffrés « lu1:… ».
 - Nouveaux fichiers : chat/chiffrement.py (table chat_cle_publique créée par ensure_cle_publique_table, préfixe lu1:, aperçu « Message chiffré ») et static/js/e2ee.js.

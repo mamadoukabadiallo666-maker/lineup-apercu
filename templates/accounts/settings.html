@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load lineup_i18n %}
+{% load static %}
 {% block title %}{% tr "Paramètres" %} · LineUp{% endblock %}
 {% block content %}
 <style>
@@ -109,6 +110,23 @@
     <div class="settings-info-actions"><a class="btn btn-small btn-ghost" href="{% url 'friend_requests' %}">{% tr "Gérer mes amis" %}</a> <a class="btn btn-small btn-ghost" href="{% url 'blocked_users' %}">{% tr "Utilisateurs bloqués" %}</a></div>
   </div>
 
+  <h2 class="settings-group-title" id="chiffrement">Chiffrement des messages</h2>
+  <div class="card settings-info">
+    <p><strong>Vos messages privés sont chiffrés sur votre téléphone.</strong> LineUp ne peut pas les lire.</p>
+    <p>Pour retrouver vos anciens messages si vous changez d'appareil, affichez votre code de récupération et rangez-le en sécurité, hors de ce téléphone. Ne le donnez à personne : il ouvre vos messages chiffrés.</p>
+    <div>
+      <button type="button" class="btn btn-small" id="e2ee-voir">Afficher mon code de récupération</button>
+      <textarea id="e2ee-code" readonly rows="4" hidden style="width:100%;margin-top:8px;font-size:.72rem;word-break:break-all" aria-label="Code de récupération"></textarea>
+      <div id="e2ee-etat" class="meta" style="margin-top:6px"></div>
+    </div>
+    <p style="margin-top:14px"><strong>Nouvel appareil :</strong> collez ici le code de récupération de votre ancien appareil pour relire vos anciens messages chiffrés.</p>
+    <div>
+      <textarea id="e2ee-collage" rows="3" placeholder="LUSC1…" style="width:100%;font-size:.72rem" aria-label="Coller le code de récupération"></textarea>
+      <button type="button" class="btn btn-small" id="e2ee-restaurer" style="margin-top:8px">Utiliser ce code sur cet appareil</button>
+      <div id="e2ee-etat2" class="meta" style="margin-top:6px"></div>
+    </div>
+  </div>
+
   <h2 class="settings-group-title" id="aide">{% tr "Aide et assistance" %}</h2>
   <div class="card settings-info">
     <p>{% tr "LineUp regroupe vos discussions, vos statuts et votre fil d'actualité dans un seul espace." %}</p>
@@ -126,4 +144,5 @@
     </form>
   </div>
 </div>
+<script src="{% static 'js/e2ee_secours.js' %}?v=1"></script>
 {% endblock %}
