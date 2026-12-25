@@ -7,6 +7,7 @@ La table des clés est créée à la première utilisation (convention « ensure
 
 from django.db import connection
 
+PREFIXES = ("lu1:", "lu3:")
 PREFIXE = "lu1:"
 TEXTE_CHIFFRE = "🔒 Message chiffré"
 
@@ -45,7 +46,7 @@ def lire_cle(user_id):
 
 
 def est_chiffre(texte):
-    return bool(texte) and str(texte).startswith(PREFIXE)
+    return bool(texte) and str(texte).startswith(PREFIXES)
 
 
 def apercu(texte, taille=None):

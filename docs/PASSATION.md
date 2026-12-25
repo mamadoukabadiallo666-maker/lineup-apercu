@@ -54,6 +54,11 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — Chiffrement de bout en bout des discussions de groupe (texte)
+- static/js/e2ee.js (v2) : en groupe, une clé de message aléatoire (AES-GCM 256) est créée par message puis enveloppée pour chaque membre (ECDH P-256 + AES-GCM) ; format « lu3: » + JSON {v, iv, c, k:{user_id: enveloppe}}.
+- templates/chat/conversation.html : data-membres sur #messages, data-auteur sur chaque .msg, appendMessage transmet m.author_id, e2ee.js?v=2 ; chat/chiffrement.py : PREFIXES = ("lu1:", "lu3:") ; chat/models.py : Message.CHIFFRE_PREFIXES.
+- Limites : si un membre n'a pas encore de clé (jamais ouvert LineUp depuis la mise à jour), le message part en clair comme avant ; pièces jointes (photos, notes vocales, vidéos) pas encore chiffrées.
+
 ### 25/12/2026 — Code de récupération du chiffrement (changer d'appareil)
 - templates/accounts/settings.html : nouvelle section « Chiffrement des messages » dans les Paramètres (bouton « Afficher mon code de récupération », zone « Nouvel appareil » pour coller un code) + static/js/e2ee_secours.js.
 - Principe : le téléphone exporte sa clé privée (PKCS#8) dans un code préfixé LUSC1. à conserver hors du téléphone ; sur un nouvel appareil, coller le code remplace la clé locale, la page se recharge et e2ee.js republie la clé publique. Sans ce code, un nouvel appareil ne lit pas les anciens messages chiffrés.

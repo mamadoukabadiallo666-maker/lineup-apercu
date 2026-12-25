@@ -155,12 +155,12 @@ class Message(models.Model):
         ordering = ["created_at"]
         indexes = [models.Index(fields=["conversation", "created_at"])]
 
-    CHIFFRE_PREFIXE = "lu1:"
+    CHIFFRE_PREFIXES = ("lu1:", "lu3:")
 
     @property
     def est_chiffre(self):
         """Vrai si le texte est chiffré de bout en bout (illisible pour le serveur)."""
-        return (self.body or "").startswith(self.CHIFFRE_PREFIXE)
+        return (self.body or "").startswith(self.CHIFFRE_PREFIXES)
 
     @property
     def apercu(self):

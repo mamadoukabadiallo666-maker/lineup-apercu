@@ -100,10 +100,10 @@ body { padding-bottom: 0 !important; }
   </div>
 {% endif %}
 
-<div class="messages" id="messages" data-conversation="{{ conversation.pk }}" data-peer="{% if call_peer %}{{ call_peer.id }}{% endif %}" data-moi="{{ user.id }}">
+<div class="messages" id="messages" data-conversation="{{ conversation.pk }}" data-peer="{% if call_peer %}{{ call_peer.id }}{% endif %}" data-moi="{{ user.id }}" data-membres="{% for p in members %}{{ p.user_id }}{% if not forloop.last %},{% endif %}{% endfor %}">
   {% for message in messages_list %}
     {% ifchanged message.created_at|date:"Y-m-d" %}<div class="wa-date"><span>{{ message.created_at|naturalday:"l j F Y" }}</span></div>{% endifchanged %}
-    <div class="msg{% if message.kind == "system" %} wa-sys{% elif message.author == user %} mine{% endif %}" data-id="{{ message.pk }}" data-ts="{{ message.created_at.isoformat }}">
+    <div class="msg{% if message.kind == "system" %} wa-sys{% elif message.author == user %} mine{% endif %}" data-id="{{ message.pk }}" data-auteur="{{ message.author_id }}" data-ts="{{ message.created_at.isoformat }}">
       {% if conversation.kind == "group" and message.author != user %}
         <div class="msg-author">{{ message.author.profile.name }}</div>
       {% endif %}
@@ -226,7 +226,7 @@ body { padding-bottom: 0 !important; }
   </div>
 </div>
 
-<script src="{% static 'js/e2ee.js' %}?v=1"></script>
+<script src="{% static 'js/e2ee.js' %}?v=2"></script>
 <script>
 (function () {
   const box = document.getElementById('messages');
@@ -421,6 +421,7 @@ body { padding-bottom: 0 !important; }
     const wrap = document.createElement('div');
     wrap.className = 'msg' + (m.mine ? ' mine' : '');
     wrap.dataset.id = m.id;
+    wrap.dataset.auteur = m.author_id;
     if (m.reply_to) {
       const quoted = document.createElement('div');
       quoted.className = 'quoted';
@@ -432,7 +433,7 @@ body { padding-bottom: 0 !important; }
       bubble.className = 'bubble';
       bubble.textContent = m.body;
       wrap.appendChild(bubble);
-      if (window.LineupE2EE) window.LineupE2EE.dechiffrerDans(bubble, m.body);
+      if (window.LineupE2EE) window.LineupE2EE.dechiffrerDans(bubble, m.body, m.author_id);
     }
     if (m.attachment) {
       const name = m.attachment.toLowerCase();
