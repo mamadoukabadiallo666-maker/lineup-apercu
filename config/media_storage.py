@@ -96,10 +96,9 @@ class SupabaseRestStorage(Storage):
         self.custom_domain = conf.get("custom_domain")
 
     def _headers(self, extra=None):
-        h = {
-            "Authorization": "Bearer " + self.service_key,
-            "apikey": self.service_key,
-        }
+        h = {"apikey": self.service_key}
+        if not self.service_key.startswith("sb_secret_"):
+            h["Authorization"] = "Bearer " + self.service_key
         if extra:
             h.update(extra)
         return h
