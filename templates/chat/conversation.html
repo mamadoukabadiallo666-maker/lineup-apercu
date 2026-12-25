@@ -48,6 +48,19 @@ body { padding-bottom: 0 !important; }
   padding-bottom: calc(8px + env(safe-area-inset-bottom));
 }
 </style>
+<style>
+.gc-banner{display:flex;align-items:center;gap:10px;padding:9px 12px;background:rgba(47,227,176,.12);border-bottom:1px solid rgba(47,227,176,.28);color:#eafff8}
+.gc-dot{width:9px;height:9px;border-radius:50%;background:#2fe3b0;box-shadow:0 0 0 4px rgba(47,227,176,.18);flex:0 0 auto}
+.gc-text{flex:1;min-width:0;line-height:1.25}
+.gc-text strong{display:block;font-size:.84rem}
+.gc-text span{display:block;font-size:.72rem;color:#9fd8c6}
+.gc-join{flex:0 0 auto;padding:8px 13px;border-radius:999px;background:#2fe3b0;color:#04211a;font-weight:800;font-size:.8rem;text-decoration:none}
+</style>
+<div id="group-call-banner" class="gc-banner" style="display:{% if active_group_call %}flex{% else %}none{% endif %}">
+  <span class="gc-dot"></span>
+  <div class="gc-text"><strong id="gc-banner-title">Appel de groupe en cours</strong><span id="gc-banner-sub">Touchez pour rejoindre</span></div>
+  <a id="group-call-join" class="gc-join" href="{% if active_group_call %}{% url 'group_call_room' active_group_call.room %}{% else %}#{% endif %}">Rejoindre</a>
+</div>
 <div class="chat-head">
   <a class="back" href="{% url 'inbox' %}" aria-label="Retour">
     <svg class="icon"><use href="#i-back"></use></svg>
@@ -642,6 +655,21 @@ body { padding-bottom: 0 !important; }
         (payload.messages || []).forEach(appendMessage);
         if (payload.peer_read_iso) markRead(payload.peer_read_iso);
         setPresence(payload.typing_names || []);
+        var banner = document.getElementById('group-call-banner');
+        if (banner) {
+          var ac = payload.active_call;
+          if (ac && ac.room) {
+            banner.style.display = 'flex';
+            var join = document.getElementById('group-call-join');
+            if (join) join.href = ac.url;
+            var t = document.getElementById('gc-banner-title');
+            if (t) t.textContent = 'Appel ' + (ac.kind === 'video' ? 'vidéo' : 'audio') + ' en cours';
+            var s = document.getElementById('gc-banner-sub');
+            if (s) s.textContent = 'Lancé par ' + (ac.started_by || 'un membre');
+          } else {
+            banner.style.display = 'none';
+          }
+        }
       })
       .catch(function () {});
   }
