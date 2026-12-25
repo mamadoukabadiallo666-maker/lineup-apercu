@@ -99,6 +99,16 @@ class SecurityHeadersMiddleware:
             "camera=(self), microphone=(self), geolocation=(self), payment=()",
         )
         response.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        # Politique de sécurité du contenu : le navigateur ne charge que ce que LineUp autorise.
+        response.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; "
+            "connect-src 'self' https: wss:; worker-src 'self' blob:; frame-src 'self' https:; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; manifest-src 'self'",
+        )
+        response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        response.setdefault("Cross-Origin-Resource-Policy", "same-origin")
         ctype = response.get("Content-Type", "")
         if "text/html" in ctype:
             response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"

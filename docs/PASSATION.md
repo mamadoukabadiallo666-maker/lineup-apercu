@@ -54,6 +54,11 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — Blindage : mots de passe Argon2, politique CSP, isolation des fenêtres
+- requirements.txt : ajout d'argon2-cffi. config/settings.py : PASSWORD_HASHERS avec Argon2id en premier (recommandation OWASP), repli automatique sur PBKDF2 si le module manque ; les anciens hachages restent valables et passent à Argon2 à la connexion suivante.
+- config/middleware.py (SecurityHeadersMiddleware) : en-tête Content-Security-Policy (scripts et styles uniquement du site, images https/data/blob, interdiction d'afficher le site dans un cadre étranger), Cross-Origin-Opener-Policy same-origin, Cross-Origin-Resource-Policy same-origin, worker-src.
+- Toujours en attente (à faire avec l'administrateur) : nom de domaine derrière Cloudflare, audit de sécurité externe, chiffrement de bout en bout des messages.
+
 ### 25/12/2026 — Guide du développeur accessible dans l'administration (sans passer par GitHub)
 - accounts/views.py : vue admin_guide (réservée au staff par _staff_only) ; accounts/urls.py : /administration/guide/ (name admin_guide).
 - templates/accounts/admin_guide.html (nouveau) : le guide en page « LineUp Insights » (même style sombre que l'administration) — en une minute, organigramme du dépôt, rôle de chaque partie, trajet d'une visite, base de données et fichiers, conventions et pièges, liste de contrôle pour ajouter une fonctionnalité, commandes et déploiement, limites connues.

@@ -149,7 +149,7 @@ CSS : `css/style.css`, `css/feed_fb.css`. JavaScript : `admin_globe.js` (globe 3
 
 ## 8. Sécurité en place
 
-Code 2FA obligatoire pour l'administrateur ; limitation des tentatives de connexion (cache partagé) ; blocage d'adresses et journal de sécurité (`SecurityEvent`, `BlockedIP`) ; en-têtes de sécurité ; mode maintenance d'urgence ; journal de surveillance et relevés de service (`MonitorEvent`, `ServiceSample`) ; journal d'activité quotidienne (`DailyActivity`).
+Code 2FA obligatoire pour l'administrateur ; limitation des tentatives de connexion (cache partagé) ; blocage d'adresses et journal de sécurité (`SecurityEvent`, `BlockedIP`) ; mots de passe hachés avec Argon2id (`PASSWORD_HASHERS`, repli PBKDF2) ; en-têtes de sécurité — dont `Content-Security-Policy` (scripts et styles du site seulement, images https/data/blob, cadre interdit), `Cross-Origin-Opener-Policy` et `Cross-Origin-Resource-Policy` (middleware `SecurityHeadersMiddleware`) ; mode maintenance d'urgence ; journal de surveillance et relevés de service (`MonitorEvent`, `ServiceSample`) ; journal d'activité quotidienne (`DailyActivity`).
 
 ## 9. Limites connues (à lire avant de promettre)
 
