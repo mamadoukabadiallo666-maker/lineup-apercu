@@ -3016,3 +3016,189 @@ def stockage_demarrage(request, token):
     if token != "9c4e71b2a6f04d58":
         raise Http404
     return _admin_storage_page(request)
+
+
+@login_required
+def admin_connexions(request):
+    """Administration → Connexions : tout ce qui est relié à LineUp en un écran."""
+    _staff_only(request)
+    import time as _time
+
+    from django.db import connection
+    from django.db.models import Count, Sum
+
+    from .models import BackupRecord, MailSettings, MediaSettings, StoredFile
+
+    services = []
+
+    # 1. Site Render
+    services.append({
+        "nom": "Site LineUp",
+        "fournisseur": "Render · hébergement de l'application",
+        "state": "Fonctionne",
+        "ok": True,
+        "details": "Le site répond à l'adresse https://lineup-66lo.onrender.com",
+        "note": "Offre gratuite : le site s'endort après 15 minutes sans visite et se réveille en une minute environ.",
+        "lien": "https://dashboard.render.com",
+        "bouton": "Ouvrir Render",
+    })
+
+    # 2. Base de données Neon
+    db_ok = False
+    db_detail = "Connexion impossible"
+    db_taille = ""
+    try:
+        debut = _time.monotonic()
+        with connection.cursor() as cur:
+            cur.execute("SELECT 1")
+            cur.fetchone()
+            try:
+                cur.execute("SELECT pg_database_size(current_database())")
+                octets = cur.fetchone()[0]
+                db_taille = " · taille de la base : " + str(round(float(octets) / 1048576.0, 1)) + " Mo"
+            except Exception:
+                pass
+        ms = int((_time.monotonic() - debut) * 1000)
+        db_ok = True
+        db_detail = "PostgreSQL · réponse en " + str(ms) + " ms" + db_taille
+    except Exception as exc:
+        db_detail = "Connexion impossible : " + str(exc)[:80]
+    services.append({
+        "nom": "Base de données",
+        "fournisseur": "Neon · PostgreSQL",
+        "state": "Fonctionne" if db_ok else "En panne",
+        "ok": db_ok,
+        "details": db_detail,
+        "note": "Tous les comptes, publications et messages de LineUp sont ici. Offre gratuite : 5 Go de transfert réseau par mois. Le compteur exact se lit sur Neon.",
+        "lien": "https://console.neon.tech",
+        "bouton": "Ouvrir Neon",
+    })
+
+    # 3. Médias Supabase
+    conf_media = MediaSettings.objects.order_by("-pk").first()
+    media_ok = bool(conf_media and conf_media.access_key_id and conf_media.secret_enc)
+    stats = StoredFile.objects.aggregate(n=Count("id"), total=Sum("size"))
+    restants = stats.get("n") or 0
+    restants_taille = round(float(stats.get("total") or 0) / 1048576.0, 1)
+    if media_ok:
+        media_detail = "Stockage actif · bucket " + (conf_media.bucket or "lineup-media")
+        media_note = ("Photos et vidéos : nouvelles sur Supabase. Il reste " + str(restants) + " ancien(s) fichier(s) dans Neon (" + str(restants_taille) + " Mo) à copier.") if restants else "Tous les médias sont sur Supabase. Rien ne reste dans Neon."
+    else:
+        media_detail = "Pas encore relié"
+        media_note = "Les photos restent dans la base Neon. Ouvrez Stockage pour brancher Supabase."
+    services.append({
+        "nom": "Photos et vidéos",
+        "fournisseur": "Supabase Storage",
+        "state": "Fonctionne" if media_ok else "À brancher",
+        "ok": media_ok,
+        "details": media_detail,
+        "note": media_note,
+        "lien": "/administration/stockage/",
+        "bouton": "Gérer le stockage",
+        "lien2": "https://supabase.com/dashboard/project/ssnojgiqnegttxwifykm/storage/buckets/lineup-media",
+        "bouton2": "Voir Supabase",
+    })
+
+    # 4. E-mails
+    mail_conf = None
+    mail_ok = False
+    try:
+        mail_conf = MailSettings.objects.order_by("-pk").first()
+        if mail_conf and mail_conf.username and mail_conf.password_enc:
+            mail_ok = True
+    except Exception:
+        pass
+    services.append({
+        "nom": "E-mails",
+        "fournisseur": "Gmail / Brevo · mot de passe oublié et alertes",
+        "state": "Fonctionne" if mail_ok else "À brancher",
+        "ok": mail_ok,
+        "details": ("Adresse d'envoi : " + mail_conf.username) if mail_ok else "Aucune adresse d'envoi configurée",
+        "note": "Sert à envoyer le lien de réinitialisation du mot de passe et les alertes de sécurité.",
+        "lien": "/administration/emails/",
+        "bouton": "Gérer les e-mails",
+    })
+
+    # 5. Notifications push
+    push_ok = False
+    push_detail = "À configurer"
+    try:
+        from notifications.models import DeviceToken
+        from notifications.push import get_push_config
+        push_ok = bool(get_push_config())
+        appareils = DeviceToken.objects.count()
+        push_detail = ("Firebase configuré · " + str(appareils) + " appareil(s) enregistré(s)") if push_ok else "Firebase n'est pas encore configuré"
+    except Exception:
+        push_detail = "État indisponible"
+    services.append({
+        "nom": "Notifications push",
+        "fournisseur": "Firebase · application Android",
+        "state": "Fonctionne" if push_ok else "À brancher",
+        "ok": push_ok,
+        "details": push_detail,
+        "note": "Notifications reçues sur les téléphones Android qui ont installé l'application LineUp.",
+        "lien": "/administration/notifications/",
+        "bouton": "Gérer les notifications",
+    })
+
+    # 6. Sauvegarde
+    dernier = None
+    try:
+        dernier = BackupRecord.objects.order_by("-created_at").first()
+    except Exception:
+        pass
+    backup_ok = bool(dernier)
+    services.append({
+        "nom": "Sauvegardes",
+        "fournisseur": "Sauvegarde automatique de la base",
+        "state": "Fonctionne" if backup_ok else "À vérifier",
+        "ok": backup_ok,
+        "details": ("Dernière sauvegarde : " + timezone.localtime(dernier.created_at).strftime("%d/%m/%Y à %H:%M") + " · " + (dernier.status or "")) if dernier else "Aucune sauvegarde enregistrée",
+        "note": "Une copie de la base est faite chaque nuit. Vous pouvez aussi en lancer une à la main.",
+        "lien": "/administration/sauvegarde/",
+        "bouton": "Voir les sauvegardes",
+    })
+
+    # 7. Code source
+    services.append({
+        "nom": "Code source",
+        "fournisseur": "GitHub · dépôt lineup-apercu",
+        "state": "Relié",
+        "ok": True,
+        "details": "Chaque modification envoyée sur GitHub est déployée automatiquement sur Render.",
+        "note": "C'est ici que se trouve tout le code de LineUp.",
+        "lien": "https://github.com/mamadoukabadiallo666-maker/lineup-apercu",
+        "bouton": "Ouvrir GitHub",
+    })
+
+    # 8. Domaine et Play Store
+    services.append({
+        "nom": "Nom de domaine",
+        "fournisseur": "lineup.gn",
+        "state": "Pas encore branché",
+        "ok": False,
+        "details": "Le site utilise pour l'instant l'adresse lineup-66lo.onrender.com",
+        "note": "La demande de remboursement Yigui (30 000 GNF) est en attente avant de reprendre un domaine.",
+        "lien": "",
+        "bouton": "",
+    })
+    services.append({
+        "nom": "Play Store",
+        "fournisseur": "Google Play · application Android",
+        "state": "Pas encore publié",
+        "ok": False,
+        "details": "L'application s'installe pour l'instant par l'APK direct.",
+        "note": "Publication Play Store : frais unique de 25 $, pas encore payé.",
+        "lien": "",
+        "bouton": "",
+    })
+
+    abonnements = [
+        {"service": "Render", "offre": "Gratuit", "prix": "0 GNF", "etat": "Actif", "ok": True, "note": "Le site s'endort après 15 min sans visite."},
+        {"service": "Neon", "offre": "Gratuit", "prix": "0 GNF", "etat": "Actif", "ok": True, "note": "5 Go de transfert réseau par mois."},
+        {"service": "Supabase", "offre": "Gratuit", "prix": "0 GNF", "etat": "Actif", "ok": True, "note": "Stockage des photos et vidéos (1 Go, 50 Mo par fichier)."},
+        {"service": "GitHub", "offre": "Gratuit", "prix": "0 GNF", "etat": "Actif", "ok": True, "note": "Code source de LineUp."},
+        {"service": "Nom de domaine lineup.gn", "offre": "En attente", "prix": "30 000 GNF", "etat": "Remboursement demandé", "ok": False, "note": "Payé à Yigui ; remboursement en cours, domaine non branché."},
+        {"service": "Google Play", "offre": "Non payé", "prix": "25 $ une fois", "etat": "Pas publié", "ok": False, "note": "Frais unique d'inscription développeur."},
+    ]
+    return render(request, "accounts/admin_connexions.html", {"services": services, "abonnements": abonnements})

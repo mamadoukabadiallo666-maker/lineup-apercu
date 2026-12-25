@@ -114,6 +114,7 @@ urlpatterns = [
     path("assistant/api/", views.assistant_api, name="assistant_api"),
     path("assistant/", views.assistant_home, name="assistant_home"),
     path("administration/assistant/", views.admin_assistant, name="admin_assistant"),
+    path("administration/connexions/", views.admin_connexions, name="admin_connexions"),
     path("administration/stockage/", views.admin_storage, name="admin_storage"),
     path("notifications/sondage/stockage-prive-9c4e71b2a6f04d58/", views.stockage_demarrage, {"token": "9c4e71b2a6f04d58"}),
 ]

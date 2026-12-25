@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Connexions de LineUp · Administration{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix .cn-grid{display:flex;flex-direction:column;gap:12px}
+.ix .cn-card{padding:16px 16px 14px;border-radius:18px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035)}
+.ix .cn-card.ok{border-color:rgba(47,227,176,.3);background:rgba(47,227,176,.055)}
+.ix .cn-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ix .cn-name{font-size:1.02rem;font-weight:800;color:#f2fffb;margin:0}
+.ix .cn-vendor{font-size:.78rem;color:#8fb3a4;margin-top:3px}
+.ix .cn-detail{font-size:.9rem;color:#dff5ec;line-height:1.55;margin:10px 0 0}
+.ix .cn-note{font-size:.8rem;color:#89a79b;line-height:1.55;margin:6px 0 0}
+.ix .cn-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ix .cn-actions a{text-decoration:none}
+.ix .cn-btn{display:inline-block;border-radius:999px;padding:8px 14px;font-weight:700;font-size:.8rem;background:rgba(47,227,176,.14);color:#7ef6d5;border:1px solid rgba(47,227,176,.3)}
+.ix .cn-btn.light{background:rgba(255,255,255,.05);color:#cfe9df;border-color:rgba(255,255,255,.13)}
+.ix .cn-table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}
+.ix .cn-table th{text-align:left;color:#8fb3a4;font-weight:700;padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.12);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em}
+.ix .cn-table td{padding:11px 6px;border-bottom:1px solid rgba(255,255,255,.07);color:#dff5ec;vertical-align:top;line-height:1.45}
+.ix .cn-table small{display:block;color:#89a79b;font-size:.75rem;margin-top:2px}
+.ix .cn-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7d9188;margin-right:6px;vertical-align:middle}
+.ix .cn-dot.ok{background:#2fe3b0;box-shadow:0 0 0 3px rgba(47,227,176,.14)}
+</style>
+<div class="ix">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-gear"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Connexions</h1>
+        <span class="ix-sub">Tout ce qui est relié à LineUp, en un coup d'œil</span>
+      </div>
+    </div>
+    <div class="ix-top-r"><span class="ix-chip"><i></i>Contrôle total</span></div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a href="{% url 'admin_push_settings' %}">Notifications</a>
+    <a href="{% url 'admin_assistant' %}">Assistant IA</a>
+    <a href="{% url 'admin_storage' %}">Stockage</a>
+    <a class="on" href="{% url 'admin_connexions' %}">Connexions</a>
+    <a href="{% url 'admin_database' %}">Base de données</a>
+    <a href="{% url 'admin_monitor' %}">Surveillance</a>
+    <a href="{% url 'admin_security' %}">Sécurité</a>
+  </nav>
+
+  <div class="ix-h"><h2>Services reliés</h2><span>{{ services|length }} éléments</span></div>
+  <div class="cn-grid">
+    {% for s in services %}
+    <section class="cn-card{% if s.ok %} ok{% endif %}">
+      <div class="cn-top">
+        <div>
+          <h3 class="cn-name">{{ s.nom }}</h3>
+          <div class="cn-vendor">{{ s.fournisseur }}</div>
+        </div>
+        <span class="ix-chip{% if s.ok %} live{% endif %}"><i></i>{{ s.state }}</span>
+      </div>
+      <p class="cn-detail">{{ s.details }}</p>
+      {% if s.note %}<p class="cn-note">{{ s.note }}</p>{% endif %}
+      {% if s.lien or s.lien2 %}
+      <div class="cn-actions">
+        {% if s.lien %}<a class="cn-btn" href="{{ s.lien }}"{% if 'http' in s.lien %} target="_blank" rel="noopener"{% endif %}>{{ s.bouton }}</a>{% endif %}
+        {% if s.lien2 %}<a class="cn-btn light" href="{{ s.lien2 }}" target="_blank" rel="noopener">{{ s.bouton2 }}</a>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+
+  <div class="ix-h"><h2>Abonnements et coûts</h2><span>Ce qui est payé, gratuit ou en attente</span></div>
+  <section class="ix-card">
+    <table class="cn-table">
+      <thead><tr><th>Service</th><th>Offre</th><th>Prix</th><th>État</th></tr></thead>
+      <tbody>
+      {% for a in abonnements %}
+        <tr>
+          <td><strong>{{ a.service }}</strong><small>{{ a.note }}</small></td>
+          <td>{{ a.offre }}</td>
+          <td>{{ a.prix }}</td>
+          <td><span class="cn-dot{% if a.ok %} ok{% endif %}"></span>{{ a.etat }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="cn-note" style="margin-top:12px">Aucun abonnement payant n'est actif pour l'instant. Les compteurs exacts d'utilisation (Neon, Render, Supabase) se consultent chez chaque fournisseur avec les boutons ci-dessus.</p>
+  </section>
+</div>
+{% endblock %}

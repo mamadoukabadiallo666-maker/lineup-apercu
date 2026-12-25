@@ -39,6 +39,7 @@
     <a href="{% url 'admin_database' %}">Base de données</a>
     <a href="{% url 'admin_monitor' %}">Surveillance{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</a>
     <a href="{% url 'admin_security' %}">Sécurité</a>
+     <a href="{% url 'admin_connexions' %}">Connexions</a>
   </nav>
 
   {% if error %}<section class="ix-card ix-err"><p style="margin:0">{{ error }}</p></section>{% endif %}
