@@ -301,6 +301,15 @@ def conversation(request, pk):
 
     context = {
         "conversation": conversation,
+        "active_group_call": (
+            GroupCall.objects.filter(
+                conversation=conversation,
+                status="active",
+                created_at__gte=now - timedelta(hours=2),
+            ).order_by("-created_at").first()
+            if conversation.kind == "group"
+            else None
+        ),
         "title": conversation.title_for(request.user),
         "messages_list": messages_list,
         "participant": participant,
@@ -428,7 +437,7 @@ def poll_messages(request, pk):
     if conversation.kind == "private":
         other = conversation.members.exclude(pk=request.user.pk).first()
         if other and is_blocked_between(request.user, other):
-            return JsonResponse({"messages": [], "blocked": True, "typing_names": []})
+            return JsonResponse({"messages": [], "blocked": True, "typing_names": [], "active_call": None})
     try:
         after = int(request.GET.get("after", 0))
     except (TypeError, ValueError):
@@ -454,11 +463,30 @@ def poll_messages(request, pk):
     new_messages = conversation.messages.filter(pk__gt=after).select_related(
         "author", "author__profile", "reply_to"
     )[:50]
+    active_call = None
+    if conversation.kind == "group":
+        salle = (
+            GroupCall.objects.filter(
+                conversation=conversation,
+                status="active",
+                created_at__gte=now - timedelta(hours=2),
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if salle is not None:
+            active_call = {
+                "room": salle.room,
+                "kind": salle.kind,
+                "started_by": salle.started_by.profile.name,
+                "url": reverse("group_call_room", args=[salle.room]),
+            }
     return JsonResponse(
         {
             "messages": [_serialize(message, request.user) for message in new_messages],
             "peer_read_iso": peer_read_iso,
             "typing_names": typing_names,
+            "active_call": active_call,
         }
     )
 
