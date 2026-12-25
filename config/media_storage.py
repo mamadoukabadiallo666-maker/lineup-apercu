@@ -66,8 +66,15 @@ def current_config():
 
 
 def build_s3_storage(conf):
+    from botocore.config import Config
     from storages.backends.s3 import S3Storage
 
+    client_config = Config(
+        signature_version="s3v4",
+        s3={"addressing_style": "path"},
+        request_checksum_calculation="when_required",
+        response_checksum_validation="when_required",
+    )
     options = {
         "bucket_name": conf["bucket_name"],
         "region_name": conf.get("region_name") or "eu-central-1",
@@ -78,6 +85,7 @@ def build_s3_storage(conf):
         "querystring_auth": False,
         "file_overwrite": False,
         "default_acl": None,
+        "client_config": client_config,
     }
     if conf.get("custom_domain"):
         options["custom_domain"] = conf["custom_domain"]
