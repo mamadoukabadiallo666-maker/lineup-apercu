@@ -12,7 +12,7 @@
       </a>
       <div class="fb-suggest-id">
         <a class="fb-suggest-name" href="{% url 'profile' personne.username %}">{{ personne.profile.name }}</a>
-        <span class="fb-suggest-sub">{% if personne.profile.city %}{{ personne.profile.city }}{% else %}Sur LineUp{% endif %}</span>
+        <span class="fb-suggest-sub">{% if personne.amis_communs %}{{ personne.amis_communs }} ami{{ personne.amis_communs|pluralize }} en commun{% elif personne.profile.city %}{{ personne.profile.city }}{% else %}Sur LineUp{% endif %}</span>
       </div>
       <form method="post" action="{% url 'send_friend_request' personne.username %}" class="fb-suggest-add" data-suggest-add>
         {% csrf_token %}
