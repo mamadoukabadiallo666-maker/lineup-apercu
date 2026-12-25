@@ -16,6 +16,7 @@ from accounts.models import Profile, are_friends, blocked_user_ids, friend_ids, 
 from config.uploads import validate_upload
 from notifications.services import notify, notify_many
 
+from .chiffrement import apercu as apercu_message, enregistrer_cle, est_chiffre, lire_cle
 from .forms import GroupForm
 from .models import (
     Call,
@@ -343,7 +344,7 @@ def _serialize(message, user, read=False):
         "body": message.body,
         "kind": message.kind,
         "attachment": message.attachment.url if message.attachment else "",
-        "reply_to": message.reply_to.body[:80] if message.reply_to else "",
+        "reply_to": apercu_message(message.reply_to.body, 80) if message.reply_to else "",
         "created_at": timezone.localtime(message.created_at).strftime("%H:%M"),
         "created_iso": message.created_at.isoformat(),
         "read": bool(read),
@@ -422,7 +423,7 @@ def send_message(request, pk):
         others,
         request.user,
         "message",
-        f"{request.user.profile.name} : {body[:60] or 'pièce jointe'}",
+        f"{request.user.profile.name} : {apercu_message(body, 60) or 'pièce jointe'}",
         reverse("conversation", args=[conversation.pk]),
     )
 
@@ -1443,3 +1444,26 @@ def call_ice(request, call_id):
     setattr(call, field, json.dumps(candidates))
     call.save(update_fields=[field])
     return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def e2ee_cle_publique(request):
+    """Enregistre la clé publique de chiffrement de l'appareil (jamais la clé privée)."""
+    cle = (request.POST.get("cle") or "").strip()
+    if not cle or len(cle) > 4000:
+        return JsonResponse({"ok": False, "error": "Clé invalide."}, status=400)
+    try:
+        data = json.loads(cle)
+    except Exception:
+        return JsonResponse({"ok": False, "error": "Clé invalide."}, status=400)
+    if not isinstance(data, dict) or data.get("kty") != "EC" or not data.get("x") or not data.get("y"):
+        return JsonResponse({"ok": False, "error": "Clé invalide."}, status=400)
+    enregistrer_cle(request.user.pk, cle)
+    return JsonResponse({"ok": True})
+
+
+@login_required
+def e2ee_cle_utilisateur(request, user_id):
+    """Rend la clé publique d'un utilisateur pour que le téléphone chiffre pour lui."""
+    return JsonResponse({"ok": True, "cle": lire_cle(user_id)})

@@ -87,7 +87,7 @@ body { padding-bottom: 0 !important; }
 {% if pinned %}
   <div class="pinned">
     <svg class="icon"><use href="#i-pin"></use></svg>
-    <strong>Épinglé :</strong> {{ pinned.body|truncatechars:80 }}
+    <strong>Épinglé :</strong> {% if pinned.est_chiffre %}🔒 Message chiffré{% else %}{{ pinned.body|truncatechars:80 }}{% endif %}
   </div>
 {% endif %}
 {% if call_history %}
@@ -100,7 +100,7 @@ body { padding-bottom: 0 !important; }
   </div>
 {% endif %}
 
-<div class="messages" id="messages" data-conversation="{{ conversation.pk }}">
+<div class="messages" id="messages" data-conversation="{{ conversation.pk }}" data-peer="{% if call_peer %}{{ call_peer.id }}{% endif %}" data-moi="{{ user.id }}">
   {% for message in messages_list %}
     {% ifchanged message.created_at|date:"Y-m-d" %}<div class="wa-date"><span>{{ message.created_at|naturalday:"l j F Y" }}</span></div>{% endifchanged %}
     <div class="msg{% if message.kind == "system" %} wa-sys{% elif message.author == user %} mine{% endif %}" data-id="{{ message.pk }}" data-ts="{{ message.created_at.isoformat }}">
@@ -108,7 +108,7 @@ body { padding-bottom: 0 !important; }
         <div class="msg-author">{{ message.author.profile.name }}</div>
       {% endif %}
       {% if message.reply_to %}
-        <div class="quoted">{{ message.reply_to.author.profile.name }} : {{ message.reply_to.body|truncatechars:60 }}</div>
+        <div class="quoted">{{ message.reply_to.author.profile.name }} : {% if message.reply_to.est_chiffre %}🔒 Message chiffré{% else %}{{ message.reply_to.body|truncatechars:60 }}{% endif %}</div>
       {% endif %}
       {% if message.body %}<div class="bubble">{{ message.body|urlize|linebreaksbr }}</div>{% endif %}
       {% if message.attachment %}
@@ -226,6 +226,7 @@ body { padding-bottom: 0 !important; }
   </div>
 </div>
 
+<script src="{% static 'js/e2ee.js' %}?v=1"></script>
 <script>
 (function () {
   const box = document.getElementById('messages');
@@ -431,6 +432,7 @@ body { padding-bottom: 0 !important; }
       bubble.className = 'bubble';
       bubble.textContent = m.body;
       wrap.appendChild(bubble);
+      if (window.LineupE2EE) window.LineupE2EE.dechiffrerDans(bubble, m.body);
     }
     if (m.attachment) {
       const name = m.attachment.toLowerCase();
@@ -489,11 +491,23 @@ body { padding-bottom: 0 !important; }
     scrollDown();
   }
 
+  function envoyerChiffre(data) {
+    if (!(data instanceof FormData) || !window.LineupE2EE) return Promise.resolve(data);
+    var texte = data.get('body');
+    if (!texte) return Promise.resolve(data);
+    return window.LineupE2EE.chiffrer(texte).then(function (chiffre) {
+      if (chiffre) data.set('body', chiffre);
+      return data;
+    }).catch(function () { return data; });
+  }
+
   function sendForm(data) {
-    fetch(form.action, {
-      method: 'POST',
-      body: data,
-      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    envoyerChiffre(data).then(function (donnees) {
+      return fetch(form.action, {
+        method: 'POST',
+        body: donnees,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
     }).then(function (response) { return response.json(); })
       .then(function (payload) {
         if (payload.ok) {

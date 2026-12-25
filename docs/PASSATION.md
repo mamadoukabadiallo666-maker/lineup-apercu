@@ -54,6 +54,14 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — Chiffrement de bout en bout des discussions privées (v1)
+- Principe : chaque téléphone crée sa paire de clés (ECDH P-256 puis AES-GCM) dans le navigateur avec WebCrypto ; la clé privée reste dans le stockage local de l'appareil, seule la clé publique est envoyée. LineUp ne voit que des textes chiffrés « lu1:… ».
+- Nouveaux fichiers : chat/chiffrement.py (table chat_cle_publique créée par ensure_cle_publique_table, préfixe lu1:, aperçu « Message chiffré ») et static/js/e2ee.js.
+- chat/views.py : vues e2ee_cle_publique (POST /discussions/cle/) et e2ee_cle_utilisateur (GET /discussions/cle/<user_id>/) ; _serialize reply_to et texte de notification passent par apercu() ; chat/urls.py : deux adresses.
+- chat/models.py : Message.est_chiffre et Message.apercu. Templates : conversation.html (data-peer/data-moi sur #messages, script e2ee.js, envoi chiffré dans sendForm, déchiffrement des bulles à l'affichage et au polling, citations et épinglé masqués) et inbox.html (aperçu masqué).
+- Portée v1 : discussions privées, texte seulement. Les groupes, pièces jointes, notes vocales et appels ne sont pas encore chiffrés.
+- Limites : une clé par appareil ; sur un autre téléphone ou navigateur les messages chiffrés sont illisibles (« illisible sur cet appareil ») ; pas de sauvegarde de clé ; si le contact n'a pas encore de clé, le message part en clair comme avant et le chiffrement démarre dès qu'il ouvre une discussion sur un appareil compatible.
+
 ### 25/12/2026 — Blindage : mots de passe Argon2, politique CSP, isolation des fenêtres
 - requirements.txt : ajout d'argon2-cffi. config/settings.py : PASSWORD_HASHERS avec Argon2id en premier (recommandation OWASP), repli automatique sur PBKDF2 si le module manque ; les anciens hachages restent valables et passent à Argon2 à la connexion suivante.
 - config/middleware.py (SecurityHeadersMiddleware) : en-tête Content-Security-Policy (scripts et styles uniquement du site, images https/data/blob, interdiction d'afficher le site dans un cadre étranger), Cross-Origin-Opener-Policy same-origin, Cross-Origin-Resource-Policy same-origin, worker-src.

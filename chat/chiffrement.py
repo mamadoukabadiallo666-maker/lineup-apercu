@@ -1,0 +1,57 @@
+"""Chiffrement de bout en bout des discussions privées (clés publiques des appareils).
+
+Chaque téléphone crée sa paire de clés (ECDH P-256) dans le navigateur ; seule la
+clé publique est envoyée à LineUp, la clé privée ne quitte jamais l'appareil.
+La table des clés est créée à la première utilisation (convention « ensure_ »).
+"""
+
+from django.db import connection
+
+PREFIXE = "lu1:"
+TEXTE_CHIFFRE = "🔒 Message chiffré"
+
+
+def ensure_cle_publique_table():
+    with connection.cursor() as curseur:
+        curseur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS chat_cle_publique (
+                user_id INTEGER PRIMARY KEY,
+                cle TEXT NOT NULL,
+                mise_a_jour TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
+
+
+def enregistrer_cle(user_id, cle):
+    ensure_cle_publique_table()
+    with connection.cursor() as curseur:
+        curseur.execute(
+            """
+            INSERT INTO chat_cle_publique (user_id, cle) VALUES (%s, %s)
+            ON CONFLICT (user_id) DO UPDATE SET cle = EXCLUDED.cle, mise_a_jour = NOW()
+            """,
+            [user_id, cle],
+        )
+
+
+def lire_cle(user_id):
+    ensure_cle_publique_table()
+    with connection.cursor() as curseur:
+        curseur.execute("SELECT cle FROM chat_cle_publique WHERE user_id = %s", [user_id])
+        ligne = curseur.fetchone()
+    return ligne[0] if ligne else ""
+
+
+def est_chiffre(texte):
+    return bool(texte) and str(texte).startswith(PREFIXE)
+
+
+def apercu(texte, taille=None):
+    """Texte lisible pour les aperçus (notification, liste) sans révéler le contenu chiffré."""
+    if est_chiffre(texte):
+        return TEXTE_CHIFFRE
+    if taille is None:
+        return texte or ""
+    return (texte or "")[:taille]

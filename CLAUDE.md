@@ -80,6 +80,7 @@ Ne jamais mettre de secret (.env, DATABASE_URL, clés Brevo/Neon/Render/Firebase
 - Classement et calcul dans feed/createurs.py : points = 1 × vue + 3 × commentaire reçu + 1 × réaction reçue, publications publiques du mois seulement. Le classement est vide au départ ; le comptage commence au déploiement.
 - Situation personnelle dans « Mes statistiques » (/tableau-de-bord/, vue profile_dashboard, réservé au membre connecté) : ma_situation(user) dans feed/createurs.py donne rang, points, vues, commentaires, réactions, récompense, retard sur le podium et progression. Le tableau de bord et ses pages de détail utilisent le design « LineUp Insights » (templates/accounts/_insights_css.html et _insights_icons.html), comme l'administration.
 - Page « Guide du développeur » : /administration/guide/ (vue admin_guide, gabarit templates/accounts/admin_guide.html, staff uniquement) — accessible par le menu → Guide du développeur ; même contenu que docs/GUIDE_DEVELOPPEUR.md.
+- Chiffrement de bout en bout des discussions privées (texte seulement, v1) : `chat/chiffrement.py` (table `chat_cle_publique` par ensure), vues `e2ee_cle_publique` / `e2ee_cle_utilisateur`, `static/js/e2ee.js`, préfixe `lu1:` ; ne jamais afficher le corps brut d'un message chiffré dans un aperçu (`Message.est_chiffre` / `apercu`).
 
 ## Limites connues et chantiers à venir
 

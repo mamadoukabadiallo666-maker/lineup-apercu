@@ -43,7 +43,7 @@
           </div>
           <div class="row-bottom">
             <span class="preview">
-              {% if item.last %}{% if item.last.author == user %}Vous : {% endif %}{{ item.last.body|default:"Pièce jointe"|truncatechars:48 }}{% elif item.online %}<span class="online-text">En ligne</span>{% else %}Aucun message{% endif %}
+              {% if item.last %}{% if item.last.author == user %}Vous : {% endif %}{% if item.last.est_chiffre %}🔒 Message chiffré{% else %}{{ item.last.body|default:"Pièce jointe"|truncatechars:48 }}{% endif %}{% elif item.online %}<span class="online-text">En ligne</span>{% else %}Aucun message{% endif %}
             </span>
             {% if item.unread %}<span class="badge green">{{ item.unread }}</span>{% endif %}
           </div>

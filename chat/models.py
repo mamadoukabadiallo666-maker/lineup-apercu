@@ -155,8 +155,19 @@ class Message(models.Model):
         ordering = ["created_at"]
         indexes = [models.Index(fields=["conversation", "created_at"])]
 
+    CHIFFRE_PREFIXE = "lu1:"
+
+    @property
+    def est_chiffre(self):
+        """Vrai si le texte est chiffré de bout en bout (illisible pour le serveur)."""
+        return (self.body or "").startswith(self.CHIFFRE_PREFIXE)
+
+    @property
+    def apercu(self):
+        return "🔒 Message chiffré" if self.est_chiffre else self.body
+
     def __str__(self):
-        return f"{self.author} : {self.body[:40]}"
+        return f"{self.author} : {self.apercu[:40]}"
 
     def reactions_summary(self):
         summary = {}
