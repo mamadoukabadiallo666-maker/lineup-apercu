@@ -2893,7 +2893,7 @@ def _admin_storage_page(request):
     from django.db.models import Count, Sum
 
     from config.mail_backend import encrypt_password
-    from config.media_storage import build_s3_storage, db_config_from_model
+    from config.media_storage import build_s3_storage, db_config_from_model, upload_bytes
 
     from .models import MediaSettings, StoredFile
 
@@ -2917,8 +2917,8 @@ def _admin_storage_page(request):
                 for rec in StoredFile.objects.all().order_by("id")[:20]:
                     name = rec.name
                     try:
-                        storage._save(name, ContentFile(bytes(rec.content), name=name))
-                        storage.connection.head_object(Bucket=storage.bucket_name, Key=name)
+                        upload_bytes(storage, name, bytes(rec.content), rec.content_type or None)
+                        storage.connection.meta.client.head_object(Bucket=storage.bucket_name, Key=name)
                         StoredFile.objects.filter(pk=rec.pk).delete()
                         copied += 1
                     except Exception as exc:
@@ -2952,9 +2952,9 @@ def _admin_storage_page(request):
             cfg = db_config_from_model(candidate)
             try:
                 test = build_s3_storage(cfg)
-                test._save("_test/lineup-verification.txt", ContentFile(b"LineUp"))
-                test.connection.head_object(Bucket=test.bucket_name, Key="_test/lineup-verification.txt")
-                test.delete("_test/lineup-verification.txt")
+                upload_bytes(test, "_test/lineup-verification.txt", b"LineUp", "text/plain")
+                test.connection.meta.client.head_object(Bucket=test.bucket_name, Key="_test/lineup-verification.txt")
+                test.connection.meta.client.delete_object(Bucket=test.bucket_name, Key="_test/lineup-verification.txt")
             except Exception as exc:
                 msg = str(exc)
                 try:
