@@ -110,24 +110,25 @@
     <div class="settings-info-actions"><a class="btn btn-small btn-ghost" href="{% url 'friend_requests' %}">{% tr "Gérer mes amis" %}</a> <a class="btn btn-small btn-ghost" href="{% url 'blocked_users' %}">{% tr "Utilisateurs bloqués" %}</a></div>
   </div>
 
-  <h2 class="settings-group-title" id="chiffrement">Chiffrement des messages</h2>
+    <h2 class="settings-group-title" id="chiffrement">Chiffrement des messages</h2>
   <div class="card settings-info">
-    <p><strong>Vos messages privés sont chiffrés sur votre téléphone.</strong> LineUp ne peut pas les lire.</p>
-    <p>Pour retrouver vos anciens messages si vous changez d'appareil, affichez votre code de récupération et rangez-le en sécurité, hors de ce téléphone. Ne le donnez à personne : il ouvre vos messages chiffrés.</p>
-    <div>
-      <button type="button" class="btn btn-small" id="e2ee-voir">Afficher mon code de récupération</button>
-      <textarea id="e2ee-code" readonly rows="4" hidden style="width:100%;margin-top:8px;font-size:.72rem;word-break:break-all" aria-label="Code de récupération"></textarea>
-      <div id="e2ee-etat" class="meta" style="margin-top:6px"></div>
+    <p><strong>Vos messages, photos, notes vocales et vidéos sont chiffrés sur votre téléphone.</strong> LineUp ne peut pas les lire.</p>
+    <p><strong>Choisissez vous-même votre code de récupération</strong> : une phrase d'au moins 8 caractères dont vous vous souviendrez (par exemple « baobab-fleuve-2027 »). Ce code protège votre clé. Lui seul permet de retrouver vos anciens messages, photos et notes vocales sur un autre appareil. Il est enregistré de façon chiffrée : personne chez LineUp ne le connaît.</p>
+    <div style="margin-top:10px">
+      <input type="password" id="e2ee-code-perso" placeholder="Mon code de récupération" autocomplete="new-password" maxlength="200" style="width:100%">
+      <button type="button" class="btn btn-small" id="e2ee-creer" style="margin-top:8px">Créer ma sauvegarde</button>
+      <div id="e2ee-etat1" class="meta" style="margin-top:6px"></div>
     </div>
-    <p style="margin-top:14px"><strong>Nouvel appareil :</strong> collez ici le code de récupération de votre ancien appareil pour relire vos anciens messages chiffrés.</p>
+    <p style="margin-top:16px"><strong>Nouvel appareil :</strong> saisissez le même code de récupération pour relire vos anciens messages chiffrés.</p>
     <div>
-      <textarea id="e2ee-collage" rows="3" placeholder="LUSC1…" style="width:100%;font-size:.72rem" aria-label="Coller le code de récupération"></textarea>
+      <input type="password" id="e2ee-code-restaure" placeholder="Mon code de récupération" autocomplete="current-password" maxlength="200" style="width:100%">
       <button type="button" class="btn btn-small" id="e2ee-restaurer" style="margin-top:8px">Utiliser ce code sur cet appareil</button>
       <div id="e2ee-etat2" class="meta" style="margin-top:6px"></div>
     </div>
+    <p class="meta" style="margin-top:12px">Sans ce code, personne — pas même LineUp — ne peut rouvrir vos anciens contenus chiffrés. Ne le donnez à personne.</p>
   </div>
 
-  <h2 class="settings-group-title" id="aide">{% tr "Aide et assistance" %}</h2>
+id="aide">{% tr "Aide et assistance" %}</h2>
   <div class="card settings-info">
     <p>{% tr "LineUp regroupe vos discussions, vos statuts et votre fil d'actualité dans un seul espace." %}</p>
     <p>{% tr "Pour toute question sur votre compte, commencez par vérifier vos informations personnelles et votre adresse e-mail ci-dessus." %}</p>
@@ -144,5 +145,5 @@
     </form>
   </div>
 </div>
-<script src="{% static 'js/e2ee_secours.js' %}?v=1"></script>
+<script src="{% static 'js/e2ee_code_perso.js' %}?v=1"></script>
 {% endblock %}

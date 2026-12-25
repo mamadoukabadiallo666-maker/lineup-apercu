@@ -1,6 +1,6 @@
 # LineUp — mémoire et règles pour Claude Code
 
-Ce fichier est lu automatiquement par Claude Code au démarrage. Lis-le en entier, puis consulte docs/PASSATION.md pour l'état détaillé et le journal des évolutions. Trois documents à tenir à jour à chaque changement : ce fichier, docs/PASSATION.md (état + journal) et docs/GUIDE_DEVELOPPEUR.md (organigramme complet du code, parcours d'une requête, conventions, pièges). Voir « Mise à jour obligatoire » en bas.
+Ce fichier est lu automatiquement par Claude Code au démarrage. Lis-le en entier, puis consulte docs/PASSATION.md pour l'état détaillé et le journal des évolutions. Mets ces deux documents à jour à chaque changement (voir « Mise à jour obligatoire » en bas).
 
 ## Le projet et la vision
 
@@ -52,45 +52,28 @@ Ne jamais mettre de secret (.env, DATABASE_URL, clés Brevo/Neon/Render/Firebase
 - accounts/monitoring.py : ensure_monitor_tables, log_monitor, record_error, sample_service, maintenance_on/set_maintenance, restore_backup, QUOTA_BYTES = 500 Mo.
 - accounts/backup.py : sauvegarde quotidienne (dumpdata gzip envoyée par e-mail en parties).
 - notifications/ : notifications internes + push Android (Firebase).
-- chat/models.py : Conversation, Participant, Message, MessageReaction, Call, GroupCall, GroupCallInvite, GroupCallMember, GroupCallSignal (appels de groupe).
-- chat/views.py : discussions, groupes, messages + appels privés et appels de groupe (group_call, group_call_incoming, group_call_room, group_call_state, group_call_signal, group_call_leave, group_call_decline, group_call_end).
-- static/js/group_calls.js et static/js/group_ring.js : salle d'appel de groupe (WebRTC en maillage) et sonnerie ; templates/chat/group_room.html.
-- config/media_storage.py : stockage des médias sur Supabase Storage (MediaStorage, SupabaseRestStorage, build_s3_storage) ; réglage dans /administration/stockage/ (vue admin_storage, templates/accounts/admin_storage.html) ; commande accounts/management/commands/migrer_medias.py pour copier les anciens médias.
 - templates/accounts/admin_*.html : écrans d'administration ; templates/base.html : menu LineUp.
 - static/lu-surveillance.txt : marqueur de version déployée.
+- Chiffrement de bout en bout (E2EE) : chat/chiffrement.py (clés publiques `chat_cle_publique`, préfixes `lu1:` privé, `lu3:` groupe, `lu4:` pièces jointes ; sauvegarde de la clé privée `chat_cle_secours`, préfixe `LUSB1.`), static/js/e2ee.js (v3), static/js/e2ee_code_perso.js (code de récupération choisi par l'utilisateur, PBKDF2 + AES-GCM), vues e2ee_cle_publique, e2ee_cle_utilisateur, e2ee_secours_enregistrer, e2ee_secours_lire.
 
 ## Administration (staff uniquement)
 
-- /admin/ (Django), /administration/statistiques/ (+ globe, pays, jour), /administration/emails/, /administration/notifications/, /administration/sauvegarde/, /administration/base-de-donnees/ (+ /services/), /administration/securite/, /administration/surveillance/ (+ /export/), /administration/stockage/ (stockage des photos sur Supabase).
+- /admin/ (Django), /administration/statistiques/ (+ globe, pays, jour), /administration/emails/, /administration/notifications/, /administration/sauvegarde/, /administration/base-de-donnees/ (+ /services/), /administration/securite/, /administration/surveillance/ (+ /export/).
 - Surveillance : centre d'alertes (compteur dans le menu), modération des signalements (classer, avertir, désactiver/réactiver), sessions actives (déconnexion à distance), erreurs 500 et pages lentes (>2,5 s), journal des actions admin, disponibilité/latence/barres, taille base sur 500 Mo avec alerte à 80 %, mode urgence (page maintenance aux visiteurs, accès staff conservé), restauration d'une sauvegarde .txt/.gz/.json, export CSV.
 - Sécurité : 9 règles du bouclier, blocages IP et déblocage, test d'alerte avec résultat détaillé (e-mail + notification).
 - Base de données : état réel, latence, tables, lignes, taille, sauvegardes, services Render/Neon/GitHub/Brevo/sauvegarde (rafraîchi toutes les 15 s).
 
-## Appels de groupe et stockage (livrés le 25/12/2026)
-
-- Appels de groupe audio/vidéo : les icônes téléphone et caméra d'un groupe lancent une salle ; tous les autres membres reçoivent une sonnerie dans LineUp (« Rejoindre le groupe » / « Refuser ») et une notification avec bouton ; un bandeau « Rejoindre l'appel » reste en haut de la discussion tant que la salle est active ; micro, caméra, Quitter ; le créateur peut terminer pour tous. Le son et l'image passent directement entre les téléphones (WebRTC en maillage) ; le serveur ne sert qu'aux signaux. Jitsi a été retiré : ne pas le réintroduire.
-- Stockage des médias : les nouveaux fichiers (photos, vidéos, notes vocales) partent sur Supabase Storage dès que l'administrateur a collé ses clés dans LineUp (/administration/stockage/) ; les anciens fichiers restent dans Neon (StoredFile) et restent lisibles ; commande migrer_medias pour les copier.
-- Ne plus créer de page temporaire de réglage du pays : /parametres/pays/ a été supprimée le 25/12/2026 ; le pays est détecté automatiquement.
-
-## Programme Créateurs (25/12/2026)
-
-- Page publique /createurs/ (vue createurs dans feed/views.py, gabarit templates/feed/createurs.html ; ouverte sans compte par AccountGateMiddleware.PUBLIC_PREFIXES) : principe (les commerces partenaires paient, LineUp récompense les 3 membres les plus vus et commentés), montants, points, règles, classement du mois.
-- Page administrateur /administration/createurs/ (vue admin_createurs, gabarit templates/feed/admin_createurs.html) : réglages (actif + trois montants, rangés dans MonitorSetting via setting_get/setting_set : createurs_actif, createurs_prix_1..3) et classement des 20 premiers. Réservée au staff.
-- Modèle PostView (feed/models.py) : une vue par personne, par publication et par jour (unique_post_view_day). _enregistrer_vues (feed/views.py) est appelé dans _home_view, _feed_html, explore et post_detail. Ne jamais compter une vue sans passer par lui.
-- Classement et calcul dans feed/createurs.py : points = 1 × vue + 3 × commentaire reçu + 1 × réaction reçue, publications publiques du mois seulement. Le classement est vide au départ ; le comptage commence au déploiement.
-- Situation personnelle dans « Mes statistiques » (/tableau-de-bord/, vue profile_dashboard, réservé au membre connecté) : ma_situation(user) dans feed/createurs.py donne rang, points, vues, commentaires, réactions, récompense, retard sur le podium et progression. Le tableau de bord et ses pages de détail utilisent le design « LineUp Insights » (templates/accounts/_insights_css.html et _insights_icons.html), comme l'administration.
-- Page « Guide du développeur » : /administration/guide/ (vue admin_guide, gabarit templates/accounts/admin_guide.html, staff uniquement) — accessible par le menu → Guide du développeur ; même contenu que docs/GUIDE_DEVELOPPEUR.md.
-- Chiffrement de bout en bout des discussions privées (texte seulement, v1) : `chat/chiffrement.py` (table `chat_cle_publique` par ensure), vues `e2ee_cle_publique` / `e2ee_cle_utilisateur`, `static/js/e2ee.js`, préfixe `lu1:` ; ne jamais afficher le corps brut d'un message chiffré dans un aperçu (`Message.est_chiffre` / `apercu`).
-
 ## Limites connues et chantiers à venir
 
+- Appel audio/vidéo de groupe à plusieurs : pas encore fait ; les icônes d'un groupe ouvrent les paramètres.
+- Page temporaire /parametres/pays/ à retirer proprement un jour.
 - Domaine personnalisé et Cloudflare : pas achetés à ce jour.
-- Appels de groupe : maillage direct entre téléphones, prévu pour de petits groupes ; la qualité dépend de la connexion de chaque participant.
 - Render gratuit s'endort après 15 min sans visite ; UptimeRobot appelle /sante/ toutes les 5 min. Passage payant « always on » non pris.
 - Quota Neon 5 Go/mois : éviter les requêtes inutiles, surveiller le pourcentage.
 - Le test d'alerte e-mail n'est pas le canal fiable ; s'appuyer sur le centre d'alertes interne et les notifications/push. La sauvegarde passe par le service e-mail.
 - La restauration de sauvegarde peut dépasser 60 s sur un gros fichier (limite gunicorn).
 - Le dépôt est privé ; ne jamais le rendre public sans prévenir l'utilisateur (cela peut couper Render).
+- E2EE : la clé privée vit dans le navigateur (localStorage) ; le code de récupération est choisi par l'utilisateur (≥ 8 caractères, phrase encouragée) et peut être deviné s'il est faible ; les appels ne sont pas chiffrés ; un correspondant sans clé publiée reçoit du clair.
 
 ## Mise à jour obligatoire (à faire à chaque changement)
 

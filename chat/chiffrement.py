@@ -56,3 +56,39 @@ def apercu(texte, taille=None):
     if taille is None:
         return texte or ""
     return (texte or "")[:taille]
+
+
+def ensure_secours_table():
+    """Cree la table de sauvegarde chiffree de la cle privee si besoin."""
+    with connection.cursor() as curseur:
+        curseur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS chat_cle_secours (
+                user_id INTEGER PRIMARY KEY,
+                blob TEXT NOT NULL,
+                mise_a_jour TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
+
+
+def enregistrer_secours(user_id, blob):
+    """Enregistre la sauvegarde chiffree (le serveur ne voit jamais le code ni la cle en clair)."""
+    ensure_secours_table()
+    with connection.cursor() as curseur:
+        curseur.execute(
+            """
+            INSERT INTO chat_cle_secours (user_id, blob) VALUES (%s, %s)
+            ON CONFLICT (user_id) DO UPDATE SET blob = EXCLUDED.blob, mise_a_jour = NOW()
+            """,
+            [user_id, blob],
+        )
+
+
+def lire_secours(user_id):
+    """Renvoie la sauvegarde chiffree de l'utilisateur, ou une chaine vide."""
+    ensure_secours_table()
+    with connection.cursor() as curseur:
+        curseur.execute("SELECT blob FROM chat_cle_secours WHERE user_id = %s", [user_id])
+        ligne = curseur.fetchone()
+    return ligne[0] if ligne else ""

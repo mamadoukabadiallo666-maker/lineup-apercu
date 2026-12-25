@@ -54,6 +54,16 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — Code de récupération choisi par l'utilisateur (remplace le code généré)
+- Demande : la personne choisit elle-même son code de récupération (une phrase qu'elle retiendra) pour ne plus dire qu'elle a oublié un code généré par LineUp.
+- static/js/e2ee_code_perso.js (remplace à l'écran static/js/e2ee_secours.js, qui reste dans le dépôt) : champ « Mon code de récupération » + bouton « Créer ma sauvegarde » (#e2ee-code-perso, #e2ee-creer) et champ + bouton « Utiliser ce code sur cet appareil » (#e2ee-code-restaure, #e2ee-restaurer).
+- Création : la phrase (au moins 8 caractères) passe par PBKDF2-SHA-256 (200 000 itérations, sel aléatoire de 16 octets) et donne une clé AES-GCM 256 qui chiffre la clé privée ECDH de l'appareil ; la sauvegarde est envoyée (POST) sous la forme « LUSB1. » + JSON {s, i, c} ; le serveur ne voit ni la phrase ni la clé en clair.
+- Restauration : GET de la sauvegarde, dérivation de la clé avec la phrase saisie, déchiffrement AES-GCM ; en cas de succès, clé privée et clé publique remises dans le stockage local puis rechargement de la page ; phrase fausse → « Code incorrect ».
+- chat/chiffrement.py : ensure_secours_table (table chat_cle_secours : user_id PK, blob, mise_a_jour), enregistrer_secours(user_id, blob), lire_secours(user_id).
+- chat/views.py : e2ee_secours_enregistrer (POST, connecté ; blob doit commencer par LUSB1. et faire ≤ 8000 caractères) et e2ee_secours_lire (GET, connecté). chat/urls.py : discussions/cle/secours/ et discussions/cle/secours/lire/.
+- templates/accounts/settings.html : section « Chiffrement des messages » réécrite (choisir sa phrase, créer la sauvegarde, nouvel appareil), script e2ee_code_perso.js?v=1.
+- Limites (à dire honnêtement) : une phrase courte ou devinable peut être retrouvée par essais ; la sauvegarde est liée au compte qui l'a créée ; l'ancien code généré LUSC1. n'est plus affiché à l'écran ; les messages déjà envoyés en clair restent en clair.
+
 ### 25/12/2026 — Chiffrement de bout en bout des pièces jointes de discussion
 - static/js/e2ee.js (v3) : ajout du préfixe « lu4: » et des fonctions chiffrerFichier / media. Le fichier est chiffré sur le téléphone (clé de message aléatoire AES-GCM, enveloppes ECDH par membre) avant l'envoi ; le corps du message porte « lu4: » + JSON des enveloppes (bulle masquée à l'affichage) ; à l'affichage chaque média (img.attachment-image, video.attachment-video, audio.wa-voice-audio, a.attachment, a.attach-download) est récupéré, déchiffré et remplacé par une URL blob.
 - config/uploads.py : validate_upload_chiffre (contrôle du type annoncé et de la taille seulement) ; chat/views.py send_message : si POST « chiffre »=1 → validate_upload_chiffre ; chat/chiffrement.py PREFIXES et chat/models.py CHIFFRE_PREFIXES acceptent « lu4: ».
@@ -67,7 +77,7 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ### 25/12/2026 — Code de récupération du chiffrement (changer d'appareil)
 - templates/accounts/settings.html : nouvelle section « Chiffrement des messages » dans les Paramètres (bouton « Afficher mon code de récupération », zone « Nouvel appareil » pour coller un code) + static/js/e2ee_secours.js.
-- Principe : le téléphone exporte sa clé privée (PKCS#8) dans un code préfixé LUSC1. à conserver hors du téléphone ; sur un nouvel appareil, coller le code remplace la clé locale, la page se recharge et e2ee.js republie la clé publique. Sans ce code, un nouvel appareil ne lit pas les anciens messages chiffrés.
+- Principe : le téléphone exporte sa clé privée (PKCS#8) dans un code préfixé LUSC1. à conserver hors du téléphone ; sur un nouvel appareil, coller le code remplace la clé locale, la page se recharge et e2ee.js republie la clé publique. Sans ce code, un nouvel appareil ne lit pas les anciens messages chiffrés. (Remplacé le 25/12/2026 par le code choisi par l'utilisateur, préfixe LUSB1., voir l'entrée la plus récente.)
 - Limites : le code n'est pas protégé par un mot de passe (à garder secret) ; il ne restaure que la clé de l'appareil qui l'a créé ; les messages restent lisibles si la clé publique du correspondant n'a pas changé depuis.
 
 ### 25/12/2026 — Chiffrement de bout en bout des discussions privées (v1)

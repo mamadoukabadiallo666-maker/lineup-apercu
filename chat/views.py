@@ -16,7 +16,7 @@ from accounts.models import Profile, are_friends, blocked_user_ids, friend_ids, 
 from config.uploads import validate_upload, validate_upload_chiffre
 from notifications.services import notify, notify_many
 
-from .chiffrement import apercu as apercu_message, enregistrer_cle, est_chiffre, lire_cle
+from .chiffrement import apercu as apercu_message, enregistrer_cle, est_chiffre, lire_cle, enregistrer_secours, lire_secours
 from .forms import GroupForm
 from .models import (
     Call,
@@ -1470,3 +1470,20 @@ def e2ee_cle_publique(request):
 def e2ee_cle_utilisateur(request, user_id):
     """Rend la clé publique d'un utilisateur pour que le téléphone chiffre pour lui."""
     return JsonResponse({"ok": True, "cle": lire_cle(user_id)})
+
+
+@login_required
+@require_POST
+def e2ee_secours_enregistrer(request):
+    """Enregistre la sauvegarde chiffree de la cle privee (code personnel choisi par l'utilisateur)."""
+    blob = (request.POST.get("blob") or "").strip()
+    if not blob.startswith("LUSB1.") or len(blob) > 8000:
+        return JsonResponse({"ok": False, "error": "Sauvegarde invalide."}, status=400)
+    enregistrer_secours(request.user.pk, blob)
+    return JsonResponse({"ok": True})
+
+
+@login_required
+def e2ee_secours_lire(request):
+    """Renvoie la sauvegarde chiffree de l'utilisateur connecte (GET)."""
+    return JsonResponse({"ok": True, "blob": lire_secours(request.user.pk)})
