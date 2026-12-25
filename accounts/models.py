@@ -453,3 +453,28 @@ class ServiceSample(models.Model):
 
     def __str__(self):
         return self.created_at.isoformat()
+
+
+class MediaSettings(models.Model):
+    """Réglages du stockage externe des médias (Supabase Storage), saisis dans LineUp."""
+
+    bucket = models.CharField("nom du stockage", max_length=120, default="lineup-media")
+    endpoint = models.CharField(
+        "adresse technique", max_length=300,
+        default="https://ssnojgigqnegttxwifykm.storage.supabase.co/storage/v1/s3",
+    )
+    region = models.CharField("région", max_length=60, default="eu-central-1")
+    public_domain = models.CharField(
+        "adresse publique", max_length=300,
+        default="ssnojgigqnegttxwifykm.supabase.co/storage/v1/object/public/lineup-media",
+    )
+    access_key_id = models.CharField("identifiant de clé", max_length=200, blank=True, default="")
+    secret_enc = models.TextField("clé secrète chiffrée", blank=True, default="")
+    updated_at = models.DateTimeField("mis à jour le", auto_now=True)
+
+    class Meta:
+        verbose_name = "configuration du stockage"
+        verbose_name_plural = "configuration du stockage"
+
+    def __str__(self):
+        return self.bucket or "Stockage (incomplet)"
