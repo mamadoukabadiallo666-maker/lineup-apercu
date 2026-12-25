@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import Profile, are_friends, blocked_user_ids, friend_ids, is_blocked_between
-from config.uploads import validate_upload
+from config.uploads import validate_upload, validate_upload_chiffre
 from notifications.services import notify, notify_many
 
 from .chiffrement import apercu as apercu_message, enregistrer_cle, est_chiffre, lire_cle
@@ -387,7 +387,10 @@ def send_message(request, pk):
         else:
             kind = "document"
         try:
-            attachment = validate_upload(attachment, kind)
+            if request.POST.get("chiffre") == "1":
+                attachment = validate_upload_chiffre(attachment, kind)
+            else:
+                attachment = validate_upload(attachment, kind)
         except ValidationError as exc:
             message = " ".join(exc.messages)
             if request.headers.get("x-requested-with") == "XMLHttpRequest":

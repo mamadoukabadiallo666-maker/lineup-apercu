@@ -7,7 +7,7 @@ La table des clés est créée à la première utilisation (convention « ensure
 
 from django.db import connection
 
-PREFIXES = ("lu1:", "lu3:")
+PREFIXES = ("lu1:", "lu3:", "lu4:")
 PREFIXE = "lu1:"
 TEXTE_CHIFFRE = "🔒 Message chiffré"
 

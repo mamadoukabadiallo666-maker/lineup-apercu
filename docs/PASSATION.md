@@ -54,6 +54,12 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — Chiffrement de bout en bout des pièces jointes de discussion
+- static/js/e2ee.js (v3) : ajout du préfixe « lu4: » et des fonctions chiffrerFichier / media. Le fichier est chiffré sur le téléphone (clé de message aléatoire AES-GCM, enveloppes ECDH par membre) avant l'envoi ; le corps du message porte « lu4: » + JSON des enveloppes (bulle masquée à l'affichage) ; à l'affichage chaque média (img.attachment-image, video.attachment-video, audio.wa-voice-audio, a.attachment, a.attach-download) est récupéré, déchiffré et remplacé par une URL blob.
+- config/uploads.py : validate_upload_chiffre (contrôle du type annoncé et de la taille seulement) ; chat/views.py send_message : si POST « chiffre »=1 → validate_upload_chiffre ; chat/chiffrement.py PREFIXES et chat/models.py CHIFFRE_PREFIXES acceptent « lu4: ».
+- templates/chat/conversation.html : envoyerChiffre chiffre le fichier de FormData puis pose chiffre=1 ; LineupE2EE.media(wrap, m.body, m.author_id) après appendMessage ; e2ee.js?v=3.
+- Limites : un membre sans clé → envoi en clair comme avant ; pas de vignette avant la fin du déchiffrement ; déchiffrement en mémoire (gros fichiers plus lents à afficher) ; les photos envoyées avant cette version restent non chiffrées.
+
 ### 25/12/2026 — Chiffrement de bout en bout des discussions de groupe (texte)
 - static/js/e2ee.js (v2) : en groupe, une clé de message aléatoire (AES-GCM 256) est créée par message puis enveloppée pour chaque membre (ECDH P-256 + AES-GCM) ; format « lu3: » + JSON {v, iv, c, k:{user_id: enveloppe}}.
 - templates/chat/conversation.html : data-membres sur #messages, data-auteur sur chaque .msg, appendMessage transmet m.author_id, e2ee.js?v=2 ; chat/chiffrement.py : PREFIXES = ("lu1:", "lu3:") ; chat/models.py : Message.CHIFFRE_PREFIXES.

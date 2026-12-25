@@ -155,7 +155,7 @@ class Message(models.Model):
         ordering = ["created_at"]
         indexes = [models.Index(fields=["conversation", "created_at"])]
 
-    CHIFFRE_PREFIXES = ("lu1:", "lu3:")
+    CHIFFRE_PREFIXES = ("lu1:", "lu3:", "lu4:")
 
     @property
     def est_chiffre(self):

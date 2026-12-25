@@ -226,7 +226,7 @@ body { padding-bottom: 0 !important; }
   </div>
 </div>
 
-<script src="{% static 'js/e2ee.js' %}?v=2"></script>
+<script src="{% static 'js/e2ee.js' %}?v=3"></script>
 <script>
 (function () {
   const box = document.getElementById('messages');
@@ -488,12 +488,30 @@ body { padding-bottom: 0 !important; }
     wrap.appendChild(meta);
     wrap.dataset.ts = m.created_iso || '';
     box.appendChild(wrap);
+    if (window.LineupE2EE) window.LineupE2EE.media(wrap, m.body, m.author_id);
     lastId = Math.max(lastId, m.id);
     scrollDown();
   }
 
   function envoyerChiffre(data) {
     if (!(data instanceof FormData) || !window.LineupE2EE) return Promise.resolve(data);
+    var fichiers = data.getAll ? data.getAll('attachment') : [data.get('attachment')];
+    var fichier = null;
+    for (var i = 0; i < fichiers.length; i++) {
+      var f = fichiers[i];
+      if (f && typeof f === 'object' && f.size > 0) { fichier = f; break; }
+    }
+    if (fichier) {
+      return window.LineupE2EE.chiffrerFichier(fichier).then(function (res) {
+        if (res && res.enveloppe && res.fichier) {
+          data.delete('attachment');
+          data.set('attachment', res.fichier, res.fichier.name);
+          data.set('chiffre', '1');
+          if (!data.get('body')) data.set('body', res.enveloppe);
+        }
+        return data;
+      }).catch(function () { return data; });
+    }
     var texte = data.get('body');
     if (!texte) return Promise.resolve(data);
     return window.LineupE2EE.chiffrer(texte).then(function (chiffre) {

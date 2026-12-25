@@ -242,3 +242,21 @@ def shrink_photo(upload):
         except Exception:
             pass
         return upload
+
+
+def validate_upload_chiffre(upload, kind):
+    """Fichier chiffré de bout en bout : le contenu est illisible côté serveur.
+    On contrôle seulement le type annoncé et la taille."""
+    if kind not in MAX_SIZES:
+        raise ValidationError("Type de fichier non autorisé.")
+    content_type = (getattr(upload, "content_type", "") or "").lower().split(";")[0].strip()
+    if kind == "image":
+        if not (content_type.startswith("image/") or content_type == "application/octet-stream"):
+            raise ValidationError("Format de photo non autorisé.")
+    else:
+        if content_type not in MIME_TYPES[kind]:
+            raise ValidationError(f"Format de {MIME_LABELS[kind]} non autorisé.")
+    if upload.size > MAX_SIZES[kind] + 4096:
+        limit = MAX_SIZES[kind] // (1024 * 1024)
+        raise ValidationError(f"Le fichier dépasse la limite de {limit} Mo.")
+    return upload
