@@ -17,7 +17,17 @@ from config.uploads import validate_upload
 from notifications.services import notify, notify_many
 
 from .forms import GroupForm
-from .models import Call, Conversation, GroupCall, Message, MessageReaction, Participant
+from .models import (
+    Call,
+    Conversation,
+    GroupCall,
+    GroupCallInvite,
+    GroupCallMember,
+    GroupCallSignal,
+    Message,
+    MessageReaction,
+    Participant,
+)
 
 
 def _membership_or_404(conversation, user):
@@ -301,15 +311,7 @@ def conversation(request, pk):
 
     context = {
         "conversation": conversation,
-        "active_group_call": (
-            GroupCall.objects.filter(
-                conversation=conversation,
-                status="active",
-                created_at__gte=now - timedelta(hours=2),
-            ).order_by("-created_at").first()
-            if conversation.kind == "group"
-            else None
-        ),
+        "active_group_call": _active_group_call(conversation, now),
         "title": conversation.title_for(request.user),
         "messages_list": messages_list,
         "participant": participant,
@@ -464,23 +466,14 @@ def poll_messages(request, pk):
         "author", "author__profile", "reply_to"
     )[:50]
     active_call = None
-    if conversation.kind == "group":
-        salle = (
-            GroupCall.objects.filter(
-                conversation=conversation,
-                status="active",
-                created_at__gte=now - timedelta(hours=2),
-            )
-            .order_by("-created_at")
-            .first()
-        )
-        if salle is not None:
-            active_call = {
-                "room": salle.room,
-                "kind": salle.kind,
-                "started_by": salle.started_by.profile.name,
-                "url": reverse("group_call_room", args=[salle.room]),
-            }
+    salle_active = _active_group_call(conversation, now)
+    if salle_active is not None:
+        active_call = {
+            "room": salle_active.room,
+            "kind": salle_active.kind,
+            "started_by": salle_active.started_by.profile.name,
+            "url": reverse("group_call_room", args=[salle_active.room]),
+        }
     return JsonResponse(
         {
             "messages": [_serialize(message, request.user) for message in new_messages],
@@ -612,9 +605,30 @@ def _notify_group(conversation, actor, text):
         pass
 
 
+def _active_group_call(conversation, now=None):
+    """Appel de groupe réellement en cours dans cette discussion, sinon None."""
+    if conversation.kind != "group":
+        return None
+    now = now or timezone.now()
+    candidates = GroupCall.objects.filter(
+        conversation=conversation,
+        status="active",
+        created_at__gte=now - timedelta(hours=2),
+    ).order_by("-created_at")
+    for salle in candidates:
+        recent = now - timedelta(seconds=20)
+        live = salle.members.filter(left_at__isnull=True, last_seen__gte=recent).exists()
+        if live or salle.created_at >= recent:
+            return salle
+        salle.status = "ended"
+        salle.ended_at = now
+        salle.save(update_fields=["status", "ended_at"])
+    return None
+
+
 @login_required
 def group_call(request, pk):
-    """Appel audio ou vidéo avec un participant du groupe, façon WhatsApp."""
+    """Lance un appel audio ou vidéo pour tout le groupe, ou appelle un membre."""
     conversation = get_object_or_404(Conversation, pk=pk, kind="group")
     _membership_or_404(conversation, request.user)
     kind = "video" if (request.GET.get("kind") or "").lower() == "video" else "audio"
@@ -643,7 +657,6 @@ def group_call(request, pk):
         lien = f"{reverse('conversation', args=[private.pk])}?appel={kind}"
         return redirect(lien)
 
-    # Appel de groupe : une salle Jitsi pour tout le monde.
     import secrets
 
     now = timezone.now()
@@ -656,7 +669,7 @@ def group_call(request, pk):
         GroupCall.objects.filter(conversation=conversation, status="active").update(
             status="ended", ended_at=now
         )
-    salle = GroupCall.objects.filter(conversation=conversation, status="active").order_by("-created_at").first()
+    salle = _active_group_call(conversation, now)
     if salle is None:
         salle = GroupCall.objects.create(
             conversation=conversation,
@@ -664,12 +677,28 @@ def group_call(request, pk):
             kind=kind,
             room="LineUp-G" + str(conversation.pk) + "-" + secrets.token_hex(6),
         )
+        libelle = "vidéo" if kind == "video" else "audio"
+        membres = list(
+            conversation.participants.select_related("user__profile").exclude(user=request.user)
+        )
+        for membership in membres:
+            membre = membership.user
+            GroupCallInvite.objects.get_or_create(call=salle, user=membre)
+            try:
+                notify(
+                    membre,
+                    request.user,
+                    "call",
+                    request.user.profile.name + " lance un appel " + libelle + " de groupe · " + conversation.title_for(membre),
+                    reverse("group_call_room", args=[salle.room]),
+                )
+            except Exception:
+                pass
         try:
-            lien = request.build_absolute_uri(reverse("group_call_room", args=[salle.room]))
-            _notify_group(
+            _system_message(
                 conversation,
                 request.user,
-                request.user.profile.name + " lance un appel " + ("vidéo" if kind == "video" else "audio") + " de groupe. Touchez le lien pour rejoindre : " + lien,
+                request.user.profile.name + " a lancé un appel " + libelle + " de groupe.",
             )
         except Exception:
             pass
@@ -678,11 +707,20 @@ def group_call(request, pk):
 
 @login_required
 def group_call_room(request, room):
-    """Salle d'appel de groupe intégrée (Jitsi Meet)."""
+    """Salle d'appel de groupe LineUp : audio et vidéo directs entre membres."""
     salle = get_object_or_404(
         GroupCall.objects.select_related("conversation", "started_by"), room=room
     )
     _membership_or_404(salle.conversation, request.user)
+    if salle.status == "active":
+        now = timezone.now()
+        GroupCallMember.objects.filter(
+            call=salle, user=request.user, left_at__isnull=True
+        ).update(left_at=now)
+        GroupCallSignal.objects.filter(call=salle, recipient=request.user).delete()
+        GroupCallSignal.objects.filter(call=salle, sender=request.user).delete()
+        GroupCallMember.objects.create(call=salle, user=request.user)
+        GroupCallInvite.objects.filter(call=salle, user=request.user).update(state="accepted")
     return render(
         request,
         "chat/group_room.html",
@@ -690,10 +728,203 @@ def group_call_room(request, room):
             "salle": salle,
             "conversation": salle.conversation,
             "titre": salle.conversation.title_for(request.user),
-            "video_muted": "true" if salle.kind == "audio" else "false",
             "est_createur": salle.started_by_id == request.user.pk,
         },
     )
+
+
+@login_required
+def group_call_state(request, room):
+    """État de la salle : participants présents et messages WebRTC pour moi."""
+    salle = get_object_or_404(
+        GroupCall.objects.select_related("conversation", "started_by"), room=room
+    )
+    _membership_or_404(salle.conversation, request.user)
+    now = timezone.now()
+    if salle.status == "active" and salle.created_at < now - timedelta(hours=2):
+        salle.status = "ended"
+        salle.ended_at = now
+        salle.save(update_fields=["status", "ended_at"])
+    if salle.status != "active":
+        return JsonResponse(
+            {"ok": True, "status": "ended", "kind": salle.kind, "members": [], "signals": []}
+        )
+    me = (
+        salle.members.filter(user=request.user, left_at__isnull=True)
+        .order_by("-id")
+        .first()
+    )
+    if me is not None:
+        me.last_seen = now
+        fields = ["last_seen"]
+        mic = request.GET.get("mic")
+        cam = request.GET.get("cam")
+        if mic in ("0", "1"):
+            me.mic_on = mic == "1"
+            fields.append("mic_on")
+        if cam in ("0", "1"):
+            me.cam_on = cam == "1"
+            fields.append("cam_on")
+        me.save(update_fields=fields)
+    recent = now - timedelta(seconds=15)
+    salle.members.filter(left_at__isnull=True, last_seen__lt=recent).update(left_at=now)
+    actifs = list(
+        salle.members.filter(left_at__isnull=True, last_seen__gte=recent)
+        .select_related("user__profile")
+        .order_by("id")
+    )
+    if not actifs and salle.created_at < now - timedelta(seconds=20):
+        salle.status = "ended"
+        salle.ended_at = now
+        salle.save(update_fields=["status", "ended_at"])
+        return JsonResponse(
+            {"ok": True, "status": "ended", "kind": salle.kind, "members": [], "signals": []}
+        )
+    try:
+        since = int(request.GET.get("since") or 0)
+    except (TypeError, ValueError):
+        since = 0
+    signaux = GroupCallSignal.objects.filter(
+        call=salle, recipient=request.user, id__gt=since
+    ).order_by("id")[:200]
+    sortie_signaux = []
+    for signal in signaux:
+        try:
+            charge = json.loads(signal.payload)
+        except (TypeError, ValueError):
+            charge = signal.payload
+        sortie_signaux.append(
+            {
+                "id": signal.id,
+                "sender_id": signal.sender_id,
+                "kind": signal.kind,
+                "payload": charge,
+            }
+        )
+    return JsonResponse(
+        {
+            "ok": True,
+            "status": "active",
+            "kind": salle.kind,
+            "self_member_id": me.pk if me is not None else None,
+            "self_user_id": request.user.pk,
+            "members": [
+                {
+                    "id": m.pk,
+                    "user_id": m.user_id,
+                    "name": m.user.profile.name,
+                    "initials": m.user.profile.initials,
+                    "mic": m.mic_on,
+                    "cam": m.cam_on,
+                }
+                for m in actifs
+            ],
+            "signals": sortie_signaux,
+        }
+    )
+
+
+@login_required
+@require_POST
+def group_call_signal(request, room):
+    """Transmet une offre, une réponse ou un candidat ICE à un autre membre."""
+    salle = get_object_or_404(GroupCall.objects.select_related("conversation"), room=room)
+    _membership_or_404(salle.conversation, request.user)
+    if salle.status != "active":
+        return JsonResponse({"ok": False, "error": "Appel terminé."}, status=409)
+    data = _call_payload(request)
+    try:
+        recipient_id = int(data.get("recipient") or 0)
+    except (TypeError, ValueError):
+        recipient_id = 0
+    kind = str(data.get("kind") or "")
+    charge = data.get("payload")
+    if recipient_id <= 0 or recipient_id == request.user.pk or kind not in ("offer", "answer", "ice") or charge is None:
+        return JsonResponse({"ok": False, "error": "Signal invalide."}, status=400)
+    now = timezone.now()
+    recent = now - timedelta(seconds=20)
+    if not salle.members.filter(user_id=recipient_id, left_at__isnull=True, last_seen__gte=recent).exists():
+        return JsonResponse({"ok": False, "error": "Participant indisponible."}, status=409)
+    salle.members.filter(user=request.user, left_at__isnull=True).update(last_seen=now)
+    if kind in ("offer", "answer"):
+        if not isinstance(charge, str) or not charge.strip():
+            return JsonResponse({"ok": False, "error": "Description vide."}, status=400)
+        stored = json.dumps(_clean_sdp(charge))
+    else:
+        stored = json.dumps(charge)
+    GroupCallSignal.objects.create(
+        call=salle,
+        sender=request.user,
+        recipient_id=recipient_id,
+        kind=kind,
+        payload=stored,
+    )
+    GroupCallSignal.objects.filter(call=salle, created_at__lt=now - timedelta(minutes=10)).delete()
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def group_call_leave(request, room):
+    """Un participant quitte l'appel ; la salle se termine si elle est vide."""
+    salle = get_object_or_404(GroupCall.objects.select_related("conversation"), room=room)
+    _membership_or_404(salle.conversation, request.user)
+    now = timezone.now()
+    salle.members.filter(user=request.user, left_at__isnull=True).update(left_at=now)
+    if salle.status == "active":
+        reste = salle.members.filter(
+            left_at__isnull=True, last_seen__gte=now - timedelta(seconds=20)
+        ).exists()
+        if not reste:
+            salle.status = "ended"
+            salle.ended_at = now
+            salle.save(update_fields=["status", "ended_at"])
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def group_call_decline(request, room):
+    """Refuse l'invitation sonore à un appel de groupe."""
+    salle = get_object_or_404(GroupCall, room=room)
+    _membership_or_404(salle.conversation, request.user)
+    GroupCallInvite.objects.filter(call=salle, user=request.user).update(state="declined")
+    return JsonResponse({"ok": True})
+
+
+@login_required
+def group_call_incoming(request):
+    """Dernier appel de groupe qui sonne pour moi (invitation non répondue)."""
+    now = timezone.now()
+    caches = blocked_user_ids(request.user)
+    invitations = (
+        GroupCallInvite.objects.filter(
+            user=request.user,
+            state="invited",
+            call__status="active",
+            call__created_at__gte=now - timedelta(seconds=60),
+        )
+        .select_related("call__conversation", "call__started_by__profile")
+        .order_by("-call__created_at")
+    )
+    for invitation in invitations:
+        salle = invitation.call
+        if salle.started_by_id in caches:
+            continue
+        if not salle.conversation.participants.filter(user=request.user).exists():
+            continue
+        return JsonResponse(
+            {
+                "call": {
+                    "room": salle.room,
+                    "kind": salle.kind,
+                    "caller_name": salle.started_by.profile.name,
+                    "group": salle.conversation.title_for(request.user),
+                    "url": reverse("group_call_room", args=[salle.room]),
+                }
+            }
+        )
+    return JsonResponse({"call": None})
 
 
 @login_required
@@ -706,6 +937,8 @@ def group_call_end(request, room):
             salle.status = "ended"
             salle.ended_at = timezone.now()
             salle.save(update_fields=["status", "ended_at"])
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": True, "status": salle.status})
     return redirect("conversation", pk=salle.conversation_id)
 
 
