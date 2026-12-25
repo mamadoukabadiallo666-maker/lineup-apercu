@@ -8,7 +8,7 @@ import threading
 from django.conf import settings
 from django.core.files.base import File
 from django.core.files.storage import Storage
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.utils.deconstruct import deconstructible
 
 
@@ -197,8 +197,82 @@ def _media_cache_forget(name):
         pass
 
 
+def _parse_range_header(range_header, total):
+    """Retourne (debut, fin, statut) pour l'en-tete Range demande. Statut 416 si la plage est impossible."""
+    start, end, status = 0, total - 1, 200
+    if total and (range_header or "").startswith("bytes="):
+        spec = range_header.split("=", 1)[1].split(",", 1)[0].strip()
+        try:
+            if "-" in spec:
+                first, last = spec.split("-", 1)
+                if first == "":
+                    suffix = int(last)
+                    if suffix <= 0:
+                        raise ValueError
+                    start = max(0, total - suffix)
+                else:
+                    start = int(first)
+                    end = int(last) if last else total - 1
+                if start < 0 or start >= total or end < start:
+                    return 0, total - 1, 416
+                end = min(end, total - 1)
+                status = 206
+        except (ValueError, TypeError):
+            start, end, status = 0, total - 1, 200
+    return start, end, status
+
+
+def _db_read_slice(path, start, length):
+    """Lit dans la base uniquement le morceau demande (octets start a start+length-1)."""
+    from django.db import connection
+
+    from accounts.models import StoredFile
+
+    if length <= 0:
+        return b""
+    if connection.vendor == "postgresql":
+        quote = connection.ops.quote_name
+        sql = (
+            "SELECT substring(" + quote("content") + " from %s for %s) FROM "
+            + quote(StoredFile._meta.db_table)
+            + " WHERE " + quote("name") + " = %s"
+        )
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [start + 1, length, path])
+            row = cursor.fetchone()
+        if row is None:
+            raise StoredFile.DoesNotExist(path)
+        return bytes(row[0]) if row[0] is not None else b""
+    record = StoredFile.objects.only("content").filter(name=path).first()
+    if record is None:
+        raise StoredFile.DoesNotExist(path)
+    return bytes(record.content)[start:start + length]
+
+
+def _db_slice_chunks(path, start, length, block=512 * 1024):
+    """Envoie un gros fichier par blocs, sans jamais le charger entier en memoire."""
+    position = start
+    remaining = length
+    while remaining > 0:
+        size = min(block, remaining)
+        try:
+            part = _db_read_slice(path, position, size)
+        except Exception:
+            return
+        if not part:
+            return
+        yield part
+        position += len(part)
+        remaining -= len(part)
+
+
 def db_media(request, path):
-    """Sert les fichiers stockés dans la base avec un type contrôlé et les plages audio/vidéo."""
+    """Sert les fichiers stockes dans la base avec un type controle et les plages audio/video.
+
+    Un gros fichier (au-dela de la taille du cache du serveur) n'est plus
+    rapatrie entier a chaque morceau : seule la portion demandee est lue dans
+    la base, puis envoyee par blocs.
+    """
     from accounts.models import StoredFile
 
     ext, content_type = _safe_media_type(path)
@@ -206,16 +280,42 @@ def db_media(request, path):
         cached = _media_cache_read(path)
         if cached is not None:
             return _media_response(request, cached, content_type)
-    record = StoredFile.objects.filter(name=path).first()
-    if record is not None:
+
+    meta = StoredFile.objects.filter(name=path).values_list("size", "content_type").first()
+    if meta is not None:
+        total = int(meta[0] or 0)
         if not content_type:
-            stored_type = (record.content_type or "").lower().split(";")[0].strip()
+            stored_type = (meta[1] or "").lower().split(";")[0].strip()
             if stored_type.startswith("image/"):
                 content_type = stored_type
-        data = bytes(record.content)
-        if content_type:
-            _media_cache_write(path, data)
-        return _media_response(request, data, content_type or "application/octet-stream")
+        final_type = content_type or "application/octet-stream"
+        try:
+            range_header = request.headers.get("Range", "")
+        except Exception:
+            range_header = request.META.get("HTTP_RANGE", "")
+        start, end, status = _parse_range_header(range_header, total)
+        if status == 416:
+            return HttpResponse(status=416, headers={"Content-Range": "bytes */" + str(total), "Accept-Ranges": "bytes"})
+        if total > _MEDIA_CACHE_MAX_ITEM:
+            length = max(0, end - start + 1) if total else 0
+            response = StreamingHttpResponse(
+                _db_slice_chunks(path, start, length), status=status, content_type=final_type
+            )
+            response["Content-Length"] = str(length)
+            response["Accept-Ranges"] = "bytes"
+            if status == 206:
+                response["Content-Range"] = "bytes " + str(start) + "-" + str(end) + "/" + str(total)
+            response["Cache-Control"] = "private, max-age=604800"
+            response["X-Content-Type-Options"] = "nosniff"
+            response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+            response["Content-Disposition"] = "inline"
+            return response
+        record = StoredFile.objects.only("content").filter(name=path).first()
+        if record is not None:
+            data = bytes(record.content)
+            if content_type:
+                _media_cache_write(path, data)
+            return _media_response(request, data, final_type)
     from django.views.static import serve as static_serve
 
     if not content_type:
