@@ -1,6 +1,6 @@
 # LineUp — mémoire et règles pour Claude Code
 
-Ce fichier est lu automatiquement par Claude Code au démarrage. Lis-le en entier, puis consulte docs/PASSATION.md pour l'état détaillé et le journal des évolutions. Mets ces deux documents à jour à chaque changement (voir « Mise à jour obligatoire » en bas).
+Ce fichier est lu automatiquement par Claude Code au démarrage. Lis-le en entier, puis consulte docs/PASSATION.md pour l'état détaillé et le journal des évolutions. Trois documents à tenir à jour à chaque changement : ce fichier, docs/PASSATION.md (état + journal) et docs/GUIDE_DEVELOPPEUR.md (organigramme complet du code, parcours d'une requête, conventions, pièges). Voir « Mise à jour obligatoire » en bas.
 
 ## Le projet et la vision
 

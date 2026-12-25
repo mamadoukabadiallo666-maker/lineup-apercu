@@ -54,6 +54,11 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — Guide du développeur : organigramme complet du code
+- docs/GUIDE_DEVELOPPEUR.md (nouveau) : prise en main pour un développeur Python/Django — en une minute (stack, dépôt, déploiement), organigramme du dépôt dossier par dossier, rôles des 8 applications, liste des modèles par application, parcours d'une requête (middlewares), base de données et stockage, conventions et pièges (français, _staff_only, PUBLIC_PREFIXES, setting_get/setting_set, design Insights, WebRTC sans Jitsi, aucun secret dans le dépôt), liste de contrôle pour ajouter une fonctionnalité, commandes et variables d'environnement, sécurité en place, limites connues.
+- CLAUDE.md : section « Documents du projet » ajoutée et rappel que le guide est tenu à jour avec PASSATION.md.
+- Règle : à chaque changement, mettre à jour CLAUDE.md, docs/PASSATION.md et docs/GUIDE_DEVELOPPEUR.md si la structure change.
+
 ### 25/12/2026 — « Mes statistiques » habillé comme l'administration + situation de chaque membre au Programme Créateurs
 - feed/createurs.py : ma_situation(user) donne la position du membre dans le classement du mois : rang, points, vues, commentaires, réactions, récompense éventuelle, points manquants pour le podium (3e place), progression vers le podium, membre juste devant.
 - accounts/views.py : profile_dashboard ajoute « createurs » au contexte (ma_situation(request.user), sans bloquer la page en cas d'erreur).
