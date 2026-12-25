@@ -36,6 +36,7 @@
           <button type="submit" role="menuitem"><svg class="icon"><use href="#i-bookmark"></use></svg><span>{% if post.saved %}Retirer des enregistrements{% else %}Enregistrer la publication{% endif %}</span></button>
         </form>
         <button type="button" role="menuitem" data-pm-copy data-pm-target="post-{{ post.pk }}"><svg class="icon"><use href="#i-clip"></use></svg><span>Copier le lien</span></button>
+        {% if post.body %}<button type="button" role="menuitem" data-ia-run="reaction" data-ia-context="{{ post.body|striptags|truncatechars:500 }}"><svg class="icon"><use href="#i-chat"></use></svg><span>Réaction conseillée par l'IA</span></button>{% endif %}
         {% if post.author != user %}
         <form method="post" action="{% url 'toggle_follow' post.author.username %}" data-pm-action="follow">
           {% csrf_token %}
@@ -169,11 +170,12 @@
     </div>
     <button type="button" class="fb-more-comments" data-more-comments hidden>Voir plus de commentaires</button>
     {% if user.is_authenticated %}
-    <form class="fb-comment-form" method="post" action="{% url 'add_comment' post.pk %}" data-comment-form>
+    <form class="fb-comment-form" method="post" action="{% url 'add_comment' post.pk %}" data-comment-form data-ia-zone>
       {% csrf_token %}
       <span class="avatar fb-comment-me">{% if user.profile.avatar %}<img src="{{ user.profile.avatar.url }}" alt="" loading="lazy">{% else %}{{ user.profile.initials }}{% endif %}</span>
       <div class="fb-comment-field">
         <input type="text" name="body" placeholder="Écrire un commentaire…" maxlength="500" autocomplete="off" aria-label="Écrire un commentaire" required>
+        <button type="button" class="fb-comment-ia" data-ia-run="commenter" data-ia-context="{{ post.body|striptags|truncatechars:500 }}" title="Proposer des commentaires avec l'assistant IA" aria-label="Proposer des commentaires avec l'assistant IA">IA</button>
         <button type="submit" class="fb-comment-send" aria-label="Envoyer le commentaire"><svg class="icon"><use href="#i-send"></use></svg></button>
       </div>
     </form>
@@ -300,3 +302,4 @@
 })();
 </script>
 </article>
+{% include "feed/_assistant_js.html" %}
