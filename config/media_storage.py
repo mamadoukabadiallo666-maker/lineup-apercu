@@ -34,7 +34,7 @@ def _project_url(endpoint):
     """https://ref.storage.supabase.co/storage/v1/s3 -> https://ref.supabase.co"""
     hote = endpoint.split("//")[-1].split("/")[0]
     ref = hote.split(".")[0]
-    return "https://" + ref + ".supabase.co"
+    return "https://" + ref + ".storage.supabase.co"
 
 
 def db_config_from_model(conf):
@@ -143,9 +143,6 @@ class SupabaseRestStorage(Storage):
 
     def url(self, name):
         from urllib.parse import quote
-        domaine = (self.custom_domain or "").strip().strip("/")
-        if domaine:
-            return "https://" + domaine + "/" + quote(name, safe="/")
         return self.project_url + "/storage/v1/object/public/" + self.bucket_name + "/" + quote(name, safe="/")
 
     def exists(self, name):
