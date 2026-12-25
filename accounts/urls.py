@@ -112,6 +112,7 @@ urlpatterns = [
     path("u/<str:username>/signaler/", views.report_user, name="report_user"),
     path("parametres/bloques/", views.blocked_users, name="blocked_users"),
     path("parametres/pays/", views.country_test, name="country_test"),
+    path("assistant/api/", views.assistant_api, name="assistant_api"),
     path("assistant/", views.assistant_home, name="assistant_home"),
     path("administration/assistant/", views.admin_assistant, name="admin_assistant"),
 ]
