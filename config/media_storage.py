@@ -92,6 +92,23 @@ def build_s3_storage(conf):
     return S3Storage(**options)
 
 
+def upload_bytes(storage, name, data, content_type=None):
+    """Envoie un fichier avec une taille connue (évite le 400 Bad Request de Supabase)."""
+    import mimetypes
+
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    ctype = content_type or mimetypes.guess_type(name)[0] or "application/octet-stream"
+    client = storage.connection.meta.client
+    client.put_object(
+        Bucket=storage.bucket_name,
+        Key=name,
+        Body=data,
+        ContentType=ctype,
+        ContentLength=len(data),
+    )
+
+
 class MediaStorage(Storage):
     """Nouveaux médias sur Supabase ; anciens médias encore dans Neon lisibles."""
 
@@ -125,7 +142,16 @@ class MediaStorage(Storage):
         s3 = self._backend()
         if s3 is None:
             return self._legacy._save(name, content)
-        return s3._save(name, content)
+        try:
+            content.seek(0)
+        except Exception:
+            pass
+        data = content.read()
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        ctype = getattr(content, "content_type", "") or None
+        upload_bytes(s3, name, data, ctype)
+        return name
 
     def exists(self, name):
         if self._dans_base(name):
