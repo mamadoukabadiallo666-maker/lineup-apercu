@@ -202,50 +202,20 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # ---------------------------------------------------------------------------
-# Fichiers envoyés (photos, vidéos, notes vocales) : stockage S3 compatible,
-# par exemple Cloudflare R2, Supabase Storage ou Backblaze B2.
-# Activé dès que S3_BUCKET_NAME est renseigné, sinon disque local.
+# Fichiers envoyés (photos, vidéos, notes vocales) : stockage externe
+# (Supabase Storage, compatible S3). L'administrateur colle ses clés dans
+# LineUp → Administration → Stockage. Sans clés, les fichiers restent dans
+# la base comme avant.
 # ---------------------------------------------------------------------------
 S3_BUCKET_NAME = os.environ.get("S3_BUCKET_NAME", "").strip()
-
-if S3_BUCKET_NAME:
-    try:
-        import storages  # noqa: F401  (paquet django-storages)
-    except ImportError:
-        storages = None
-    if storages is not None:
-        INSTALLED_APPS.append("storages")
-        AWS_ACCESS_KEY_ID = os.environ.get("S3_ACCESS_KEY_ID", "").strip()
-        AWS_SECRET_ACCESS_KEY = os.environ.get("S3_SECRET_ACCESS_KEY", "").strip()
-        AWS_STORAGE_BUCKET_NAME = S3_BUCKET_NAME
-        AWS_S3_ENDPOINT_URL = os.environ.get("S3_ENDPOINT_URL", "").strip()
-        AWS_S3_REGION_NAME = os.environ.get("S3_REGION", "auto").strip() or "auto"
-        AWS_S3_ADDRESSING_STYLE = os.environ.get("S3_ADDRESSING_STYLE", "path").strip()
-        AWS_QUERYSTRING_AUTH = env_bool("S3_QUERYSTRING_AUTH", False)
-        AWS_S3_FILE_OVERWRITE = False
-        AWS_DEFAULT_ACL = None
-        S3_PUBLIC_DOMAIN = os.environ.get("S3_PUBLIC_DOMAIN", "").strip()
-
-        s3_options = {
-            "bucket_name": S3_BUCKET_NAME,
-            "region_name": AWS_S3_REGION_NAME,
-            "endpoint_url": AWS_S3_ENDPOINT_URL or None,
-            "addressing_style": AWS_S3_ADDRESSING_STYLE,
-            "querystring_auth": AWS_QUERYSTRING_AUTH,
-            "file_overwrite": False,
-            "default_acl": None,
-        }
-        if S3_PUBLIC_DOMAIN:
-            s3_options["custom_domain"] = S3_PUBLIC_DOMAIN
-
-        STORAGES["default"] = {
-            "BACKEND": "config.media_storage.MediaStorage",
-            "OPTIONS": s3_options,
-        }
-        if S3_PUBLIC_DOMAIN:
-            MEDIA_URL = f"https://{S3_PUBLIC_DOMAIN}/"
-        elif AWS_S3_ENDPOINT_URL and "amazonaws.com" not in AWS_S3_ENDPOINT_URL:
-            MEDIA_URL = f"{AWS_S3_ENDPOINT_URL.rstrip('/')}/{S3_BUCKET_NAME}/"
+try:
+    import storages  # noqa: F401  (paquet django-storages)
+    _has_storages = True
+except ImportError:
+    _has_storages = False
+if _has_storages:
+    INSTALLED_APPS.append("storages")
+    STORAGES["default"] = {"BACKEND": "config.media_storage.MediaStorage"}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
