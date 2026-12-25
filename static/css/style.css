@@ -1357,3 +1357,27 @@ button.file-btn.post-voice-btn { border: 0; background: transparent; padding: 2p
 .fb-post-tool.post-voice-btn { border: 0; font-family: inherit; color: var(--text); }
 .post-voice-btn.recording { color: #ff5c5c !important; background: rgba(255,92,92,.12) !important; }
 html[data-theme="light"] .post-voice-bar { background: #f0f2f5; }
+
+
+/* ===== Appel de groupe entrant ===== */
+.lu-gc-ring{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px}
+.lu-gc-ring[hidden]{display:none}
+.lu-gc-ring-card{width:100%;max-width:340px;background:#0f1e19;border:1px solid rgba(47,227,176,.35);border-radius:22px;padding:24px 20px;text-align:center;color:#eafaf4;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.lu-gc-ring-icon{width:74px;height:74px;border-radius:50%;margin:0 auto 12px;background:linear-gradient(135deg,#1f6f5b,#2fe3b0);color:#04211a;display:flex;align-items:center;justify-content:center;font-size:1.6rem;animation:luGcPulse 1.2s infinite}
+@keyframes luGcPulse{0%,100%{box-shadow:0 0 0 0 rgba(47,227,176,.45)}50%{box-shadow:0 0 0 14px rgba(47,227,176,0)}}
+.lu-gc-ring-card strong{display:block;font-size:1.05rem;margin-bottom:5px}
+.lu-gc-ring-card>span{display:block;color:#9fd8c6;font-size:.85rem;line-height:1.35}
+.lu-gc-ring-actions{display:flex;flex-direction:column;gap:9px;margin-top:18px}
+.lu-gc-ring-join{border:0;border-radius:999px;padding:13px 18px;background:#2fe3b0;color:#04211a;font-weight:800;font-size:.9rem;cursor:pointer}
+.lu-gc-ring-decline{border:0;border-radius:999px;padding:11px 18px;background:rgba(255,255,255,.08);color:#ffb3b3;font-weight:700;font-size:.82rem;cursor:pointer}
+
+
+/* ===== Barre du haut et onglets toujours visibles en faisant défiler ===== */
+html, body { overflow-x: clip; }
+body { padding-top: var(--wa-appbar); }
+.topbar { position: fixed; top: 0; left: 0; right: 0; width: 100%; z-index: 55; }
+.tabbar { position: fixed; bottom: 0; left: 0; right: 0; width: 100%; max-width: none; margin: 0; z-index: 55; }
+.chat-head { top: var(--wa-appbar); }
+@media (min-width: 780px) {
+  .tabbar { position: fixed; left: 0; right: 0; max-width: none; margin: 0; }
+}
