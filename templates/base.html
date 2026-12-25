@@ -13,7 +13,7 @@
   <meta name="theme-color" content="#0b141a">
   <link rel="icon" type="image/png" sizes="64x64" href="{% static 'img/favicon-64.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=19">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20">
   <link rel="stylesheet" href="{% static 'css/feed_fb.css' %}?v=10">
   <script>
     (function () {
@@ -529,6 +529,28 @@
   }
 })();
 </script>
+{% endif %}
+{% if user.is_authenticated %}
+<div class="lu-gc-ring" id="luGroupRing" hidden role="dialog" aria-modal="true" aria-label="Appel de groupe entrant">
+  <div class="lu-gc-ring-card">
+    <div class="lu-gc-ring-icon" aria-hidden="true">📞</div>
+    <strong id="luGcRingTitle">Appel de groupe</strong>
+    <span id="luGcRingSub"></span>
+    <div class="lu-gc-ring-actions">
+      <button type="button" class="lu-gc-ring-join" id="luGcJoin">Rejoindre le groupe</button>
+      <button type="button" class="lu-gc-ring-decline" id="luGcDecline">Refuser</button>
+    </div>
+  </div>
+</div>
+<script>
+window.LINEUP_GROUP_RING = {
+  pollUrl: "{% url 'group_call_incoming' %}",
+  declineUrl: "{% url 'group_call_decline' 'ROOM' %}",
+  ringUrl: "{% static 'audio/lineup-sonnerie-appel.mp3' %}?v=1",
+  csrf: "{{ csrf_token }}"
+};
+</script>
+<script src="{% static 'js/group_ring.js' %}?v=1" defer></script>
 {% endif %}
 <script src="{% static 'js/uploads.js' %}?v=11" defer></script>
 <script src="{% static 'js/feed.js' %}?v=1" defer></script>
