@@ -220,7 +220,7 @@ if S3_BUCKET_NAME:
         AWS_STORAGE_BUCKET_NAME = S3_BUCKET_NAME
         AWS_S3_ENDPOINT_URL = os.environ.get("S3_ENDPOINT_URL", "").strip()
         AWS_S3_REGION_NAME = os.environ.get("S3_REGION", "auto").strip() or "auto"
-        AWS_S3_ADDRESSING_STYLE = os.environ.get("S3_ADDRESSING_STYLE", "virtual").strip()
+        AWS_S3_ADDRESSING_STYLE = os.environ.get("S3_ADDRESSING_STYLE", "path").strip()
         AWS_QUERYSTRING_AUTH = env_bool("S3_QUERYSTRING_AUTH", False)
         AWS_S3_FILE_OVERWRITE = False
         AWS_DEFAULT_ACL = None
@@ -239,7 +239,7 @@ if S3_BUCKET_NAME:
             s3_options["custom_domain"] = S3_PUBLIC_DOMAIN
 
         STORAGES["default"] = {
-            "BACKEND": "storages.backends.s3.S3Storage",
+            "BACKEND": "config.media_storage.MediaStorage",
             "OPTIONS": s3_options,
         }
         if S3_PUBLIC_DOMAIN:
