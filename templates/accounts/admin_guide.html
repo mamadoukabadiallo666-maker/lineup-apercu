@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Guide du développeur · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix.gd pre{overflow-x:auto;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px 14px;font-size:.7rem;line-height:1.55;color:#cfe9df;margin:8px 0 0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.ix.gd code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em;color:#8ef0cf;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:6px}
+.ix.gd h3{margin:0 0 4px;font-size:.92rem;font-weight:700;color:#fff;letter-spacing:-.01em}
+.ix.gd .gd-sub{margin:0 0 6px;font-size:.66rem;color:#8aa296}
+.ix.gd p{color:#cfe9df;font-size:.84rem;line-height:1.65}
+.ix.gd ul,.ix.gd ol{margin:8px 0 0;padding-left:20px;color:#cfe9df;font-size:.82rem;line-height:1.65}
+.ix.gd li{margin:5px 0}
+.ix.gd li b,.ix.gd p b,.ix.gd strong{color:#fff}
+.ix.gd .gd-lead{margin:0;color:#d7ece2;font-size:.86rem;line-height:1.6}
+.ix.gd .gd-two{display:grid;gap:10px}
+</style>
+<div class="ix gd">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-layout"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights · Administration</span>
+        <h1>Guide du développeur</h1>
+        <span class="ix-sub">Comment LineUp est construit — pour toi, et pour la personne qui reprendra le code</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      <span class="ix-chip live"><i></i>Réservé à l'administrateur</span>
+    </div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a href="{% url 'admin_assistant' %}">Assistant IA</a>
+    <a href="{% url 'admin_storage' %}">Stockage</a>
+    <a href="{% url 'admin_createurs' %}">Créateurs</a>
+    <a href="{% url 'admin_connexions' %}">Connexions</a>
+    <a href="{% url 'admin_database' %}">Base de données</a>
+    <a href="{% url 'admin_monitor' %}">Surveillance{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</a>
+    <a href="{% url 'admin_security' %}">Sécurité</a>
+    <a class="on" href="{% url 'admin_guide' %}">Guide</a>
+  </nav>
+
+  <section class="ix-hero">
+    <div class="ix-hero-top">
+      <span class="ix-hero-lab"><svg class="ic"><use href="#ix-shield"/></svg> Page de référence</span>
+      <span class="ix-chip live"><i></i>À jour</span>
+    </div>
+    <p class="gd-lead" style="margin-top:10px">Tu n'as pas besoin de lire le code pour comprendre : cette page explique en français simple comment LineUp est rangé, comment un écran fonctionne, et ce qu'il faut savoir avant de confier le projet à un développeur. Le même guide existe en version détaillée dans le dépôt, fichier <code>docs/GUIDE_DEVELOPPEUR.md</code>.</p>
+  </section>
+
+  <div class="ix-h"><h2>1 · En une minute</h2><span>L'essentiel</span></div>
+  <section class="ix-card">
+    <ul>
+      <li><b>LineUp</b> : réseau social guinéen — messagerie façon WhatsApp, fil et fonctions façon Facebook, léger pour les données mobiles.</li>
+      <li><b>Technologie</b> : Python 3 et <b>Django 5</b>. Base de données <b>PostgreSQL</b> (Neon). Photos et vidéos sur <b>Supabase</b>. Hébergement <b>Render</b>.</li>
+      <li><b>Code source</b> : dépôt GitHub privé <code>mamadoukabadiallo666-maker/lineup-apercu</code>, branche <code>main</code>.</li>
+      <li><b>Mise en ligne</b> : chaque modification envoyée sur <code>main</code> déclenche seule un redéploiement Render (1 à 2 minutes). Adresse : https://lineup-66lo.onrender.com — état : <code>/sante/</code>.</li>
+      <li><b>Langue du code</b> : les noms de fonctions, modèles et champs sont en français. C'est une convention du projet, à respecter.</li>
+      <li><b>Administrateur</b> : un seul compte (le tien). Les pages réservées appellent <code>_staff_only(request)</code> : tout autre compte reçoit « page introuvable ».</li>
+    </ul>
+  </section>
+
+  <div class="ix-h"><h2>2 · Organigramme du dépôt</h2><span>Chaque dossier et son rôle</span></div>
+  <section class="ix-card">
+    <pre>lineup-apercu/
+├── manage.py          point d'entrée Django
+├── build.sh           script de déploiement exécuté par Render
+├── config/            socle : réglages, adresses, middleware, stockage
+├── accounts/          comptes, amis, profils, administration, sécurité
+├── chat/              discussions, groupes, messages, appels
+├── feed/              fil, publications, réactions, reels, directs, sondages, Programme Créateurs
+├── stories/           statuts 24 h
+├── links/             liens courts /l/…
+├── notifications/     notifications dans l'app + push Android
+├── directory/         pages, événements, marketplace
+├── templates/         87 gabarits HTML (un dossier par partie)
+├── static/            CSS, JavaScript, images
+├── docs/              PASSATION.md, GUIDE_DEVELOPPEUR.md
+└── .github/workflows/ sauvegarde nocturne automatique</pre>
+  </section>
+
+  <div class="ix-h"><h2>3 · Ce que fait chaque partie</h2><span>Les 8 applications Django</span></div>
+  <section class="ix-card">
+    <ul>
+      <li><b>config</b> — <code>settings.py</code> (réglages), <code>urls.py</code> (adresses), <code>middleware.py</code> (contrôles à chaque visite : sécurité, maintenance, accès avec compte), <code>media_storage.py</code> (Supabase), <code>db_storage.py</code> (fichiers dans la base en secours).</li>
+      <li><b>accounts</b> — <code>Profile</code>, <code>Follow</code>, <code>Friendship</code>, <code>Block</code>, <code>Report</code>, <code>DailyActivity</code>, <code>SecurityEvent</code>, <code>MonitorSetting</code>… : inscription, connexion avec code à deux facteurs, amis, profils, assistant, statistiques, sécurité, sauvegarde, « Mes statistiques ».</li>
+      <li><b>chat</b> — <code>Conversation</code>, <code>Participant</code>, <code>Message</code>, <code>Call</code>, <code>GroupCall</code>… : messages, groupes (rôles, paramètres), appels audio/vidéo à deux et en groupe (moteur WebRTC maison, sans Jitsi).</li>
+      <li><b>feed</b> — <code>Post</code>, <code>Reaction</code>, <code>Comment</code>, <code>Share</code>, <code>SavedPost</code>, <code>Reel</code>, <code>LiveStream</code>, <code>Poll</code>, <code>PostView</code>… : le fil, Explorer, recherche, reels, directs, et <code>createurs.py</code> pour le Programme Créateurs (classement mensuel, points, <code>ma_situation(user)</code>).</li>
+      <li><b>stories</b> — <code>Story</code>, <code>StoryView</code>, <code>StoryReaction</code> : statuts de 24 h.</li>
+      <li><b>links</b> — <code>ShortLink</code> : liens courts <code>/l/…</code>. <b>notifications</b> — <code>Notification</code>, <code>DeviceToken</code> : notifications et push. <b>directory</b> — <code>Page</code>, <code>Event</code>, <code>Listing</code> : pages, événements, marketplace.</li>
+    </ul>
+  </section>
+
+  <div class="ix-h"><h2>4 · Le trajet d'une visite</h2><span>De la requête à l'écran</span></div>
+  <section class="ix-card">
+    <ol>
+      <li>Le téléphone appelle une adresse de LineUp ; Render la transmet à Django (Gunicorn, 2 processus).</li>
+      <li>Les <b>middlewares</b> passent le contrôle : sécurité, maintenance, <b>accès avec compte</b> (<code>AccountGateMiddleware</code>, qui laisse passer seulement les adresses publiques listées dans <code>PUBLIC_PREFIXES</code>), langue, présence, code à deux facteurs de l'admin.</li>
+      <li><code>config/urls.py</code> envoie vers la partie concernée (par exemple <code>feed/urls.py</code>).</li>
+      <li>La <b>vue</b> (<code>views.py</code>) lit ou écrit avec les modèles, puis remplit un <b>gabarit</b> HTML (ou renvoie des données JSON).</li>
+      <li>La réponse revient au téléphone avec les en-têtes de sécurité.</li>
+    </ol>
+  </section>
+
+  <div class="ix-h"><h2>5 · Base de données et fichiers</h2><span>À savoir avant de toucher</span></div>
+  <section class="ix-card">
+    <ul>
+      <li>Une seule base PostgreSQL (Neon). Les tables viennent des <b>migrations</b> quand elles existent, sinon de fonctions <code>ensure_…</code> appelées par les vues (exemple : <code>ensure_postview_table()</code> pour les vues des publications).</li>
+      <li><code>build.sh</code> lance à chaque déploiement <code>makemigrations</code> puis <code>migrate</code> : toute modification de <code>models.py</code> est appliquée au déploiement suivant.</li>
+      <li>Le cache (« lineup_cache ») est dans la base, partagé par les deux processus (limitation des tentatives de connexion).</li>
+      <li>Fichiers : Supabase quand ses clés sont saisies (Administration → Stockage), sinon stockage dans la base.</li>
+      <li><b>Quota Neon gratuit : 5 Go de transfert par mois.</b> Rester économe : pas de boucle de requêtes publication par publication.</li>
+    </ul>
+  </section>
+
+  <div class="ix-h"><h2>6 · Conventions et pièges</h2><span>Ce qu'un développeur doit respecter</span></div>
+  <section class="ix-card">
+    <ul>
+      <li>Tout est en <b>français</b>, accents compris (UTF-8).</li>
+      <li>Page d'administration : <code>_staff_only(request)</code> en première ligne (404 sinon).</li>
+      <li>Réglages de l'admin : <code>setting_get(clé, défaut)</code> et <code>setting_set(clé, valeur)</code> (table <code>MonitorSetting</code>), ex. <code>createurs_actif</code>, <code>createurs_prix_1…3</code>.</li>
+      <li>Rendre une page lisible sans compte : ajouter son préfixe dans <code>AccountGateMiddleware.PUBLIC_PREFIXES</code>.</li>
+      <li>Icônes : symboles <code>#i-…</code> de <code>base.html</code> pour le site ; <code>#ix-…</code> pour les écrans « Insights ».</li>
+      <li>Design « LineUp Insights » (fond sombre, tuiles) : inclure <code>accounts/_insights_css.html</code> et <code>accounts/_insights_icons.html</code>, puis envelopper la page dans <code>&lt;div class="ix"&gt;</code>.</li>
+      <li>Appels : WebRTC en maillage maison. Ne pas remettre Jitsi.</li>
+      <li>Aucun secret dans le dépôt : clés et mots de passe sont des variables d'environnement Render (ou saisis dans l'admin).</li>
+      <li>Plusieurs pages portent un bloc <code>&lt;style&gt;</code> directement dans le gabarit : c'est accepté, ne pas casser les classes existantes.</li>
+    </ul>
+  </section>
+
+  <div class="ix-h"><h2>7 · Ajouter une fonctionnalité</h2><span>Liste de contrôle</span></div>
+  <section class="ix-card">
+    <ol>
+      <li>Modèle dans <code>&lt;partie&gt;/models.py</code> (ou table créée par <code>ensure_…</code> comme l'existant).</li>
+      <li>Vue dans <code>views.py</code> + adresse nommée dans <code>urls.py</code>.</li>
+      <li>Gabarit qui hérite de <code>base.html</code> (mobile d'abord, taille WhatsApp).</li>
+      <li>Accès : <code>@login_required</code> pour les membres, <code>_staff_only</code> pour l'admin, préfixe dans <code>PUBLIC_PREFIXES</code> si public.</li>
+      <li>Réglages éventuels par <code>setting_get</code> / <code>setting_set</code>.</li>
+      <li>Mettre à jour <code>CLAUDE.md</code>, <code>docs/PASSATION.md</code> (journal daté) et <code>docs/GUIDE_DEVELOPPEUR.md</code> si la structure change.</li>
+      <li>Envoyer sur <code>main</code> → Render déploie seul. Vérifier <code>/sante/</code> puis la page en ligne.</li>
+    </ol>
+  </section>
+
+  <div class="ix-h"><h2>8 · Commandes et déploiement</h2><span>Pour un développeur</span></div>
+  <section class="ix-card">
+    <ul>
+      <li>En local : <code>pip install -r requirements.txt</code>, <code>python manage.py migrate</code>, <code>python manage.py seed_demo</code>, <code>python manage.py runserver</code>.</li>
+      <li><code>python manage.py migrer_medias</code> : recopier les anciens fichiers vers Supabase. <code>python manage.py reset_2fa</code> : réinitialiser le code à deux facteurs.</li>
+      <li><code>build.sh</code> (Render) : installation, <code>makemigrations</code>, <code>migrate</code>, table de cache, superutilisateur, <code>collectstatic</code>, <code>sync_schema.py</code>, <code>secure_demo</code> (désactive les comptes de démonstration).</li>
+      <li>Variables d'environnement principales : <code>DJANGO_SECRET_KEY</code>, <code>DATABASE_URL</code>, <code>DJANGO_DEBUG</code>, clés Supabase, e-mails (Brevo), push (VAPID).</li>
+      <li>Sauvegarde automatique chaque nuit par GitHub Actions.</li>
+    </ul>
+  </section>
+
+  <div class="ix-h"><h2>9 · Limites connues</h2><span>À lire avant de promettre</span></div>
+  <section class="ix-card">
+    <ul>
+      <li>Render gratuit : le site s'endort après ~15 minutes sans visite et met ~1 minute à se réveiller.</li>
+      <li>Neon gratuit : 5 Go de transfert par mois (voir Administration → Base de données).</li>
+      <li>Les migrations ne sont pas toutes versionnées : certaines tables sont créées par <code>ensure_…</code> — prudence avant toute réinitialisation de la base.</li>
+      <li>Peu de tests automatiques (quelques-uns dans <code>feed/tests.py</code>).</li>
+      <li>Programme Créateurs : vues comptées depuis le 25/12/2026 seulement ; récompenses versées à la main par l'administrateur.</li>
+    </ul>
+  </section>
+
+  <p class="ix-note">Pour aller plus loin : <code>docs/GUIDE_DEVELOPPEUR.md</code> (même contenu, détaillé), <code>docs/PASSATION.md</code> (journal daté des évolutions, limites) et <code>CLAUDE.md</code> (règles et mémoire du projet). Ces trois documents sont mis à jour à chaque changement.</p>
+</div>
+{% endblock %}

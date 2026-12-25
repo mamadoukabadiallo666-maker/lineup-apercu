@@ -225,6 +225,7 @@
       <a class="lu-item" href="{% url 'admin_security' %}"><svg class="icon"><use href="#i-shield"></use></svg><span>Sécurité de LineUp</span></a>
 <a class="lu-item" href="{% url 'admin_assistant' %}"><svg class="icon"><use href="#i-chat"></use></svg><span>Assistant IA</span></a>
       <a class="lu-item" href="{% url 'admin_createurs' %}"><svg class="icon"><use href="#i-heart"></use></svg><span>Créateurs de LineUp</span></a>
+      <a class="lu-item" href="{% url 'admin_guide' %}"><svg class="icon"><use href="#i-help"></use></svg><span>Guide du développeur</span></a>
       <a class="lu-item" href="/admin/"><svg class="icon"><use href="#i-shield"></use></svg><span>{% tr "Administration" %}</span></a>{% endif %}
       <form method="post" action="{% url 'logout' %}" class="lu-logout-form">
         {% csrf_token %}

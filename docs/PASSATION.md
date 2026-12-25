@@ -54,6 +54,12 @@ Réseau social guinéen et ouest-africain : discussions façon WhatsApp, fil et 
 
 ## Journal des évolutions
 
+### 25/12/2026 — Guide du développeur accessible dans l'administration (sans passer par GitHub)
+- accounts/views.py : vue admin_guide (réservée au staff par _staff_only) ; accounts/urls.py : /administration/guide/ (name admin_guide).
+- templates/accounts/admin_guide.html (nouveau) : le guide en page « LineUp Insights » (même style sombre que l'administration) — en une minute, organigramme du dépôt, rôle de chaque partie, trajet d'une visite, base de données et fichiers, conventions et pièges, liste de contrôle pour ajouter une fonctionnalité, commandes et déploiement, limites connues.
+- templates/base.html : entrée « Guide du développeur » dans la section administrateur du menu.
+- Limite : la page reprend le contenu du guide ; si docs/GUIDE_DEVELOPPEUR.md change, penser à mettre la page à jour (ou l'inverse).
+
 ### 25/12/2026 — Guide du développeur : organigramme complet du code
 - docs/GUIDE_DEVELOPPEUR.md (nouveau) : prise en main pour un développeur Python/Django — en une minute (stack, dépôt, déploiement), organigramme du dépôt dossier par dossier, rôles des 8 applications, liste des modèles par application, parcours d'une requête (middlewares), base de données et stockage, conventions et pièges (français, _staff_only, PUBLIC_PREFIXES, setting_get/setting_set, design Insights, WebRTC sans Jitsi, aucun secret dans le dépôt), liste de contrôle pour ajouter une fonctionnalité, commandes et variables d'environnement, sécurité en place, limites connues.
 - CLAUDE.md : section « Documents du projet » ajoutée et rappel que le guide est tenu à jour avec PASSATION.md.

@@ -75,6 +75,7 @@ urlpatterns = [
         views.admin_stats_day,
         name="admin_stats_day",
     ),
+    path("administration/guide/", views.admin_guide, name="admin_guide"),
     path("administration/emails/", views.admin_email_settings, name="admin_email_settings"),
     path("administration/notifications/", views.admin_push_settings, name="admin_push_settings"),
     path("administration/sauvegarde/", views.admin_sauvegarde, name="admin_sauvegarde"),

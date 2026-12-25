@@ -1289,6 +1289,13 @@ def _start_of_day(day):
 
 
 @login_required
+def admin_guide(request):
+    """Administration → Guide du développeur (réservé à l'administrateur)."""
+    _staff_only(request)
+    return render(request, "accounts/admin_guide.html")
+
+
+@login_required
 def admin_stats(request):
     """Statistiques globales de LineUp : uniquement pour l'administrateur."""
     if not (request.user.is_staff or request.user.is_superuser):
