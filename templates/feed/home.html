@@ -12,7 +12,7 @@
   </div>
 </div>
 
-<form class="card composer" method="post" action="{% url 'post_create' %}" enctype="multipart/form-data" data-upload="post">
+<form class="card composer" method="post" action="{% url 'post_create' %}" enctype="multipart/form-data" data-upload="post" data-ia-zone>
   {% csrf_token %}
   {{ form.body }}
   <div class="up-preview" hidden></div>
@@ -24,6 +24,7 @@
     <label class="file-btn" title="Vidéo"><svg class="icon"><use href="#i-video"></use></svg><input type="file" name="video" accept="video/*"></label>
     <button type="button" class="file-btn post-voice-btn" title="Enregistrer une note vocale" aria-label="Enregistrer une note vocale"><svg class="icon"><use href="#i-mic"></use></svg></button>
     <input type="file" name="audio" accept="audio/*" hidden>
+    <button type="button" class="file-btn lu-ia-launch" title="Assistant IA : Écrire mieux" aria-label="Assistant IA : Écrire mieux" data-ia-run="ameliorer"><svg class="icon"><use href="#i-chat"></use></svg></button>
     <button class="btn" type="submit">Publier</button>
   </div>
 </form>
@@ -183,3 +184,4 @@
 </style>
 <script src="{% static 'js/feed_live.js' %}?v=1" defer></script>
 {% endblock %}
+{% include "feed/_assistant_js.html" %}
