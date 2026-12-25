@@ -202,6 +202,7 @@ class AccountGateMiddleware:
         "/mot-de-passe-oublie/",
         "/reinitialiser/",
         "/confidentialite/",
+        "/createurs/",
         "/sante/",
         "/favicon",
         "/admin/",
