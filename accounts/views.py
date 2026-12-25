@@ -2856,6 +2856,46 @@ def assistant_home(request):
 
 
 @login_required
+@require_POST
+def assistant_api(request):
+    """Point d'entrée JSON de l'assistant pour les boutons IA du fil (publication, commentaire, réaction)."""
+    import json as _json
+
+    from . import assistant as ia
+
+    try:
+        data = _json.loads((request.body or b"{}").decode("utf-8", "replace"))
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    action = str(data.get("action") or "").strip()
+    text = str(data.get("text") or "").strip()
+
+    def _err(message):
+        return JsonResponse({"ok": False, "error": message})
+
+    if action not in ("ameliorer", "commenter", "reaction"):
+        return _err("Demande inconnue.")
+    if not data.get("accord"):
+        return _err("L'accord est nécessaire pour envoyer ce texte à l'IA Google.")
+    if not ia.assistant_configured():
+        return _err("L'assistant n'est pas encore activé.")
+    try:
+        limit_key = "lu-ia:" + str(request.user.pk) + ":" + timezone.now().strftime("%Y%m%d%H")
+        count = int(cache.get(limit_key, 0) or 0)
+        if count >= 40:
+            return _err("Tu as atteint la limite de l'assistant pour cette heure. Réessaie un peu plus tard.")
+        result, _used = ia.assistant_action(action, text, "", est_admin=bool(request.user.is_staff))
+        cache.set(limit_key, count + 1, 3600)
+    except ia.AssistantError as exc:
+        return _err(str(exc))
+    except Exception:
+        return _err("L'assistant n'a pas pu répondre. Réessaie dans un instant.")
+    return JsonResponse({"ok": True, "result": result})
+
+
+@login_required
 def admin_assistant(request):
     """Administration → Assistant : l'administrateur enregistre sa clé Google AI (Gemini)."""
     _staff_only(request)
