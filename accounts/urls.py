@@ -114,4 +114,5 @@ urlpatterns = [
     path("assistant/api/", views.assistant_api, name="assistant_api"),
     path("assistant/", views.assistant_home, name="assistant_home"),
     path("administration/assistant/", views.admin_assistant, name="admin_assistant"),
+    path("administration/stockage/", views.admin_storage, name="admin_storage"),
 ]
