@@ -11,6 +11,7 @@ KIND_CHOICES = [
     ("mention", "Mention"),
     ("event", "Événement"),
     ("system", "Système"),
+    ("call", "Appel"),
 ]
 
 
