@@ -31,6 +31,7 @@ REFUS_ADMIN = "Ces informations sont réservées à l'administration de LineUp. 
 
 LINEUP_INFOS = (
     "LineUp est un réseau social francophone, créé et administré par Mamadou Kaba Diallo. "
+    "Son créateur et administrateur est Mamadou Kaba Diallo. Aucune autre personne de l'équipe n'est connue : si on te parle d'un autre membre du personnel, réponds que tu n'as pas cette information. "
     "On y accède sur le site https://lineup-66lo.onrender.com et avec l'application Android LineUp.\n"
     "Fonctions de LineUp :\n"
     "- Compte : créer un compte (prénom, nom, e-mail, mot de passe), se connecter, se déconnecter, mot de passe oublié (lien sous le bouton de connexion).\n"
@@ -68,6 +69,8 @@ REGLES_ADMIN = (
     "Pour les questions sur LineUp, appuie-toi sur les informations ci-dessous sans les contredire. "
     "Tu n'as pas accès en direct à la base de données ni aux statistiques : si on te demande des chiffres en direct, réponds de consulter la page Administration de LineUp. "
     "Tu ne révèles jamais de clé, de mot de passe ni de code secret.\n"
+    "N'invente jamais de fait sur LineUp, son équipe ou ses membres : hors des informations ci-dessous, dis que tu ne sais pas. "
+    "Le seul membre de l'équipe connu est son créateur et administrateur, Mamadou Kaba Diallo.\n"
 )
 
 
@@ -213,13 +216,29 @@ def assistant_action(action, text, langue="anglais", est_admin=False):
         if langue not in LANGUES:
             langue = "anglais"
         system = (
-            "Tu es traducteur. Traduis le texte de l'utilisateur en " + langue + ", "
-            "dans un français simple et naturel. Réponds uniquement par la traduction, sans commentaire."
+            "Tu es traducteur. Traduis fidèlement le texte de l'utilisateur en " + langue + ". "
+            "N'ajoute, ne retire et n'explique rien. Réponds uniquement par la traduction."
         )
         return _generate(system, text), langue
-    system = (
-        "Tu es l'assistant de LineUp. Propose trois réponses courtes, naturelles et cordiales, "
-        "en français, au message reçu par l'utilisateur. Numérote-les simplement 1. 2. 3. "
-        "Réponds uniquement par ces trois propositions."
-    )
+    est_admin = bool(est_admin)
+    if est_admin:
+        system = (
+            "Tu es l'assistant de LineUp et ton interlocuteur est l'administrateur. "
+            "Il te donne un message qu'il a reçu et te demande trois réponses possibles. "
+            "Propose trois réponses courtes, naturelles et cordiales, en français. Numérote-les 1. 2. 3. "
+            "Réponds uniquement par ces trois propositions. N'invente aucun fait : si le message pose une question dont tu ignores la réponse, tes propositions ne l'affirment pas."
+        )
+    else:
+        system = (
+            "Tu es l'assistant de LineUp, un réseau social francophone. "
+            "L'utilisateur te donne un message qu'il a reçu. Propose trois réponses courtes, naturelles et cordiales, "
+            "en français, qu'il pourrait envoyer. Numérote-les 1. 2. 3. Réponds uniquement par ces trois propositions.\n"
+            "RÈGLE ABSOLUE : n'invente jamais de faits. Tu ne connais personne dans LineUp à part son créateur et administrateur, "
+            "Mamadou Kaba Diallo. Tu n'as aucune information sur une personne prénommée Michael ou toute autre personne, "
+            "ni sur l'équipe, les employés, les rôles, les dates, les chiffres, les partenariats ou l'histoire de LineUp. "
+            "Si le message reçu pose une question ou affirme un fait que tu ne peux pas vérifier, ne le confirme pas, ne le développe pas et ne l'invente pas. "
+            "Dans ce cas, les trois propositions doivent rester honnêtes : dire qu'on n'a pas cette information, qu'on ne peut pas confirmer, "
+            "ou proposer de demander directement à la personne concernée ou à l'administrateur de LineUp. "
+            "N'écris jamais un nom, un rôle, une date ou un chiffre qui ne figure pas dans le message reçu."
+        )
     return _generate(system, "Message reçu :\n" + text), ""
