@@ -2801,3 +2801,87 @@ def admin_monitor_export(request):
     except Exception:
         pass
     return response
+
+
+@login_required
+def assistant_home(request):
+    """Assistant LineUp : aide à écrire, traduire, proposer des réponses (IA Google Gemini)."""
+    from . import assistant as ia
+
+    result = ""
+    error = ""
+    action = "ameliorer"
+    text_value = ""
+    langue_value = "anglais"
+    if request.method == "POST":
+        action = (request.POST.get("action") or "ameliorer").strip()
+        if action not in ia.ACTIONS:
+            action = "ameliorer"
+        text_value = request.POST.get("text") or ""
+        langue_value = (request.POST.get("langue") or "anglais").strip().lower()
+        if langue_value not in ia.LANGUES:
+            langue_value = "anglais"
+        if not ia.assistant_configured():
+            error = "L'assistant n'est pas encore activé. L'administrateur doit enregistrer sa clé Google AI dans Administration → Assistant."
+        elif not request.POST.get("accord"):
+            error = "Coche la case d'accord : ton texte sera envoyé à l'IA Google pour être traité."
+        else:
+            try:
+                limit_key = "lu-ia:" + str(request.user.pk) + ":" + timezone.now().strftime("%Y%m%d%H")
+                count = int(cache.get(limit_key, 0) or 0)
+                if count >= 40:
+                    raise ia.AssistantError("Tu as atteint la limite de l'assistant pour cette heure. Réessaie un peu plus tard.")
+                result, used = ia.assistant_action(action, text_value, langue_value)
+                if used:
+                    langue_value = used
+                cache.set(limit_key, count + 1, 3600)
+            except ia.AssistantError as exc:
+                error = str(exc)
+            except Exception:
+                error = "L'assistant n'a pas pu répondre. Réessaie dans un instant."
+    return render(
+        request,
+        "accounts/assistant.html",
+        {
+            "result": result,
+            "error": error,
+            "action": action,
+            "text_value": text_value,
+            "langue_value": langue_value,
+            "langues": ia.LANGUES,
+            "configured": ia.assistant_configured(),
+        },
+    )
+
+
+@login_required
+def admin_assistant(request):
+    """Administration → Assistant : l'administrateur enregistre sa clé Google AI (Gemini)."""
+    _staff_only(request)
+    from . import assistant as ia
+
+    error = ""
+    if request.method == "POST":
+        action_name = (request.POST.get("action") or "save").strip()
+        if action_name == "delete":
+            ia.delete_assistant_key()
+            messages.success(request, "Clé de l'assistant supprimée. L'assistant est désactivé.")
+            return redirect("admin_assistant")
+        raw = "".join((request.POST.get("cle") or "").split()).strip('"').strip("'")
+        if not raw:
+            error = "Colle la clé Google AI (elle commence par AIza)."
+        elif len(raw) < 25:
+            error = "La clé est incomplète. Copie-la en entier depuis Google AI Studio."
+        else:
+            ia.save_assistant_key(raw)
+            try:
+                ia.assistant_action("ameliorer", "Bonjour a tous, je suis content de vous retrouver sur LineUp.")
+                messages.success(request, "C'est enregistré et vérifié : l'assistant répond. Ouvre Assistant dans le menu de LineUp pour l'utiliser.")
+                return redirect("admin_assistant")
+            except ia.AssistantError as exc:
+                error = "La clé est enregistrée, mais le test a échoué : " + str(exc)
+    return render(
+        request,
+        "accounts/admin_assistant.html",
+        {"configured": ia.assistant_configured(), "error": error},
+    )
