@@ -461,12 +461,12 @@ class MediaSettings(models.Model):
     bucket = models.CharField("nom du stockage", max_length=120, default="lineup-media")
     endpoint = models.CharField(
         "adresse technique", max_length=300,
-        default="https://ssnojgignegttxwifykm.storage.supabase.co/storage/v1/s3",
+        default="https://ssnojgiqnegttxwifykm.storage.supabase.co/storage/v1/s3",
     )
     region = models.CharField("région", max_length=60, default="eu-central-1")
     public_domain = models.CharField(
         "adresse publique", max_length=300,
-        default="ssnojgignegttxwifykm.supabase.co/storage/v1/object/public/lineup-media",
+        default="ssnojgiqnegttxwifykm.supabase.co/storage/v1/object/public/lineup-media",
     )
     access_key_id = models.CharField("identifiant de clé", max_length=200, blank=True, default="")
     secret_enc = models.TextField("clé secrète chiffrée", blank=True, default="")

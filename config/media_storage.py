@@ -34,7 +34,7 @@ def _project_url(endpoint):
     """https://ref.storage.supabase.co/storage/v1/s3 -> https://ref.supabase.co"""
     hote = endpoint.split("//")[-1].split("/")[0]
     ref = hote.split(".")[0]
-    return "https://" + ref + ".storage.supabase.co"
+    return "https://" + ref + ".supabase.co"
 
 
 def db_config_from_model(conf):
@@ -46,8 +46,8 @@ def db_config_from_model(conf):
     if not (conf.bucket and conf.endpoint and secret):
         return None
     cle = (conf.access_key_id or "").strip()
-    endpoint = conf.endpoint.strip().replace("ssnojgigqnegttxwifykm", "ssnojgignegttxwifykm")
-    domaine = (conf.public_domain or "").strip().replace("ssnojgigqnegttxwifykm", "ssnojgignegttxwifykm") or None
+    endpoint = conf.endpoint.strip().replace("ssnojgigqnegttxwifykm", "ssnojgiqnegttxwifykm").replace("ssnojgignegttxwifykm", "ssnojgiqnegttxwifykm")
+    domaine = (conf.public_domain or "").strip().replace("ssnojgigqnegttxwifykm", "ssnojgiqnegttxwifykm").replace("ssnojgignegttxwifykm", "ssnojgiqnegttxwifykm") or None
     if cle == "service-role":
         return {
             "mode": "rest",
