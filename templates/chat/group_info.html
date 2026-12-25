@@ -100,11 +100,11 @@ details.gi-details > summary::-webkit-details-marker { display: none; }
   </div>
 
   <div class="gi-actions">
-    <a class="gi-act" href="#appels" onclick="showCalls('video')">
+    <a class="gi-act" href="{% url 'group_call' conversation.pk %}?kind=video">
       <span class="gi-circle"><svg class="icon"><use href="#i-video"></use></svg></span>
       <span>Appel vidéo</span>
     </a>
-    <a class="gi-act" href="#appels" onclick="showCalls('audio')">
+    <a class="gi-act" href="{% url 'group_call' conversation.pk %}?kind=audio">
       <span class="gi-circle"><svg class="icon"><use href="#i-phone"></use></svg></span>
       <span>Appel audio</span>
     </a>

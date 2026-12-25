@@ -227,3 +227,32 @@ class Call(models.Model):
 
     def __str__(self):
         return f"Appel {self.kind} {self.caller} → {self.callee} ({self.status})"
+
+
+class GroupCall(models.Model):
+    """Salle d'appel audio ou vidéo pour tout un groupe (Jitsi Meet)."""
+
+    KIND_CHOICES = [("audio", "Audio"), ("video", "Vidéo")]
+    STATUS_CHOICES = [("active", "En cours"), ("ended", "Terminé")]
+
+    conversation = models.ForeignKey(
+        Conversation, on_delete=models.CASCADE, related_name="group_calls"
+    )
+    started_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="started_group_calls",
+    )
+    kind = models.CharField("type", max_length=8, choices=KIND_CHOICES, default="audio")
+    room = models.CharField("salle", max_length=90, unique=True)
+    status = models.CharField("état", max_length=10, choices=STATUS_CHOICES, default="active")
+    created_at = models.DateTimeField(auto_now_add=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "appel de groupe"
+        verbose_name_plural = "appels de groupe"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Appel {self.kind} · {self.conversation} · {self.room}"

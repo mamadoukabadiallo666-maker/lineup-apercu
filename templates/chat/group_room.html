@@ -1,0 +1,40 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07110d">
+<title>Appel de groupe · {{ titre }} · LineUp</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#07110d;color:#eafaf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;min-height:100dvh}
+.gr-head{display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:#0b1b15;border-bottom:1px solid rgba(255,255,255,.1);z-index:2}
+.gr-back{color:#7ef6d5;text-decoration:none;font-weight:700;font-size:1.3rem;line-height:1;padding:6px 8px}
+.gr-title{flex:1;min-width:0}
+.gr-title strong{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gr-title span{display:block;font-size:.74rem;color:#8fb3a4;margin-top:2px}
+.gr-end{border:0;border-radius:999px;padding:8px 12px;background:rgba(255,90,90,.16);color:#ffb3b3;font-weight:700;font-size:.78rem;cursor:pointer}
+.gr-frame{flex:1;width:100%;border:0;display:block;background:#000;min-height:60vh}
+.gr-ended{padding:36px 22px;text-align:center;color:#cfe9df}
+.gr-ended a{display:inline-block;margin-top:16px;padding:11px 18px;border-radius:999px;background:#2fe3b0;color:#04211a;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<header class="gr-head">
+  <a class="gr-back" href="{% url 'conversation' conversation.pk %}" aria-label="Retour à la discussion">‹</a>
+  <div class="gr-title"><strong>{{ titre }}</strong><span>Appel {{ salle.get_kind_display|lower }} de groupe</span></div>
+  {% if est_createur and salle.status == "active" %}
+  <form method="post" action="{% url 'group_call_end' salle.room %}" style="margin:0">{% csrf_token %}<button class="gr-end" type="submit">Terminer</button></form>
+  {% endif %}
+</header>
+{% if salle.status == "active" %}
+<iframe class="gr-frame" src="https://meet.jit.si/{{ salle.room }}#config.prejoinPageEnabled=false&config.startWithVideoMuted={{ video_muted }}&config.startWithAudioMuted=false&config.defaultLanguage=fr&config.disableDeepLinking=true&config.p2p.enabled=true&config.toolbarButtons=%5B%22microphone%22%2C%22camera%22%2C%22desktop%22%2C%22chat%22%2C%22raisehand%22%2C%22tileview%22%2C%22fullscreen%22%2C%22hangup%22%5D" allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write" allowfullscreen></iframe>
+{% else %}
+<div class="gr-ended">
+  <p>Cet appel de groupe est terminé.</p>
+  <a href="{% url 'conversation' conversation.pk %}">Retour à la discussion</a>
+</div>
+{% endif %}
+</body>
+</html>

@@ -17,7 +17,7 @@ from config.uploads import validate_upload
 from notifications.services import notify, notify_many
 
 from .forms import GroupForm
-from .models import Call, Conversation, Message, MessageReaction, Participant
+from .models import Call, Conversation, GroupCall, Message, MessageReaction, Participant
 
 
 def _membership_or_404(conversation, user):
@@ -594,25 +594,91 @@ def group_call(request, pk):
         target_id = int(request.GET.get("to") or 0)
     except (TypeError, ValueError):
         target_id = 0
-    target = (
-        conversation.members.exclude(pk=request.user.pk).filter(pk=target_id).first()
-    )
-    if target is None or is_blocked_between(request.user, target):
-        flash.warning(request, "Choisissez le participant à appeler.")
-        return redirect("group_info", pk=conversation.pk)
-    private = (
-        Conversation.objects.filter(kind="private", participants__user=request.user)
-        .filter(participants__user=target)
-        .first()
-    )
-    if private is None:
-        private = Conversation.objects.create(kind="private", created_by=request.user)
-        Participant.objects.create(
-            conversation=private, user=request.user, role="admin"
+    if target_id:
+        target = (
+            conversation.members.exclude(pk=request.user.pk).filter(pk=target_id).first()
         )
-        Participant.objects.create(conversation=private, user=target, role="member")
-    lien = f"{reverse('conversation', args=[private.pk])}?appel={kind}"
-    return redirect(lien)
+        if target is None or is_blocked_between(request.user, target):
+            flash.warning(request, "Choisissez le participant à appeler.")
+            return redirect("group_info", pk=conversation.pk)
+        private = (
+            Conversation.objects.filter(kind="private", participants__user=request.user)
+            .filter(participants__user=target)
+            .first()
+        )
+        if private is None:
+            private = Conversation.objects.create(kind="private", created_by=request.user)
+            Participant.objects.create(
+                conversation=private, user=request.user, role="admin"
+            )
+            Participant.objects.create(conversation=private, user=target, role="member")
+        lien = f"{reverse('conversation', args=[private.pk])}?appel={kind}"
+        return redirect(lien)
+
+    # Appel de groupe : une salle Jitsi pour tout le monde.
+    import secrets
+
+    now = timezone.now()
+    GroupCall.objects.filter(
+        conversation=conversation,
+        status="active",
+        created_at__lt=now - timedelta(hours=2),
+    ).update(status="ended", ended_at=now)
+    if request.GET.get("new") == "1":
+        GroupCall.objects.filter(conversation=conversation, status="active").update(
+            status="ended", ended_at=now
+        )
+    salle = GroupCall.objects.filter(conversation=conversation, status="active").order_by("-created_at").first()
+    if salle is None:
+        salle = GroupCall.objects.create(
+            conversation=conversation,
+            started_by=request.user,
+            kind=kind,
+            room="LineUp-G" + str(conversation.pk) + "-" + secrets.token_hex(6),
+        )
+        try:
+            lien = request.build_absolute_uri(reverse("group_call_room", args=[salle.room]))
+            _notify_group(
+                conversation,
+                request.user,
+                request.user.profile.name + " lance un appel " + ("vidéo" if kind == "video" else "audio") + " de groupe. Touchez le lien pour rejoindre : " + lien,
+            )
+        except Exception:
+            pass
+    return redirect("group_call_room", room=salle.room)
+
+
+@login_required
+def group_call_room(request, room):
+    """Salle d'appel de groupe intégrée (Jitsi Meet)."""
+    salle = get_object_or_404(
+        GroupCall.objects.select_related("conversation", "started_by"), room=room
+    )
+    _membership_or_404(salle.conversation, request.user)
+    return render(
+        request,
+        "chat/group_room.html",
+        {
+            "salle": salle,
+            "conversation": salle.conversation,
+            "titre": salle.conversation.title_for(request.user),
+            "video_muted": "true" if salle.kind == "audio" else "false",
+            "est_createur": salle.started_by_id == request.user.pk,
+        },
+    )
+
+
+@login_required
+@require_POST
+def group_call_end(request, room):
+    salle = get_object_or_404(GroupCall, room=room)
+    _membership_or_404(salle.conversation, request.user)
+    if salle.started_by_id == request.user.pk or request.user.is_staff:
+        if salle.status == "active":
+            salle.status = "ended"
+            salle.ended_at = timezone.now()
+            salle.save(update_fields=["status", "ended_at"])
+    return redirect("conversation", pk=salle.conversation_id)
 
 
 @login_required

@@ -65,8 +65,8 @@ body { padding-bottom: 0 !important; }
   {% endif %}
   {% if conversation.kind == "group" %}
     <div class="group-actions">
-      <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel vidéo" aria-label="Appel vidéo"><svg class="icon"><use href="#i-video"></use></svg></a>
-      <a class="icon-btn" href="{% url 'group_info' conversation.pk %}#appels" title="Appel audio" aria-label="Appel audio"><svg class="icon"><use href="#i-phone"></use></svg></a>
+      <a class="icon-btn" href="{% url 'group_call' conversation.pk %}?kind=video" title="Appel vidéo de groupe" aria-label="Appel vidéo de groupe"><svg class="icon"><use href="#i-video"></use></svg></a>
+      <a class="icon-btn" href="{% url 'group_call' conversation.pk %}?kind=audio" title="Appel audio de groupe" aria-label="Appel audio de groupe"><svg class="icon"><use href="#i-phone"></use></svg></a>
       <a class="icon-btn" href="{% url 'group_info' conversation.pk %}" title="Options du groupe" aria-label="Options du groupe"><svg class="icon"><use href="#i-more"></use></svg></a>
     </div>
   {% endif %}</div>
@@ -97,7 +97,7 @@ body { padding-bottom: 0 !important; }
       {% if message.reply_to %}
         <div class="quoted">{{ message.reply_to.author.profile.name }} : {{ message.reply_to.body|truncatechars:60 }}</div>
       {% endif %}
-      {% if message.body %}<div class="bubble">{{ message.body|linebreaksbr }}</div>{% endif %}
+      {% if message.body %}<div class="bubble">{{ message.body|urlize|linebreaksbr }}</div>{% endif %}
       {% if message.attachment %}
         {% with aname=message.attachment.name|lower %}
         {% if ".mp3" in aname or ".ogg" in aname or ".wav" in aname or ".m4a" in aname or ".webm" in aname or ".aac" in aname or ".opus" in aname %}
