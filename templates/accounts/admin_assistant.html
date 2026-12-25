@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Assistant IA · LineUp Insights{% endblock %}
+{% block content %}
+{% include "accounts/_insights_css.html" %}
+{% include "accounts/_insights_icons.html" %}
+<style>
+.ix .ix-mailform{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.ix .ix-field label{display:block;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:#8fb3a4;font-weight:700;margin-bottom:6px}
+.ix .ix-field input{width:100%;box-sizing:border-box;padding:13px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#eafaf4;font-size:1rem;outline:none}
+.ix .ix-field input:focus{border-color:#2fe3b0;box-shadow:0 0 0 3px rgba(47,227,176,.15)}
+.ix .ix-field small{display:block;margin-top:6px;color:#89a79b;font-size:.78rem;line-height:1.45}
+.ix .ix-btn{cursor:pointer;border:0;border-radius:999px;padding:12px 20px;font-weight:700;font-size:.9rem;background:#2fe3b0;color:#04211a}
+.ix .ix-btn.ghost{background:rgba(255,255,255,.06);color:#cfe9df;border:1px solid rgba(255,255,255,.14)}
+.ix .ix-err{border-color:rgba(255,107,107,.45)!important;background:rgba(255,107,107,.08)!important;color:#ffb3b3}
+.ix .ix-ok{border-color:rgba(47,227,176,.4)!important;background:rgba(47,227,176,.08)!important;color:#a6f5dc}
+.ix .ix-help{margin:0;padding-left:20px;line-height:1.75;color:#cfe9df;font-size:.9rem}
+.ix .ix-help strong{color:#eafaf4}
+</style>
+<div class="ix">
+  <header class="ix-top">
+    <div class="ix-brand">
+      <span class="ix-mark"><svg class="ic"><use href="#ix-gear"/></svg></span>
+      <div>
+        <span class="ix-eyebrow">LineUp Insights</span>
+        <h1>Assistant IA</h1>
+        <span class="ix-sub">Aide à écrire, traduction et réponses proposées</span>
+      </div>
+    </div>
+    <div class="ix-top-r">
+      {% if configured %}<span class="ix-chip live"><i></i>Assistant actif</span>{% else %}<span class="ix-chip">Non configuré</span>{% endif %}
+    </div>
+  </header>
+
+  <nav class="ix-nav" aria-label="Sections">
+    <a href="{% url 'admin:index' %}">Vue d'ensemble</a>
+    <a href="{% url 'admin_stats' %}">Statistiques</a>
+    <a href="{% url 'admin_globe' %}">Globe en direct</a>
+    <a href="{% url 'admin_email_settings' %}">E-mails</a>
+    <a class="on" href="{% url 'admin_assistant' %}">Assistant IA</a>
+    <a href="{% url 'admin_database' %}">Base de données</a>
+    <a href="{% url 'admin_monitor' %}">Surveillance{% if monitor_alerts %} · {{ monitor_alerts }}{% endif %}</a>
+    <a href="{% url 'admin_security' %}">Sécurité</a>
+  </nav>
+
+  {% if error %}<section class="ix-card ix-err"><p style="margin:0">{{ error }}</p></section>{% endif %}
+  {% if messages %}{% for m in messages %}<section class="ix-card ix-ok"><p style="margin:0">{{ m }}</p></section>{% endfor %}{% endif %}
+
+  <section class="ix-card">
+    <div class="ix-card-h">
+      <div>
+        <h3>Brancher l'assistant Google Gemini</h3>
+        <p>LineUp utilise l'intelligence artificielle gratuite de Google (Gemini). Il suffit de coller ici une clé, une seule fois : elle est chiffrée avant d'être enregistrée et n'apparaît jamais dans l'application.</p>
+      </div>
+    </div>
+    <form method="post" class="ix-mailform" autocomplete="off">{% csrf_token %}
+      <div class="ix-field">
+        <label for="id_cle">Clé Google AI (Gemini)</label>
+        <input id="id_cle" name="cle" type="text" inputmode="latin" placeholder="AIza…" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <small>C'est la clé obtenue sur <strong>aistudio.google.com</strong> (bouton « Get API key »). Elle commence par <strong>AIza</strong> et fait environ 39 caractères. Elle est chiffrée avant d'être enregistrée.{% if configured %} Laissez vide pour garder la clé déjà enregistrée.{% endif %}</small>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <button class="ix-btn" type="submit" name="action" value="save">Enregistrer et tester</button>
+        {% if configured %}<button class="ix-btn ghost" type="submit" name="action" value="delete" onclick="return confirm('Retirer la clé de l\'assistant ?')">Retirer</button>{% endif %}
+      </div>
+    </form>
+  </section>
+
+  <div class="ix-h"><h2>Comment obtenir la clé</h2><span>3 étapes · sur votre téléphone</span></div>
+  <section class="ix-card">
+    <ol class="ix-help">
+      <li>Ouvrez <strong>aistudio.google.com</strong> et connectez-vous avec votre compte Google.</li>
+      <li>Touchez <strong>Get API key</strong> (ou « Obtenir une clé API ») puis <strong>Create API key</strong>. Si Google le demande, choisissez de créer le projet.</li>
+      <li>Copiez la clé affichée (elle commence par <strong>AIza</strong>), revenez sur cette page, collez-la dans la case ci-dessus et touchez <strong>Enregistrer et tester</strong>. Si le message vert s'affiche, l'assistant est prêt pour tous les membres.</li>
+    </ol>
+    <p style="margin:12px 0 0;color:#89a79b;font-size:.82rem;line-height:1.55">La clé appartient à votre compte Google : ne la partagez avec personne et ne l'écrivez pas dans une discussion. Vous pouvez la retirer à tout moment avec le bouton « Retirer ».</p>
+  </section>
+</div>
+{% endblock %}
