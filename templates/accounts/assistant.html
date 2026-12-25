@@ -18,7 +18,8 @@
   </style>
 
   <h1>Assistant LineUp</h1>
-  <p class="ia-note">L'assistant t'aide à écrire mieux, à traduire et à trouver des réponses. Ton texte est envoyé à l'IA Google (Gemini) seulement pour cette demande. N'écris jamais de mot de passe ni d'information très sensible.</p>
+  <p class="ia-note">L'assistant t'aide à écrire mieux, à traduire, à trouver des réponses et à répondre à tes questions sur LineUp. Ton texte est envoyé à l'IA Google (Gemini) seulement pour cette demande. N'écris jamais de mot de passe ni d'information très sensible.</p>
+  {% if est_admin %}<p class="ia-note"><strong>Compte administrateur :</strong> l'assistant répond à toutes tes questions, sur LineUp ou sur tout autre sujet.</p>{% else %}<p class="ia-note">L'assistant répond uniquement aux questions sur LineUp : toute autre question reçoit « Je n'ai pas d'information là-dessus. Ma mission est de répondre seulement concernant LineUp. » Les informations réservées à l'administration ne sont jamais communiquées.</p>{% endif %}
 
   {% if error %}<div class="ia-err">{{ error }}</div>{% endif %}
 
@@ -47,8 +48,8 @@
 
   <form class="card ia-form" method="post" action="{% url 'assistant_home' %}">
     {% csrf_token %}
-    <label for="iaText">Ton texte</label>
-    <textarea id="iaText" name="text" maxlength="1500" required placeholder="Écris ici ton texte, ou colle le message que tu veux traduire ou auquel tu veux répondre…">{{ text_value }}</textarea>
+    <label for="iaText">Ton texte ou ta question</label>
+    <textarea id="iaText" name="text" maxlength="1500" required placeholder="Écris ici ton texte à corriger ou à traduire, le message auquel tu veux répondre, ou ta question sur LineUp…">{{ text_value }}</textarea>
 
     <label for="iaLangue">Traduire vers</label>
     <select id="iaLangue" name="langue">
@@ -61,9 +62,10 @@
       <button class="btn" type="submit" name="action" value="ameliorer">Écrire mieux</button>
       <button class="btn btn-ghost" type="submit" name="action" value="traduire">Traduire</button>
       <button class="btn btn-ghost" type="submit" name="action" value="repondre">Réponses proposées</button>
+      <button class="btn btn-ghost" type="submit" name="action" value="question">Question sur LineUp</button>
     </div>
   </form>
 
-  <p class="ia-tools"><strong>Écrire mieux</strong> : corrige et clarifie ton texte sans changer le sens. <strong>Traduire</strong> : traduis-le vers la langue choisie. <strong>Réponses proposées</strong> : donne trois réponses possibles au message collé.</p>
+  <p class="ia-tools"><strong>Écrire mieux</strong> : corrige et clarifie ton texte sans changer le sens. <strong>Traduire</strong> : traduis-le vers la langue choisie. <strong>Réponses proposées</strong> : donne trois réponses possibles au message collé. <strong>Question sur LineUp</strong> : pose ta question sur l'application (compte, publication, amis, discussions, appels, groupes, événements, marketplace, paramètres…).</p>
 </div>
 {% endblock %}
