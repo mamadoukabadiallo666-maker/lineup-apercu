@@ -104,3 +104,4 @@ permissions des discussions.
 2. PostgreSQL + Gunicorn + Nginx.
 3. `python manage.py collectstatic`.
 4. `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` à `True`.
+
